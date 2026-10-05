@@ -4657,11 +4657,15 @@
   });
 
   // ---------- META REPORT GENERATOR ----------
-  const META_REPORT_URL_TEMPLATE='https://adsmanager.facebook.com/adsmanager/reporting/business_view?act={AD_ACCOUNT_ID}&ads_manager_write_regions=true&business_id={BUSINESS_ID}&global_scope_id={BUSINESS_ID}&breakdowns=campaign_name%2Cadset_name%2Cad_name%2Caccount_id&default_attribution_windows=&empty_comparison_time_range=true&filter_set=had_delivery-STRING%1EEQUAL%1E%221%22&limit=50&locked_dimensions=1&metrics=spend%2Cctr%2Ccpm%2Cactions%3Alink_click%2Cactions%3Alead%2Cactions%3Aomni_purchase%2Cactions%3Aomni_complete_registration%2Cclicks%2Ccpc&report_name=&sort_spec=spend~desc&target_currency=USD&view_type=TABLE';
+  const META_REPORT_URL_TEMPLATES={
+    performance:'https://adsmanager.facebook.com/adsmanager/reporting/business_view?act={AD_ACCOUNT_ID}&ads_manager_write_regions=true&business_id={BUSINESS_ID}&global_scope_id={BUSINESS_ID}&breakdowns=campaign_name%2Cadset_name%2Cad_name%2Caccount_id&default_attribution_windows=&empty_comparison_time_range=true&filter_set=had_delivery-STRING%1EEQUAL%1E%221%22&limit=50&locked_dimensions=1&metrics=spend%2Cctr%2Ccpm%2Cactions%3Alink_click%2Cactions%3Alead%2Cactions%3Aomni_purchase%2Cactions%3Aomni_complete_registration%2Cclicks%2Ccpc&report_name=&sort_spec=spend~desc&target_currency=USD&view_type=TABLE',
+    leads:'https://adsmanager.facebook.com/adsmanager/reporting/business_view?act={AD_ACCOUNT_ID}&ads_manager_write_regions=true&business_id={BUSINESS_ID}&global_scope_id={BUSINESS_ID}&breakdowns=account_name%2Ccampaign_name%2Cadset_name&default_attribution_windows=&empty_comparison_time_range=true&filter_set=had_delivery-STRING%1EEQUAL%1E%221%22&locked_dimensions=2&metrics=spend%2Cactions%3Alead%2Ccost_per_action_type%3Alead%2Cactions%3Aomni_complete_registration%2Cactions%3Aomni_purchase%2Cadset_delivery&report_name=&time_range=2026-09-23_2026-09-24%2Ctoday&target_currency=USD'
+  };
   let generatedMetaReportUrl='';
   function metaId(value){ return String(value||'').trim(); }
-  function buildMetaReportUrl(adAccountId,businessManagerId){
-    return META_REPORT_URL_TEMPLATE
+  function buildMetaReportUrl(adAccountId,businessManagerId,variant){
+    const template=META_REPORT_URL_TEMPLATES[variant]||META_REPORT_URL_TEMPLATES.performance;
+    return template
       .replaceAll('{AD_ACCOUNT_ID}',adAccountId)
       .replaceAll('{BUSINESS_ID}',businessManagerId);
   }
@@ -4669,7 +4673,7 @@
     const adAccountId=metaId(document.getElementById('metaAdAccountId').value);
     const businessManagerId=metaId(document.getElementById('metaBusinessManagerId').value);
     if(!adAccountId || !businessManagerId){ showToast('Заполни Ad Account ID и Business Manager ID'); return; }
-    generatedMetaReportUrl=buildMetaReportUrl(adAccountId,businessManagerId);
+    generatedMetaReportUrl=buildMetaReportUrl(adAccountId,businessManagerId,document.getElementById('metaReportVariant').value);
     document.getElementById('metaReportLink').textContent=generatedMetaReportUrl;
     document.getElementById('metaReportDebug').textContent=generatedMetaReportUrl;
     document.getElementById('metaReportResult').hidden=false;
