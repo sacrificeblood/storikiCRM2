@@ -64,7 +64,14 @@ async function initSchema(){
   await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS graph_y INTEGER;`);
   await pool.query(`CREATE TABLE IF NOT EXISTS canvas_access (canvas_id TEXT NOT NULL REFERENCES crm_canvases(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(canvas_id,user_id));`);
   await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) SELECT id,id,'Основная CRM' FROM users WHERE role='buyer' ON CONFLICT DO NOTHING;`);
-  await pool.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT workspace_id,id FROM users WHERE role='assistant' AND workspace_id IS NOT NULL ON CONFLICT DO NOTHING;`);
+  await pool.query(`
+    INSERT INTO canvas_access (canvas_id,user_id)
+    SELECT c.id,u.id
+    FROM users u
+    JOIN crm_canvases c ON c.owner_id=u.workspace_id OR c.id=u.workspace_id
+    WHERE u.role='assistant' AND u.workspace_id IS NOT NULL
+    ON CONFLICT DO NOTHING;
+  `);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations (key TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());`);
   // One-time ownership transfer requested by the administrator. The canvas id and
   // all entities stay unchanged; only its owner changes, so no CRM data is lost.

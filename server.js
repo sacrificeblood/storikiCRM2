@@ -179,7 +179,7 @@ function unauthenticated(req,res,message){
 }
 const FEATURE_TYPES={
   dashboard:['layer','fan','cre','link','freg'], notes:['note','noteLink'], tasks:['task'],
-  reports:['spendRevDay','launchPlan'], accs:['accagent','accsoc','acc'], creatives:['creogeo','creocreative'], campaigns:['campgeo','campcampaign','geocipher'], creativeTexts:['creativeTextDoc']
+  reports:['spendRevDay','launchPlan'], accs:['accagent','accsoc','acc'], creatives:['creogeo','creocreative','linkBuilder'], campaigns:['campgeo','campcampaign','geocipher'], creativeTexts:['creativeTextDoc']
 };
 function featureForType(type){ return Object.keys(FEATURE_TYPES).find(key=>FEATURE_TYPES[key].includes(type)); }
 function normalizeTelegramUsername(value){
@@ -353,7 +353,7 @@ app.use('/api', async (req,res,next)=>{
   try{
     const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[canvasId]);
     if(!found.rows.length) return res.status(404).json({error:'CRM-полотно не найдено'});
-    if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id && found.rows[0].owner_id!==req.user.workspaceId){
+    if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id && found.rows[0].owner_id!==req.user.workspaceId && canvasId!==req.user.workspaceId){
       const access=await pool.query('SELECT 1 FROM canvas_access WHERE canvas_id=$1 AND user_id=$2',[canvasId,req.user.id]);
       if(!access.rows.length) return res.status(403).json({error:'Нет доступа к полотну'});
     }
@@ -364,7 +364,7 @@ app.use('/api', async (req,res,next)=>{
 app.get('/api/canvases', async (req,res)=>{
   const sql=req.user.role==='admin'
     ? `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id ORDER BY c.created_at`
-    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.owner_id=$1 OR c.owner_id=$2 OR EXISTS(SELECT 1 FROM canvas_access a WHERE a.canvas_id=c.id AND a.user_id=$1) ORDER BY c.created_at`;
+    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.owner_id=$1 OR c.owner_id=$2 OR c.id=$2 OR EXISTS(SELECT 1 FROM canvas_access a WHERE a.canvas_id=c.id AND a.user_id=$1) ORDER BY c.created_at`;
   const result=await pool.query(sql,req.user.role==='admin'?[]:[req.user.id,req.user.workspaceId||'']); res.json({canvases:result.rows});
 });
 app.get('/api/canvas-graph', requireRole('admin'), async (req,res)=>{
