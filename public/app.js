@@ -4576,8 +4576,9 @@
   }
   async function copyBuilderText(value,label){
     if(!value)return showToast('Заполни GEO, домен и bundle name');
-    try{await navigator.clipboard.writeText(value);showToast(label+' скопирован');}
-    catch(e){const input=document.createElement('textarea');input.value=value;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();showToast(label+' скопирован');}
+    const message=label==='Ссылка'?'Ссылка скопирована ✓':label==='Параметры'?'Параметры скопированы ✓':label+' скопирован ✓';
+    try{await navigator.clipboard.writeText(value);showToast(message);}
+    catch(e){const input=document.createElement('textarea');input.value=value;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();showToast(message);}
   }
   function getLinkCreative(id){return (state.linkBuilders||[]).find(item=>item.id===id);}
   function makeLinkRow(geo,values){
