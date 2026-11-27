@@ -887,6 +887,17 @@
   @media(max-width:620px){#linkBuilderView{padding:18px 12px 30px!important}.lb-template-heading,.lb-template-footer,.lb-results-heading{align-items:flex-start;flex-direction:column}.lb-live-badge{white-space:normal}.lb-template-grid{grid-template-columns:1fr;padding:14px}.lb-template-variation,.lb-template-grid>label:nth-child(2),.lb-advanced{grid-column:span 1}.lb-advanced-grid{grid-template-columns:1fr}.lb-template-footer{padding:13px 14px}.lb-template-footer .btn{width:100%}.lb-summary-meta{font-size:10px}.lb-summary-main{gap:6px}.lb-summary-main .lb-kicker{display:none}.lb-creative-tools{align-items:stretch;flex-direction:column}.lb-creative-tools label{min-width:0}.lb-creative-tools .btn{width:100%}.lb-table{min-width:880px}.lb-results-heading{gap:5px}}
   @media(max-width:900px){.app-topbar{min-height:62px!important}.report-sheets-bar{overflow:auto!important;padding-bottom:6px!important}.sheet-tab{white-space:nowrap}}
 
+
+  /* Sidebar workspace controls: stable contrast and footer spacing */
+  header{padding-bottom:22px!important;gap:14px!important}
+  .toolbar{flex-shrink:0!important;row-gap:7px!important;padding-bottom:10px!important}
+  .toolbar #workspaceSwitcher{color:#202b3b!important;background:#f8fafc!important;border-color:#d8deea!important;color-scheme:light!important;font-weight:650!important}
+  .toolbar #workspaceSwitcher option{color:#202b3b!important;background:#fff!important}
+  .toolbar #logoutBtn{min-height:36px!important;background:#fff3f5!important;border-color:#efcbd2!important;color:#a22d45!important}
+  .toolbar #activityBtn,.toolbar #peopleBtn{min-height:34px!important;background:#fff!important;color:#465366!important}
+  .tab-btn[data-view="link-builder"]::after{content:"↗"}
+  @media(max-width:900px){.toolbar{padding-bottom:0!important}header{gap:10px!important}}
+
 </style>
 </head>
 <body>
@@ -896,13 +907,11 @@
     <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Свернуть меню" aria-label="Свернуть меню">‹</button>
     <div class="tabs">
       <button class="tab-btn active" data-view="report" id="tabReportBtn">Отчётность</button>
-      <button class="tab-btn" data-view="tasks" id="tabTasksBtn">Задачи</button>
+      <button class="tab-btn" data-view="link-builder" id="tabLinkBuilderBtn">Билдер линков</button>
       <button class="tab-btn" data-view="dashboard" id="tabDashboardBtn">Dashboard</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
-      <button class="tab-btn" data-view="unique" id="tabUniqueBtn">Уникализатор</button>
       <button class="tab-btn" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
-      <button class="tab-btn" data-view="meta-report" id="tabMetaReportBtn">Meta Report</button>
-    </div>
+      </div>
     <div class="toolbar">
       <select id="workspaceSwitcher" style="display:none;max-width:180px;"></select>
       <button class="btn btn-ghost" id="trashBtn">История</button>
@@ -1011,13 +1020,7 @@
     </div>
 
     <div id="report-view" style="display:none;">
-      <div class="report-sheets-bar">
-        <button class="sheet-tab active" id="sheetSpendRevBtn" data-sheet="spendRev">Spend/Rev</button>
-        <button class="sheet-tab" id="sheetCampaignBtn" data-sheet="campaign">Campaign</button>
-        <button class="sheet-tab" id="sheetCreoBtn" data-sheet="creoChecker">CreoChecker</button>
-        <button class="sheet-tab" id="sheetAccsBtn" data-sheet="accs">Accs</button>
-        <button class="sheet-tab" id="sheetLinkBuilderBtn" data-sheet="linkBuilder">Билдер линков</button>
-      </div>
+
       <div class="report-month-bar" id="reportMonthBar">
         <button class="report-nav-btn" id="reportPrevMonth" title="Предыдущий месяц">←</button>
         <span id="reportMonthLabel">—</span>
@@ -1261,7 +1264,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=25"></script>
+<script src="app.js?v=27"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
