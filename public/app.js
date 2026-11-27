@@ -4505,15 +4505,20 @@
     if(!item.settings||typeof item.settings!=='object')item.settings={};
     if(!item.settings.options||typeof item.settings.options!=='object'||Array.isArray(item.settings.options)){
       const savedOptions=state.linkBuilderOptions;
-      item.settings.options=savedOptions&&typeof savedOptions==='object'&&!Array.isArray(savedOptions)?savedOptions:{domains:[],bundles:[],sub9:[]};
+      item.settings.options=savedOptions&&typeof savedOptions==='object'&&!Array.isArray(savedOptions)?savedOptions:{domains:[],bundles:[],sub9:[],buyers:[{buyer:'minon',sub9:'7228'}],pixels:[]};
     }
-    if(!item.settings.defaults)item.settings.defaults=state.linkBuilderDefaults||{prefix:'IT',domain:'',bundleName:'',sub9:'',pixel:'',date:todayStr()};
+    if(!item.settings.defaults)item.settings.defaults=state.linkBuilderDefaults||{prefix:'IT',domain:'',bundleName:'',sub9:'7228',pixel:'',buyer:'minon',date:todayStr()};
+    if(!item.settings.defaults.buyer)item.settings.defaults.buyer='minon';
+    item.settings.options.buyers=Array.isArray(item.settings.options.buyers)?item.settings.options.buyers:[{buyer:'minon',sub9:'7228'}];
+    if(!item.settings.options.buyers.some(pair=>String(pair.buyer||'').toLowerCase()==='minon'))item.settings.options.buyers.unshift({buyer:'minon',sub9:'7228'});
+    item.settings.options.pixels=Array.isArray(item.settings.options.pixels)?item.settings.options.pixels:[];
+    if(!item.settings.defaults.pixel&&item.settings.options.pixels.length)item.settings.defaults.pixel=item.settings.options.pixels[0];
     return item.settings;
   }
   function linkBuilderOptions(){
     const settings=linkBuilderSettings();
-    if(!settings.options)settings.options={domains:[],bundles:[],sub9:[]};
-    ['domains','bundles','sub9'].forEach(key=>{if(!Array.isArray(settings.options[key]))settings.options[key]=[];});
+    if(!settings.options)settings.options={domains:[],bundles:[],sub9:[],buyers:[{buyer:'minon',sub9:'7228'}],pixels:[]};
+    ['domains','bundles','sub9','buyers','pixels'].forEach(key=>{if(!Array.isArray(settings.options[key]))settings.options[key]=[];});
     return settings.options;
   }
   function rememberLinkBuilderValue(kind,value){
@@ -4531,6 +4536,7 @@
     if(!defaults.domain&&options.domains.length)defaults.domain=options.domains[0];
     if(!defaults.bundleName&&options.bundles.length)defaults.bundleName=options.bundles[0];
     if(!defaults.sub9&&options.sub9.length)defaults.sub9=options.sub9[0];
+    if(!defaults.pixel&&options.pixels.length)defaults.pixel=options.pixels[0];
     if(!defaults.date||defaults.date<todayStr())defaults.date=todayStr();
     return defaults;
   }
@@ -4576,7 +4582,7 @@
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button></div>'+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
       '<label>Префикс<input data-link-field="prefix" value="'+escapeHtml(row.prefix||'IT')+'"></label>'+
-      '<label>Pixel / fbp<input data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
+      '<label>Pixel / fbp<input list="lbPixels" data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
       '<label>Дата<input type="date" data-link-field="date" value="'+escapeHtml(row.date||todayStr())+'"></label></div>'+
       '<code class="lb-url">'+(full?escapeHtml(full):'Домен, GEO и bundle name нужны для сборки ссылки.')+'</code>'+
       '<div class="lb-row-actions"><button class="btn btn-ghost" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать sub1</button><button class="btn btn-ghost" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать параметры</button></div></details></td>'+
@@ -4585,7 +4591,9 @@
   const LINK_DICTIONARY_META={
     domains:{title:'Домены',label:'ДОМЕН',placeholder:'Например: 777nbr.guru',defaultField:'lbDefaultDomain',defaultKey:'domain'},
     bundles:{title:'Bundle name',label:'BUNDLE NAME',placeholder:'Например: dxnny',defaultField:'lbDefaultBundle',defaultKey:'bundleName'},
-    sub9:{title:'Sub9',label:'SUB9',placeholder:'Например: 7017',defaultField:'lbDefaultSub9',defaultKey:'sub9'}
+    sub9:{title:'Sub9',label:'SUB9',placeholder:'Например: 7017',defaultField:'lbDefaultSub9',defaultKey:'sub9'},
+    buyers:{title:'Байер → Sub9',label:'БАЙЕР, SUB9',placeholder:'minon, 7228',defaultField:'lbBuyerName',defaultKey:'buyer'},
+    pixels:{title:'Пиксели',label:'PIXEL / FBP',placeholder:'Вставь ID пикселя',defaultField:'lbDefaultPixel',defaultKey:'pixel'}
   };
   let activeLinkDictionaryKind='domains';
   function escapeHtmlAttr(value){return escapeHtml(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
@@ -4604,16 +4612,27 @@
     if(count)count.textContent=values.length+' знач.';
     const list=document.getElementById('lbDictionaryList');
     if(!list)return;
-    list.innerHTML=values.length?values.map((value,index)=>
-      '<div class="lb-dictionary-item" data-dictionary-index="'+index+'">'+
+    list.innerHTML=values.length?values.map((value,index)=>{
+      if(activeLinkDictionaryKind==='buyers'){
+        const pair=value||{};
+        return '<div class="lb-dictionary-item" data-dictionary-index="'+index+'"><input data-buyer-edit="buyer" value="'+escapeHtmlAttr(pair.buyer||'')+'" aria-label="Имя байера"><input data-buyer-edit="sub9" value="'+escapeHtmlAttr(pair.sub9||'')+'" aria-label="Значение Sub9"><button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button><button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
+      }
+      return '<div class="lb-dictionary-item" data-dictionary-index="'+index+'">'+
       '<input data-dictionary-edit value="'+escapeHtmlAttr(value)+'" aria-label="Значение '+meta.label+'">'+
       '<button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button>'+
       '<button class="btn btn-ghost" type="button" data-dictionary-action="use" data-dictionary-index="'+index+'">Подставить</button>'+
-      '<button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>'
-    ).join(''):'<div class="lb-dictionary-empty">В справочнике пока нет значений. Добавь одно или вставь список.</div>';
+      '<button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
+    }).join(''):'<div class="lb-dictionary-empty">В справочнике пока нет значений. Добавь одно или вставь список.</div>';
   }
   function addLinkDictionaryValues(kind,raw){
     if(!LINK_DICTIONARY_META[kind])return 0;
+    if(kind==='buyers'){
+      const rows=String(raw||'').split(/[\n;]+/).map(line=>line.trim()).filter(Boolean);
+      const pairs=linkBuilderOptions().buyers;
+      let added=0;
+      rows.forEach(line=>{const parts=line.split(/[,\t]+/).map(v=>v.trim());if(parts.length<2||!parts[0]||!parts[1])return;const idx=pairs.findIndex(p=>String(p.buyer||'').toLowerCase()===parts[0].toLowerCase());if(idx>=0){pairs[idx].sub9=parts[1];added++;}else{pairs.unshift({buyer:parts[0],sub9:parts[1]});added++;}});
+      return added;
+    }
     const incoming=String(raw||'').split(/[\n,;]+/).map(value=>value.trim()).filter(Boolean);
     const values=linkBuilderOptions()[kind],seen=new Set(values.map(value=>String(value).toLowerCase()));
     let added=0;
@@ -4647,9 +4666,20 @@
     const kind=activeLinkDictionaryKind,index=Number(button.dataset.dictionaryIndex),values=linkBuilderOptions()[kind];
     if(!Number.isInteger(index)||index<0||index>=values.length)return;
     const settings=linkBuilderSettings(),defaults=linkBuilderDefaults(),meta=LINK_DICTIONARY_META[kind];
+    if(kind==='buyers'&&button.dataset.dictionaryAction==='save'){
+      const row=button.closest('.lb-dictionary-item'),buyer=row.querySelector('[data-buyer-edit="buyer"]').value.trim(),sub9=row.querySelector('[data-buyer-edit="sub9"]').value.trim();
+      if(!buyer||!sub9){showToast('Укажи имя байера и SUB9');return;}
+      if(values.some((pair,i)=>i!==index&&String(pair.buyer||'').toLowerCase()===buyer.toLowerCase())){showToast('Такой байер уже есть');return;}
+      values[index]={buyer,sub9};settings.options.buyers=values;saveLinkDictionary();showToast('Пара байер → SUB9 сохранена');return;
+    }
     if(button.dataset.dictionaryAction==='use'){
-      defaults[meta.defaultKey]=values[index];
-      document.getElementById(meta.defaultField).value=values[index];
+      defaults[meta.defaultKey]=kind==='buyers'?values[index].buyer:values[index];
+      document.getElementById(meta.defaultField).value=kind==='buyers'?values[index].buyer:values[index];
+      if(kind==='buyers'){
+        const matched=values.find(pair=>String(pair.buyer||'').toLowerCase()===String(values[index].buyer||'').toLowerCase());
+        if(matched?.sub9)document.getElementById('lbDefaultSub9').value=matched.sub9;
+      }
+      if(kind==='pixels')linkBuilderDefaults().pixel=values[index];
       saveLinkDictionary();showToast(meta.label+' подставлен в шаблон');return;
     }
     if(button.dataset.dictionaryAction==='delete'){
@@ -4659,6 +4689,7 @@
       saveLinkDictionary();showToast('Значение удалено из справочника');return;
     }
     if(button.dataset.dictionaryAction==='save'){
+      if(kind==='buyers')return;
       const input=button.closest('.lb-dictionary-item').querySelector('[data-dictionary-edit]');
       const value=input.value.trim();if(!value){showToast('Значение не может быть пустым');input.focus();return;}
       const previous=values[index];
@@ -4682,22 +4713,27 @@
       }));
     }
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
+    const buyerName=String(defaults.buyer||window.activeWorkspace?.buyerName||window.activeWorkspace?.name||window.currentBuyerName||'minon').trim().toLowerCase();
+    const buyerPair=options.buyers.find(pair=>String(pair.buyer||'').trim().toLowerCase()===buyerName);
+    if(buyerPair&&buyerPair.sub9)defaults.sub9=String(buyerPair.sub9);
     let changed=priorOptions!==JSON.stringify(options);
     (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>{
       if(!/^\d{4}$/.test(String(creative.code||'').trim())){creative.code=newLinkBuilderCode();changed=true;}
       (creative.rows||[]).forEach(row=>{
         if(!row.bundleName&&row.tail){row.bundleName=row.tail;changed=true;}
         if(!row.sub9&&defaults.sub9){row.sub9=defaults.sub9;changed=true;}
+        if(!row.pixel&&defaults.pixel){row.pixel=defaults.pixel;changed=true;}
         if(!row.prefix){row.prefix=defaults.prefix||'IT';changed=true;}
       });
     });
     if(changed)saveState(true);
     const creatives=(state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
-    const formDefaults={lbDefaultDomain:defaults.domain,lbDefaultBundle:defaults.bundleName,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultPrefix:defaults.prefix,lbDefaultDate:defaults.date||todayStr()};
+    const formDefaults={lbBuyerName:defaults.buyer||buyerName,lbDefaultDomain:defaults.domain,lbDefaultBundle:defaults.bundleName,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultPrefix:defaults.prefix,lbDefaultDate:defaults.date||todayStr()};
     Object.entries(formDefaults).forEach(([id,value])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=value||'';});
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbBundles').innerHTML=options.bundles.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbSub9').innerHTML=options.sub9.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
+    document.getElementById('lbPixels').innerHTML=options.pixels.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
     renderLinkDictionary();
     if(!creatives.length){wrap.innerHTML='<div class="lb-empty-state"><span>✳</span><strong>Пока нет готовых ссылок</strong><small>Заполни GEO и шаблон выше — CRM создаст все ссылки одним нажатием.</small></div>';return;}
     if(!activeLinkCreativeId||!creatives.some(item=>item.id===activeLinkCreativeId))activeLinkCreativeId=creatives[0].id;
@@ -4723,6 +4759,7 @@
     const name=document.getElementById('linkCreativeName').value.trim();
     const geos=Array.from(new Set(document.getElementById('lbGeoList').value.split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
     const values={
+      buyer:document.getElementById('lbBuyerName').value.trim()||'minon',
       prefix:document.getElementById('lbDefaultPrefix').value.trim()||'IT',
       domain:document.getElementById('lbDefaultDomain').value.trim(),
       bundleName:document.getElementById('lbDefaultBundle').value.trim(),
@@ -4750,6 +4787,7 @@
     document.getElementById('linkCreativeName').value='';document.getElementById('lbGeoList').value='';
     showToast('Создано ссылок: '+creative.rows.length);
   }
+  document.getElementById('lbBuyerName').addEventListener('change',event=>{const pair=linkBuilderOptions().buyers.find(item=>String(item.buyer||'').trim().toLowerCase()===event.target.value.trim().toLowerCase());if(pair?.sub9)document.getElementById('lbDefaultSub9').value=pair.sub9;});
   document.getElementById('createLinkBatchBtn').addEventListener('click',createLinkBatch);
   document.getElementById('linkCreativeName').addEventListener('keydown',event=>{if(event.key==='Enter')createLinkBatch();});
   document.getElementById('lbGeoList').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();createLinkBatch();}});
@@ -4762,6 +4800,7 @@
     row[input.dataset.linkField]=input.value.trim();
     if(input.dataset.linkField==='tail')row.bundleName=row.tail;
     if(['domain','bundleName','sub9'].includes(input.dataset.linkField))rememberLinkBuilderValue(input.dataset.linkField,row[input.dataset.linkField]);
+    if(input.dataset.linkField==='pixel'){const pixels=linkBuilderOptions().pixels;if(row.pixel&&!pixels.some(value=>String(value).toLowerCase()===row.pixel.toLowerCase()))pixels.unshift(row.pixel);}
     creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();
   });
   document.getElementById('linkBuilderList').addEventListener('click',event=>{
