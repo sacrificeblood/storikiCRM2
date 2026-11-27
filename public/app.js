@@ -28,9 +28,7 @@
   }
   const savedView = loadViewState();
 
-  let currentView = savedView && savedView.currentView ? savedView.currentView : 'dashboard';
-  if(currentView==='report'&&savedView?.currentReportSheet==='linkBuilder') currentView='link-builder';
-  if(['tasks','unique','meta-report'].includes(currentView)) currentView='dashboard';
+  let currentView = 'link-builder';
   let dragging = null;
   let connecting = null;
 
@@ -667,25 +665,9 @@
 
     loadingBox.style.display='none';
     hideAllViews();
-    if(currentView === 'report'){
-      setActiveTab('tabReportBtn');
-      setActiveSheetTab(currentReportSheet);
-      reportView.style.display='block';
-    }else if(currentView === 'link-builder'){
-      setActiveTab('tabLinkBuilderBtn');
-      document.getElementById('linkBuilderView').style.display='block';
-    }else if(currentView === 'notes'){
-      setActiveTab('tabNotesBtn');
-      notesOuter.style.display='flex';
-        }else if(currentView === 'creative-texts'){
-      setActiveTab('tabCreativeTextsBtn');
-      document.getElementById('creativeTextsView').style.display='flex';
-        }else{
-      // 'dashboard', or any old/unknown saved value — Dashboard is the safe default landing view
-      currentView = 'dashboard';
-      setActiveTab('tabDashboardBtn');
-      document.getElementById('dashboardView').style.display='block';
-    }
+    currentView='link-builder';
+    setActiveTab('tabLinkBuilderBtn');
+    document.getElementById('linkBuilderView').style.display='block';
     setupTableDelegation();
     setupFanpageTableDelegation();
     setupAccsDelegation();
@@ -4600,18 +4582,108 @@
       '<div class="lb-row-actions"><button class="btn btn-ghost" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать sub1</button><button class="btn btn-ghost" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать параметры</button></div></details></td>'+
       '<td class="lb-actions"><button class="lb-icon lb-remove" type="button" data-link-action="delete-row" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" title="Удалить GEO">×</button></td></tr>';
   }
+  const LINK_DICTIONARY_META={
+    domains:{title:'Домены',label:'ДОМЕН',placeholder:'Например: 777nbr.guru',defaultField:'lbDefaultDomain',defaultKey:'domain'},
+    bundles:{title:'Bundle name',label:'BUNDLE NAME',placeholder:'Например: dxnny',defaultField:'lbDefaultBundle',defaultKey:'bundleName'},
+    sub9:{title:'Sub9',label:'SUB9',placeholder:'Например: 7017',defaultField:'lbDefaultSub9',defaultKey:'sub9'}
+  };
+  let activeLinkDictionaryKind='domains';
+  function escapeHtmlAttr(value){return escapeHtml(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+  function renderLinkDictionary(){
+    const options=linkBuilderOptions(),meta=LINK_DICTIONARY_META[activeLinkDictionaryKind];
+    document.querySelectorAll('[data-dictionary-kind]').forEach(button=>{
+      button.classList.toggle('active',button.dataset.dictionaryKind===activeLinkDictionaryKind);
+      button.setAttribute('aria-selected',button.dataset.dictionaryKind===activeLinkDictionaryKind?'true':'false');
+    });
+    const title=document.getElementById('lbDictionaryCurrentTitle');
+    if(title)title.textContent=meta.label;
+    const single=document.getElementById('lbDictionarySingle');
+    if(single){single.placeholder=meta.placeholder;single.setAttribute('aria-label','Добавить '+meta.label);}
+    const values=options[activeLinkDictionaryKind]||[];
+    const count=document.getElementById('lbDictionaryCount');
+    if(count)count.textContent=values.length+' знач.';
+    const list=document.getElementById('lbDictionaryList');
+    if(!list)return;
+    list.innerHTML=values.length?values.map((value,index)=>
+      '<div class="lb-dictionary-item" data-dictionary-index="'+index+'">'+
+      '<input data-dictionary-edit value="'+escapeHtmlAttr(value)+'" aria-label="Значение '+meta.label+'">'+
+      '<button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button>'+
+      '<button class="btn btn-ghost" type="button" data-dictionary-action="use" data-dictionary-index="'+index+'">Подставить</button>'+
+      '<button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>'
+    ).join(''):'<div class="lb-dictionary-empty">В справочнике пока нет значений. Добавь одно или вставь список.</div>';
+  }
+  function addLinkDictionaryValues(kind,raw){
+    if(!LINK_DICTIONARY_META[kind])return 0;
+    const incoming=String(raw||'').split(/[\n,;]+/).map(value=>value.trim()).filter(Boolean);
+    const values=linkBuilderOptions()[kind],seen=new Set(values.map(value=>String(value).toLowerCase()));
+    let added=0;
+    incoming.forEach(value=>{const key=value.toLowerCase();if(seen.has(key))return;values.unshift(value);seen.add(key);added++;});
+    linkBuilderOptions()[kind]=values.slice(0,500);
+    return added;
+  }
+  function saveLinkDictionary(){
+    saveState(true);
+    renderLinkBuilder();
+  }
+  document.querySelectorAll('[data-dictionary-kind]').forEach(button=>button.addEventListener('click',()=>{
+    activeLinkDictionaryKind=button.dataset.dictionaryKind;
+    renderLinkDictionary();
+  }));
+  document.getElementById('lbDictionaryAddBtn').addEventListener('click',()=>{
+    const input=document.getElementById('lbDictionarySingle'),added=addLinkDictionaryValues(activeLinkDictionaryKind,input.value);
+    if(!added){showToast(input.value.trim()?'Это значение уже есть в справочнике':'Введи значение');input.focus();return;}
+    input.value='';saveLinkDictionary();showToast('Добавлено в справочник');
+  });
+  document.getElementById('lbDictionarySingle').addEventListener('keydown',event=>{
+    if(event.key==='Enter'){event.preventDefault();document.getElementById('lbDictionaryAddBtn').click();}
+  });
+  document.getElementById('lbDictionaryBulkAddBtn').addEventListener('click',()=>{
+    const input=document.getElementById('lbDictionaryBulk'),added=addLinkDictionaryValues(activeLinkDictionaryKind,input.value);
+    if(!added){showToast(input.value.trim()?'Такие значения уже есть':'Вставь список значений');input.focus();return;}
+    input.value='';saveLinkDictionary();showToast('Добавлено значений: '+added);
+  });
+  document.getElementById('lbDictionaryList').addEventListener('click',event=>{
+    const button=event.target.closest('[data-dictionary-action]');if(!button)return;
+    const kind=activeLinkDictionaryKind,index=Number(button.dataset.dictionaryIndex),values=linkBuilderOptions()[kind];
+    if(!Number.isInteger(index)||index<0||index>=values.length)return;
+    const settings=linkBuilderSettings(),defaults=linkBuilderDefaults(),meta=LINK_DICTIONARY_META[kind];
+    if(button.dataset.dictionaryAction==='use'){
+      defaults[meta.defaultKey]=values[index];
+      document.getElementById(meta.defaultField).value=values[index];
+      saveLinkDictionary();showToast(meta.label+' подставлен в шаблон');return;
+    }
+    if(button.dataset.dictionaryAction==='delete'){
+      const removed=values.splice(index,1)[0];
+      if(defaults[meta.defaultKey]===removed)defaults[meta.defaultKey]='';
+      settings.options[kind]=values;
+      saveLinkDictionary();showToast('Значение удалено из справочника');return;
+    }
+    if(button.dataset.dictionaryAction==='save'){
+      const input=button.closest('.lb-dictionary-item').querySelector('[data-dictionary-edit]');
+      const value=input.value.trim();if(!value){showToast('Значение не может быть пустым');input.focus();return;}
+      const previous=values[index];
+      const duplicate=values.some((item,itemIndex)=>itemIndex!==index&&String(item).toLowerCase()===value.toLowerCase());
+      if(duplicate){showToast('Такое значение уже есть в справочнике');return;}
+      values[index]=value;
+      if(defaults[meta.defaultKey]===previous)defaults[meta.defaultKey]=value;
+      settings.options[kind]=values;saveLinkDictionary();showToast('Значение обновлено');
+    }
+  });
+
   function renderLinkBuilder(){
     const wrap=document.getElementById('linkBuilderList');
     const priorSettings=(state.linkBuilders||[]).find(entry=>entry.id==='__link_builder_settings__');
     const priorOptions=JSON.stringify(priorSettings?.settings?.options||null);
-    (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>(creative.rows||[]).forEach(row=>{
-      rememberLinkBuilderValue('domain',row.domain);
-      rememberLinkBuilderValue('bundleName',row.bundleName||row.tail);
-      rememberLinkBuilderValue('sub9',row.sub9);
-    }));
+    if(!priorSettings){
+      (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>(creative.rows||[]).forEach(row=>{
+        rememberLinkBuilderValue('domain',row.domain);
+        rememberLinkBuilderValue('bundleName',row.bundleName||row.tail);
+        rememberLinkBuilderValue('sub9',row.sub9);
+      }));
+    }
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     let changed=priorOptions!==JSON.stringify(options);
-    (state.linkBuilders||[]).forEach(creative=>{
+    (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>{
       if(!/^\d{4}$/.test(String(creative.code||'').trim())){creative.code=newLinkBuilderCode();changed=true;}
       (creative.rows||[]).forEach(row=>{
         if(!row.bundleName&&row.tail){row.bundleName=row.tail;changed=true;}
@@ -4625,7 +4697,8 @@
     Object.entries(formDefaults).forEach(([id,value])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=value||'';});
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbBundles').innerHTML=options.bundles.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
-    document.getElementById('lbSub9').innerHTML=options.sub9.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
+    document.getElementById('lbSub9').innerHTML=options.sub9.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
+    renderLinkDictionary();
     if(!creatives.length){wrap.innerHTML='<div class="lb-empty-state"><span>✳</span><strong>Пока нет готовых ссылок</strong><small>Заполни GEO и шаблон выше — CRM создаст все ссылки одним нажатием.</small></div>';return;}
     if(!activeLinkCreativeId||!creatives.some(item=>item.id===activeLinkCreativeId))activeLinkCreativeId=creatives[0].id;
     wrap.innerHTML=creatives.map(creative=>{
@@ -4843,12 +4916,11 @@
   // ---------- VIEW SWITCH ----------
   function render(){
     try{
-      if(currentView === 'report'){ renderReportView(); }
-      else if(currentView === 'dashboard'){ renderDashboardView(); }
+      if(currentView === 'report'||currentView === 'dashboard'){currentView='link-builder';saveViewState();}
+      if(currentView === 'link-builder'){ renderLinkBuilder(); }
       else if(currentView === 'board'){ renderBoard(); }
       else if(currentView === 'notes'){ renderNotesBoard(); }
       else if(currentView === 'creative-texts'){ renderCreativeTexts(); }
-      else if(currentView === 'link-builder'){ renderLinkBuilder(); }
       else if(currentView === 'fanpage'){ renderFanpageTable(); }
       else if(currentView === 'table'){ renderTable(); }
     }catch(e){
@@ -4858,10 +4930,10 @@
   }
 
   function setActiveTab(id){
-    ['tabDashboardBtn','tabReportBtn','tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn'].forEach(btnId=>{
+    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabDashboardBtn:'Dashboard',tabReportBtn:'Отчётность',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Билдер линков'};
+    const titles={tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Билдер линков'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -4876,25 +4948,11 @@
     document.getElementById('creativeTextsView').style.display='none';
     document.getElementById('metaReportView').style.display='none';
   }
-  function switchToReportView(){
-    currentView = 'report'; currentReportSheet='spendRev';
-    setActiveTab('tabReportBtn');
-    hideAllViews(); reportView.style.display='block';
-    saveViewState();
-    render();
-  }
   function switchToLinkBuilderView(){
     currentView='link-builder';
     setActiveTab('tabLinkBuilderBtn');
     hideAllViews(); document.getElementById('linkBuilderView').style.display='block';
     saveViewState(); render();
-  }
-  function switchToDashboardView(){
-    currentView = 'dashboard';
-    setActiveTab('tabDashboardBtn');
-    hideAllViews(); document.getElementById('dashboardView').style.display='block';
-    saveViewState();
-    render();
   }
   function switchToNotesView(){
     currentView = 'notes';
@@ -4909,9 +4967,7 @@
     hideAllViews(); document.getElementById('creativeTextsView').style.display='flex';
     saveViewState(); render();
   }
-  document.getElementById('tabReportBtn').addEventListener('click', switchToReportView);
   document.getElementById('tabLinkBuilderBtn').addEventListener('click', switchToLinkBuilderView);
-  document.getElementById('tabDashboardBtn').addEventListener('click', switchToDashboardView);
   document.getElementById('tabNotesBtn').addEventListener('click', switchToNotesView);
   document.getElementById('tabCreativeTextsBtn').addEventListener('click', switchToCreativeTextsView);
   const sidebarToggle=document.getElementById('sidebarToggle');
