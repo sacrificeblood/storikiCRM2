@@ -964,6 +964,38 @@
     #linkBuilderView .lb-template-footer code{font-size:9px}
   }
 
+
+  /* Link presets dictionary */
+  #linkBuilderView .lb-dictionary-card{border:1px solid #dfe4ed;border-radius:16px;background:#fff;box-shadow:0 4px 18px rgba(35,49,82,.045);overflow:hidden}
+  #linkBuilderView .lb-dictionary-summary{display:flex;align-items:center;gap:14px;padding:15px 18px;list-style:none;cursor:pointer}
+  #linkBuilderView .lb-dictionary-summary::-webkit-details-marker{display:none}
+  #linkBuilderView .lb-dictionary-summary>span:first-child{display:grid;gap:3px;flex:1}
+  #linkBuilderView .lb-dictionary-summary strong{color:#26344a;font-size:13px}
+  #linkBuilderView .lb-dictionary-summary small{color:#7e8a9b;font-size:10px}
+  #linkBuilderView .lb-dictionary-count{color:#57647a;font-size:10px;font-weight:700}
+  #linkBuilderView .lb-dictionary-content{padding:0 18px 17px;border-top:1px solid #edf0f5}
+  #linkBuilderView .lb-dictionary-tabs{display:flex;gap:6px;padding:13px 0 12px}
+  #linkBuilderView .lb-dictionary-tabs button{min-height:32px;padding:6px 11px;border:1px solid #dfe4ed;border-radius:9px;background:#fff;color:#596579;font:650 11px/16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+  #linkBuilderView .lb-dictionary-tabs button:hover{background:#f7f8fc;color:#4142b4;border-color:#c7c9ef}
+  #linkBuilderView .lb-dictionary-tabs button.active{background:#eeefff;color:#4445b9;border-color:#d9dafb}
+  #linkBuilderView .lb-dictionary-add{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.2fr) auto;align-items:end;gap:10px}
+  #linkBuilderView .lb-dictionary-add>div{display:grid;gap:5px}
+  #linkBuilderView .lb-dictionary-add label{color:#596579;font-size:9px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+  #linkBuilderView .lb-dictionary-single{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  #linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea{width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid #cfd6e2;border-radius:9px;background:#fff;color:#202b3b;font:500 11px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;resize:vertical}
+  #linkBuilderView .lb-dictionary-add input::placeholder,#linkBuilderView .lb-dictionary-add textarea::placeholder{color:#8490a1}
+  #linkBuilderView .lb-dictionary-add input:focus,#linkBuilderView .lb-dictionary-add textarea:focus{outline:none;border-color:#5758df;box-shadow:0 0 0 3px rgba(87,88,223,.14)}
+  #linkBuilderView .lb-dictionary-add .btn{min-height:36px;padding:7px 11px!important;white-space:nowrap}
+  #linkBuilderView .lb-dictionary-hint{margin:10px 0;color:#7c8798;font-size:10px;line-height:1.45}
+  #linkBuilderView .lb-dictionary-list{display:grid;gap:6px;max-height:260px;overflow:auto;padding-right:3px}
+  #linkBuilderView .lb-dictionary-item{display:grid;grid-template-columns:minmax(140px,1fr) auto auto auto;align-items:center;gap:7px;padding:7px;border:1px solid #edf0f5;border-radius:10px;background:#fbfcfe}
+  #linkBuilderView .lb-dictionary-item input{min-width:0;height:32px!important;min-height:32px!important;padding:6px 9px!important;background:#fff!important;color:#202b3b!important;border:1px solid #d7deea!important;border-radius:8px!important;font:500 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif!important}
+  #linkBuilderView .lb-dictionary-item input:focus{outline:none!important;border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.12)!important}
+  #linkBuilderView .lb-dictionary-item .btn{min-height:30px!important;padding:5px 9px!important;font-size:10px!important}
+  #linkBuilderView .lb-dictionary-empty{padding:15px;border:1px dashed #dfe4ed;border-radius:10px;color:#7c8798;background:#fafbfe;font-size:11px;text-align:center}
+  @media(max-width:760px){#linkBuilderView .lb-dictionary-add{grid-template-columns:1fr}#linkBuilderView .lb-dictionary-bulk-btn{width:100%}#linkBuilderView .lb-dictionary-item{grid-template-columns:minmax(0,1fr) auto auto}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:3}}
+  @media(max-width:480px){#linkBuilderView .lb-dictionary-content{padding:0 12px 13px}#linkBuilderView .lb-dictionary-tabs{overflow:auto}#linkBuilderView .lb-dictionary-tabs button{white-space:nowrap}#linkBuilderView .lb-dictionary-item{grid-template-columns:1fr 1fr}#linkBuilderView .lb-dictionary-item input{grid-column:span 2}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -972,9 +1004,7 @@
     <h1><img src="data:image/png;base64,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" alt="Story Devils" style="width:28px;height:28px;border-radius:6px;vertical-align:middle;margin-right:2px;">Story Devils <span style="font-size:11px; color:var(--text-dim); font-weight:400;">build 30</span></h1>
     <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Свернуть меню" aria-label="Свернуть меню">‹</button>
     <div class="tabs">
-      <button class="tab-btn active" data-view="report" id="tabReportBtn">Отчётность</button>
-      <button class="tab-btn" data-view="link-builder" id="tabLinkBuilderBtn">Билдер линков</button>
-      <button class="tab-btn" data-view="dashboard" id="tabDashboardBtn">Dashboard</button>
+      <button class="tab-btn active" data-view="link-builder" id="tabLinkBuilderBtn">Билдер линков</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
       <button class="tab-btn" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
       </div>
@@ -990,7 +1020,7 @@
   </header>
 
   <main>
-    <div class="app-topbar"><div><div class="app-breadcrumb">Storiki CRM / Workspace</div><h2 id="pageTitle">Dashboard</h2></div><div class="app-topbar-meta"><span class="app-online-dot"></span><span>Рабочее пространство</span></div></div>
+    <div class="app-topbar"><div><div class="app-breadcrumb">MINON / WORKSPACE</div><h2 id="pageTitle">Билдер линков</h2></div><div class="app-topbar-meta"><span class="app-online-dot"></span><span>Рабочее пространство</span></div></div>
     <div id="loadingBox" class="loading">Загрузка доски…</div>
 
     <div id="board-outer" style="display:none; flex:1; flex-direction:column; min-height:0;">
@@ -1274,6 +1304,23 @@
     <div id="linkBuilderView" style="display:none;">
       <div class="link-builder-shell">
         <div class="link-builder-head"><div><span class="lb-eyebrow">LINK WORKSPACE</span><h2>Билдер линков</h2><p>Одна форма — сразу готовые ссылки для всех GEO.</p></div></div>
+        <details class="lb-dictionary-card" id="lbDictionaryPanel">
+          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Bundle name · Sub9</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
+          <div class="lb-dictionary-content">
+            <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
+              <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены</button>
+              <button type="button" role="tab" aria-selected="false" data-dictionary-kind="bundles">Bundle name</button>
+              <button type="button" role="tab" aria-selected="false" data-dictionary-kind="sub9">Sub9</button>
+            </div>
+            <div class="lb-dictionary-add">
+              <div><label id="lbDictionaryCurrentTitle" for="lbDictionarySingle">ДОМЕН</label><div class="lb-dictionary-single"><input id="lbDictionarySingle" placeholder="Например: 777nbr.guru" autocomplete="off"><button class="btn btn-fan" id="lbDictionaryAddBtn" type="button">Добавить</button></div></div>
+              <div><label for="lbDictionaryBulk">Массовое добавление</label><textarea id="lbDictionaryBulk" rows="2" placeholder="Вставь значения построчно или через запятую"></textarea></div>
+              <button class="btn btn-ghost lb-dictionary-bulk-btn" id="lbDictionaryBulkAddBtn" type="button">Добавить списком</button>
+            </div>
+            <div class="lb-dictionary-hint">Сохранённые значения доступны в списках домена, bundle и sub9. Нажми «Подставить», чтобы применить к шаблону.</div>
+            <div class="lb-dictionary-list" id="lbDictionaryList"></div>
+          </div>
+        </details>
         <section class="lb-template-card">
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
@@ -1330,7 +1377,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
