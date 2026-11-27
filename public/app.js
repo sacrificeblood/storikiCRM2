@@ -29,7 +29,8 @@
   const savedView = loadViewState();
 
   let currentView = savedView && savedView.currentView ? savedView.currentView : 'dashboard';
-  if(currentView === 'link-builder') currentView = 'report';
+  if(currentView==='report'&&savedView?.currentReportSheet==='linkBuilder') currentView='link-builder';
+  if(['tasks','unique','meta-report'].includes(currentView)) currentView='dashboard';
   let dragging = null;
   let connecting = null;
 
@@ -670,22 +671,16 @@
       setActiveTab('tabReportBtn');
       setActiveSheetTab(currentReportSheet);
       reportView.style.display='block';
-    }else if(currentView === 'tasks'){
-      setActiveTab('tabTasksBtn');
-      document.getElementById('tasksView').style.display='block';
+    }else if(currentView === 'link-builder'){
+      setActiveTab('tabLinkBuilderBtn');
+      document.getElementById('linkBuilderView').style.display='block';
     }else if(currentView === 'notes'){
       setActiveTab('tabNotesBtn');
       notesOuter.style.display='flex';
-    }else if(currentView === 'unique'){
-      setActiveTab('tabUniqueBtn');
-      document.getElementById('uniqueView').style.display='block';
-    }else if(currentView === 'creative-texts'){
+        }else if(currentView === 'creative-texts'){
       setActiveTab('tabCreativeTextsBtn');
       document.getElementById('creativeTextsView').style.display='flex';
-    }else if(currentView === 'meta-report'){
-      setActiveTab('tabMetaReportBtn');
-      document.getElementById('metaReportView').style.display='block';
-    }else{
+        }else{
       // 'dashboard', or any old/unknown saved value — Dashboard is the safe default landing view
       currentView = 'dashboard';
       setActiveTab('tabDashboardBtn');
@@ -1953,9 +1948,8 @@
   }
 
   // ---------- REPORT VIEW (Отчётность) ----------
-  const REPORT_SHEETS = ['spendRev', 'accs', 'creoChecker', 'campaign', 'geoCipher', 'linkBuilder']; // more sheets get added here later, one at a time
-  let currentReportSheet = (savedView && savedView.currentReportSheet) ? savedView.currentReportSheet : (savedView?.currentView==='link-builder' ? 'linkBuilder' : 'spendRev');
-  if(currentReportSheet==='geoCipher') currentReportSheet='spendRev';
+  const REPORT_SHEETS = ['spendRev'];
+  let currentReportSheet = 'spendRev';
   let currentReportMonth = null; // 'YYYY-MM' — always defaults to today's month on load
 
   const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -2126,44 +2120,7 @@
     saveViewState();
     renderReportTable();
   }));
-  function setActiveSheetTab(sheet){
-    document.getElementById('sheetSpendRevBtn').classList.toggle('active', sheet==='spendRev');
-    document.getElementById('sheetAccsBtn').classList.toggle('active', sheet==='accs');
-    document.getElementById('sheetCreoBtn').classList.toggle('active', sheet==='creoChecker');
-    document.getElementById('sheetCampaignBtn').classList.toggle('active', sheet==='campaign');
-    const geoCipherTab=document.getElementById('sheetGeoCipherBtn'); if(geoCipherTab) geoCipherTab.classList.toggle('active', sheet==='geoCipher');
-    document.getElementById('sheetLinkBuilderBtn').classList.toggle('active', sheet==='linkBuilder');
-  }
-  document.getElementById('sheetSpendRevBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'spendRev';
-    setActiveSheetTab('spendRev');
-    saveViewState();
-    renderReportView();
-  }));
-  document.getElementById('sheetAccsBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'accs';
-    setActiveSheetTab('accs');
-    saveViewState();
-    renderReportView();
-  }));
-  document.getElementById('sheetCreoBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'creoChecker';
-    setActiveSheetTab('creoChecker');
-    saveViewState();
-    renderReportView();
-  }));
-  document.getElementById('sheetCampaignBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'campaign';
-    setActiveSheetTab('campaign');
-    saveViewState();
-    renderReportView();
-  }));
-  document.getElementById('sheetLinkBuilderBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'linkBuilder';
-    setActiveSheetTab('linkBuilder');
-    saveViewState();
-    renderReportView();
-  }));
+  function setActiveSheetTab(){ /* Report subtabs have been removed from the interface. */ }
 
   // ---------- ACCS SHEET (Agent -> Soc [AdsPower ID + Pixel] -> Accounts) ----------
   const ACC_STATUSES = {
@@ -4564,7 +4521,10 @@
     let item=state.linkBuilders.find(entry=>entry.id==='__link_builder_settings__');
     if(!item){item={id:'__link_builder_settings__',code:'',name:'',rows:[],settings:{}};state.linkBuilders.push(item);}
     if(!item.settings||typeof item.settings!=='object')item.settings={};
-    if(!item.settings.options)item.settings.options=state.linkBuilderOptions||{domains:[],bundles:[],sub9:[]};
+    if(!item.settings.options||typeof item.settings.options!=='object'||Array.isArray(item.settings.options)){
+      const savedOptions=state.linkBuilderOptions;
+      item.settings.options=savedOptions&&typeof savedOptions==='object'&&!Array.isArray(savedOptions)?savedOptions:{domains:[],bundles:[],sub9:[]};
+    }
     if(!item.settings.defaults)item.settings.defaults=state.linkBuilderDefaults||{prefix:'IT',domain:'',bundleName:'',sub9:'',pixel:'',date:todayStr()};
     return item.settings;
   }
@@ -4579,7 +4539,7 @@
     const key=kind==='domain'?'domains':kind==='bundleName'?'bundles':'sub9';
     const values=linkBuilderOptions()[key];
     if(!values.some(item=>String(item).toLowerCase()===clean.toLowerCase()))values.unshift(clean);
-    state.linkBuilderOptions[key]=values.slice(0,100);
+    linkBuilderOptions()[key]=values.slice(0,100);
   }
   function linkBuilderDefaults(){
     const settings=linkBuilderSettings();
@@ -4884,12 +4844,10 @@
     try{
       if(currentView === 'report'){ renderReportView(); }
       else if(currentView === 'dashboard'){ renderDashboardView(); }
-      else if(currentView === 'tasks'){ renderTasksView(); }
       else if(currentView === 'board'){ renderBoard(); }
       else if(currentView === 'notes'){ renderNotesBoard(); }
-      else if(currentView === 'unique'){ /* results are retained for this browser session */ }
       else if(currentView === 'creative-texts'){ renderCreativeTexts(); }
-      else if(currentView === 'meta-report'){ /* generator keeps its current result */ }
+      else if(currentView === 'link-builder'){ renderLinkBuilder(); }
       else if(currentView === 'fanpage'){ renderFanpageTable(); }
       else if(currentView === 'table'){ renderTable(); }
     }catch(e){
@@ -4899,10 +4857,10 @@
   }
 
   function setActiveTab(id){
-    ['tabDashboardBtn','tabReportBtn','tabTasksBtn','tabNotesBtn','tabUniqueBtn','tabCreativeTextsBtn','tabMetaReportBtn'].forEach(btnId=>{
+    ['tabDashboardBtn','tabReportBtn','tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabDashboardBtn:'Dashboard',tabReportBtn:'Отчётность',tabTasksBtn:'Задачи',tabNotesBtn:'Заметки',tabUniqueBtn:'Уникализатор',tabCreativeTextsBtn:'Тексты крео',tabMetaReportBtn:'Meta Report Generator'};
+    const titles={tabDashboardBtn:'Dashboard',tabReportBtn:'Отчётность',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Билдер линков'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -4918,23 +4876,22 @@
     document.getElementById('metaReportView').style.display='none';
   }
   function switchToReportView(){
-    currentView = 'report';
+    currentView = 'report'; currentReportSheet='spendRev';
     setActiveTab('tabReportBtn');
     hideAllViews(); reportView.style.display='block';
     saveViewState();
     render();
   }
+  function switchToLinkBuilderView(){
+    currentView='link-builder';
+    setActiveTab('tabLinkBuilderBtn');
+    hideAllViews(); document.getElementById('linkBuilderView').style.display='block';
+    saveViewState(); render();
+  }
   function switchToDashboardView(){
     currentView = 'dashboard';
     setActiveTab('tabDashboardBtn');
     hideAllViews(); document.getElementById('dashboardView').style.display='block';
-    saveViewState();
-    render();
-  }
-  function switchToTasksView(){
-    currentView = 'tasks';
-    setActiveTab('tabTasksBtn');
-    hideAllViews(); document.getElementById('tasksView').style.display='block';
     saveViewState();
     render();
   }
@@ -4945,32 +4902,17 @@
     saveViewState();
     render();
   }
-  function switchToUniqueView(){
-    currentView='unique';
-    setActiveTab('tabUniqueBtn');
-    hideAllViews(); document.getElementById('uniqueView').style.display='block';
-    saveViewState();
-    render();
-  }
   function switchToCreativeTextsView(){
     currentView='creative-texts'; creativeTextMode='library';
     setActiveTab('tabCreativeTextsBtn');
     hideAllViews(); document.getElementById('creativeTextsView').style.display='flex';
     saveViewState(); render();
   }
-  function switchToMetaReportView(){
-    currentView='meta-report';
-    setActiveTab('tabMetaReportBtn');
-    hideAllViews(); document.getElementById('metaReportView').style.display='block';
-    saveViewState(); render();
-  }
   document.getElementById('tabReportBtn').addEventListener('click', switchToReportView);
+  document.getElementById('tabLinkBuilderBtn').addEventListener('click', switchToLinkBuilderView);
   document.getElementById('tabDashboardBtn').addEventListener('click', switchToDashboardView);
-  document.getElementById('tabTasksBtn').addEventListener('click', switchToTasksView);
   document.getElementById('tabNotesBtn').addEventListener('click', switchToNotesView);
-  document.getElementById('tabUniqueBtn').addEventListener('click', switchToUniqueView);
   document.getElementById('tabCreativeTextsBtn').addEventListener('click', switchToCreativeTextsView);
-  document.getElementById('tabMetaReportBtn').addEventListener('click', switchToMetaReportView);
   const sidebarToggle=document.getElementById('sidebarToggle');
   try{ if(localStorage.getItem('storiki-sidebar-collapsed')==='1') document.body.classList.add('sidebar-collapsed'); }catch(e){}
   sidebarToggle.addEventListener('click',()=>{
