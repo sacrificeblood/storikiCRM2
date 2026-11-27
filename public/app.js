@@ -1955,6 +1955,7 @@
   // ---------- REPORT VIEW (Отчётность) ----------
   const REPORT_SHEETS = ['spendRev', 'accs', 'creoChecker', 'campaign', 'geoCipher', 'linkBuilder']; // more sheets get added here later, one at a time
   let currentReportSheet = (savedView && savedView.currentReportSheet) ? savedView.currentReportSheet : (savedView?.currentView==='link-builder' ? 'linkBuilder' : 'spendRev');
+  if(currentReportSheet==='geoCipher') currentReportSheet='spendRev';
   let currentReportMonth = null; // 'YYYY-MM' — always defaults to today's month on load
 
   const MONTH_NAMES = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -2130,7 +2131,7 @@
     document.getElementById('sheetAccsBtn').classList.toggle('active', sheet==='accs');
     document.getElementById('sheetCreoBtn').classList.toggle('active', sheet==='creoChecker');
     document.getElementById('sheetCampaignBtn').classList.toggle('active', sheet==='campaign');
-    document.getElementById('sheetGeoCipherBtn').classList.toggle('active', sheet==='geoCipher');
+    const geoCipherTab=document.getElementById('sheetGeoCipherBtn'); if(geoCipherTab) geoCipherTab.classList.toggle('active', sheet==='geoCipher');
     document.getElementById('sheetLinkBuilderBtn').classList.toggle('active', sheet==='linkBuilder');
   }
   document.getElementById('sheetSpendRevBtn').addEventListener('click', safe(()=>{
@@ -2154,12 +2155,6 @@
   document.getElementById('sheetCampaignBtn').addEventListener('click', safe(()=>{
     currentReportSheet = 'campaign';
     setActiveSheetTab('campaign');
-    saveViewState();
-    renderReportView();
-  }));
-  document.getElementById('sheetGeoCipherBtn').addEventListener('click', safe(()=>{
-    currentReportSheet = 'geoCipher';
-    setActiveSheetTab('geoCipher');
     saveViewState();
     renderReportView();
   }));
@@ -4554,139 +4549,205 @@
   uniqueUi.downloadAll.addEventListener('click',()=>uniqueUi.results.forEach((item,index)=>setTimeout(()=>{const link=document.createElement('a');link.href=item.url;link.download=item.name;link.click();},index*140)));
 
   // ---------- LINK BUILDER ----------
+  let activeLinkCreativeId=null;
   function linkBuilderCode(creative){
     const value=String(creative.code||'').trim();
-    return /^\d{4}$/.test(value) ? value : '0000';
+    return /^\d{4}$/.test(value)?value:'0000';
   }
   function newLinkBuilderCode(){
-    const used=new Set((state.linkBuilders||[]).map(linkBuilderCode));
-    let code;
-    do { code=String(Math.floor(1000+Math.random()*9000)); } while(used.has(code));
+    const used=new Set((state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').map(linkBuilderCode));let code;
+    do{code=String(Math.floor(1000+Math.random()*9000));}while(used.has(code));
     return code;
   }
+  function linkBuilderSettings(){
+    if(!Array.isArray(state.linkBuilders))state.linkBuilders=[];
+    let item=state.linkBuilders.find(entry=>entry.id==='__link_builder_settings__');
+    if(!item){item={id:'__link_builder_settings__',code:'',name:'',rows:[],settings:{}};state.linkBuilders.push(item);}
+    if(!item.settings||typeof item.settings!=='object')item.settings={};
+    if(!item.settings.options)item.settings.options=state.linkBuilderOptions||{domains:[],bundles:[],sub9:[]};
+    if(!item.settings.defaults)item.settings.defaults=state.linkBuilderDefaults||{prefix:'IT',domain:'',bundleName:'',sub9:'',pixel:'',date:todayStr()};
+    return item.settings;
+  }
   function linkBuilderOptions(){
-    if(!state.linkBuilderOptions) state.linkBuilderOptions={domains:[],bundles:[],sub9:[]};
-    ['domains','bundles','sub9'].forEach(key=>{if(!Array.isArray(state.linkBuilderOptions[key]))state.linkBuilderOptions[key]=[];});
-    return state.linkBuilderOptions;
+    const settings=linkBuilderSettings();
+    if(!settings.options)settings.options={domains:[],bundles:[],sub9:[]};
+    ['domains','bundles','sub9'].forEach(key=>{if(!Array.isArray(settings.options[key]))settings.options[key]=[];});
+    return settings.options;
   }
   function rememberLinkBuilderValue(kind,value){
-    const clean=String(value||'').trim();
-    if(!clean)return;
+    const clean=String(value||'').trim();if(!clean)return;
     const key=kind==='domain'?'domains':kind==='bundleName'?'bundles':'sub9';
     const values=linkBuilderOptions()[key];
-    if(!values.some(item=>String(item).toLowerCase()===clean.toLowerCase())) values.unshift(clean);
+    if(!values.some(item=>String(item).toLowerCase()===clean.toLowerCase()))values.unshift(clean);
     state.linkBuilderOptions[key]=values.slice(0,100);
+  }
+  function linkBuilderDefaults(){
+    const settings=linkBuilderSettings();
+    if(!settings.defaults)settings.defaults={prefix:'IT',domain:'',bundleName:'',sub9:'',pixel:'',date:todayStr()};
+    const defaults=settings.defaults;
+    const options=linkBuilderOptions();
+    if(!defaults.domain&&options.domains.length)defaults.domain=options.domains[0];
+    if(!defaults.bundleName&&options.bundles.length)defaults.bundleName=options.bundles[0];
+    if(!defaults.sub9&&options.sub9.length)defaults.sub9=options.sub9[0];
+    if(!defaults.date||defaults.date<todayStr())defaults.date=todayStr();
+    return defaults;
   }
   function linkBuilderSub1(creative,row){
     const geo=String(row.geo||'').trim().toLowerCase().replace(/\s+/g,'-');
-    const prefix=String(row.prefix||'BG').trim().replace(/_+$/,'') || 'BG';
-    const variation=String(creative.name||row.textVariation||'mobila').trim().replace(/^_+|_+$/g,'') || 'mobila';
-    const bundle=String(row.bundleName||row.tail||'minon').trim().replace(/^_+|_+$/g,'') || 'minon';
+    const prefix=String(row.prefix||'IT').trim().replace(/_+$/,'')||'IT';
+    const variation=String(creative.name||row.textVariation||'creative').trim().replace(/^_+|_+$/g,'')||'creative';
+    const bundle=String(row.bundleName||row.tail||'').trim().replace(/^_+|_+$/g,'');
+    if(!geo||!bundle)return '';
     return prefix+'_CBO'+linkBuilderCode(creative)+'_'+variation+'_'+geo+'_'+bundle+'_'+(row.date||todayStr());
   }
   function linkBuilderParams(creative,row){
-    return 'sub1='+linkBuilderSub1(creative,row)+'&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub9='+String(row.sub9||'').trim()+'&fbp='+String(row.pixel||'').trim();
+    const sub1=linkBuilderSub1(creative,row);if(!sub1)return '';
+    const parts=['sub1='+sub1,'sub2={{adset.name}}','sub3={{ad.name}}','sub4={{ad.id}}','sub5={{placement}}','sub6=extra_data'];
+    if(String(row.sub9||'').trim())parts.push('sub9='+String(row.sub9).trim());
+    if(String(row.pixel||'').trim())parts.push('fbp='+String(row.pixel).trim());
+    return parts.join('&');
   }
   function linkBuilderUrl(creative,row){
-    let domain=String(row.domain||'').trim();
-    if(!domain)return '';
+    const params=linkBuilderParams(creative,row);if(!params)return '';
+    let domain=String(row.domain||'').trim();if(!domain)return '';
     if(!/^https?:\/\//i.test(domain))domain='https://'+domain;
     domain=domain.replace(/[?&]+$/,'');
-    return domain+(domain.includes('?')?'&':'?')+linkBuilderParams(creative,row);
+    return domain+(domain.includes('?')?'&':'?')+params;
   }
   async function copyBuilderText(value,label){
-    if(!value)return showToast('Сначала заполни данные для линки');
+    if(!value)return showToast('Заполни GEO, домен и bundle name');
     try{await navigator.clipboard.writeText(value);showToast(label+' скопирован');}
     catch(e){const input=document.createElement('textarea');input.value=value;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();showToast(label+' скопирован');}
   }
   function getLinkCreative(id){return (state.linkBuilders||[]).find(item=>item.id===id);}
-  function linkRowDetails(creative,row){
-    const full=linkBuilderUrl(creative,row);
-    return '<details class="lb-row-details"><summary>Параметры и готовая ссылка</summary>'+
-      '<div class="lb-details-grid">'+
-      '<label>Префикс<input data-link-field="prefix" value="'+escapeHtml(row.prefix||'BG')+'"></label>'+
-      '<label>Пиксель / fbp<input data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="4592963240976595"></label>'+
+  function makeLinkRow(geo,values){
+    return {id:uid(),prefix:values.prefix||'IT',geo:String(geo||'').trim().toUpperCase(),bundleName:values.bundleName||'',tail:values.bundleName||'',domain:values.domain||'',pixel:values.pixel||'',sub9:values.sub9||'',date:values.date||todayStr()};
+  }
+  function linkBuilderRowHtml(creative,row){
+    const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
+    return '<tr data-row-id="'+row.id+'">'+
+      '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
+      '<td><input list="lbDomains" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
+      '<td><input list="lbBundles" data-link-field="bundleName" value="'+escapeHtml(row.bundleName||row.tail||'')+'" placeholder="bundle name" aria-label="Bundle name"></td>'+
+      '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
+      '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button></div>'+
+      '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
+      '<label>Префикс<input data-link-field="prefix" value="'+escapeHtml(row.prefix||'IT')+'"></label>'+
+      '<label>Pixel / fbp<input data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
       '<label>Дата<input type="date" data-link-field="date" value="'+escapeHtml(row.date||todayStr())+'"></label></div>'+
-      '<code class="lb-url">'+(full?escapeHtml(full):'Укажи домен, GEO и sub9')+'</code>'+
-      '<div class="lb-row-actions"><button class="btn btn-ghost" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'">Копировать ссылку</button><button class="btn btn-ghost" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'">Копировать sub1</button><button class="btn btn-ghost" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'">Копировать параметры</button></div></details>';
+      '<code class="lb-url">'+(full?escapeHtml(full):'Домен, GEO и bundle name нужны для сборки ссылки.')+'</code>'+
+      '<div class="lb-row-actions"><button class="btn btn-ghost" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать sub1</button><button class="btn btn-ghost" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать параметры</button></div></details></td>'+
+      '<td class="lb-actions"><button class="lb-icon lb-remove" type="button" data-link-action="delete-row" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" title="Удалить GEO">×</button></td></tr>';
   }
   function renderLinkBuilder(){
     const wrap=document.getElementById('linkBuilderList');
-    let migrated=false;
+    const priorSettings=(state.linkBuilders||[]).find(entry=>entry.id==='__link_builder_settings__');
+    const priorOptions=JSON.stringify(priorSettings?.settings?.options||null);
+    (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>(creative.rows||[]).forEach(row=>{
+      rememberLinkBuilderValue('domain',row.domain);
+      rememberLinkBuilderValue('bundleName',row.bundleName||row.tail);
+      rememberLinkBuilderValue('sub9',row.sub9);
+    }));
+    const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
+    let changed=priorOptions!==JSON.stringify(options);
     (state.linkBuilders||[]).forEach(creative=>{
-      if(!/^\d{4}$/.test(String(creative.code||'').trim())){
-        const legacyVariation=Array.isArray(creative.rows)?creative.rows.find(row=>String(row.textVariation||'').trim())?.textVariation:'';
-        creative.code=newLinkBuilderCode();if(legacyVariation)creative.name=legacyVariation;migrated=true;
-      }
-      (creative.rows||[]).forEach(row=>{if(!row.bundleName&&row.tail)row.bundleName=row.tail;if(row.sub9==null)row.sub9='';});
+      if(!/^\d{4}$/.test(String(creative.code||'').trim())){creative.code=newLinkBuilderCode();changed=true;}
+      (creative.rows||[]).forEach(row=>{
+        if(!row.bundleName&&row.tail){row.bundleName=row.tail;changed=true;}
+        if(!row.sub9&&defaults.sub9){row.sub9=defaults.sub9;changed=true;}
+        if(!row.prefix){row.prefix=defaults.prefix||'IT';changed=true;}
+      });
     });
-    if(migrated)saveState(true);
-    const options=linkBuilderOptions();
-    const creatives=(state.linkBuilders||[]).slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
-    if(!creatives.length){wrap.innerHTML='<div class="link-builder-card muted">Создай крео, чтобы добавить GEO и собрать ссылки.</div>';return;}
-    wrap.innerHTML=creatives.map(creative=>{
-      const rows=Array.isArray(creative.rows)?creative.rows:[];
-      const table=rows.length?'<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>GEO</th><th>Домен</th><th>Bundle name</th><th>sub9</th><th></th></tr></thead><tbody>'+
-        rows.map(row=>'<tr data-row-id="'+row.id+'">'+
-          '<td><input data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
-          '<td><input list="lbDomains" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
-          '<td><input list="lbBundles" data-link-field="bundleName" value="'+escapeHtml(row.bundleName||row.tail||'minon')+'" placeholder="bundle name" aria-label="Bundle name"></td>'+
-          '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
-          '<td class="lb-actions"><button class="lb-icon" type="button" data-link-action="toggle-details" title="Показать параметры">⌄</button><button class="lb-icon lb-remove" type="button" data-link-action="delete-row" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" title="Удалить GEO">×</button></td></tr>'+
-          '<tr class="lb-detail-row" data-detail-for="'+row.id+'"><td colspan="5">'+linkRowDetails(creative,row)+'</td></tr>').join('')+
-        '</tbody></table></div>':'<div class="lb-empty">Добавь GEO вручную или вставь список ниже.</div>';
-      return '<section class="link-creative-card lb-creative" data-creative-id="'+creative.id+'">'+
-        '<div class="lb-creative-head"><div class="lb-title"><span class="lb-kicker">Крео · '+rows.length+' GEO</span><strong>BG_CBO'+escapeHtml(linkBuilderCode(creative))+'_</strong></div>'+
-        '<label class="lb-variation">Текст / вариация<input data-link-creative-field="name" value="'+escapeHtml(creative.name||'mobila')+'" placeholder="IT_CBO4666_lobok_[story]"></label>'+
-        '<button class="btn btn-ghost" type="button" data-link-action="add-row" data-creative-id="'+creative.id+'">+ GEO</button>'+
-        '<button class="btn btn-danger" type="button" data-link-action="delete-creative" data-creative-id="'+creative.id+'">Удалить крео</button></div>'+
-        '<div class="lb-bulk"><label>Добавить несколько GEO<input data-link-bulk placeholder="IT, ES, FR"></label><button class="btn btn-fan" type="button" data-link-action="add-geos" data-creative-id="'+creative.id+'">Добавить списком</button></div>'+
-        table+'</section>';
-    }).join('');
+    if(changed)saveState(true);
+    const creatives=(state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
+    const formDefaults={lbDefaultDomain:defaults.domain,lbDefaultBundle:defaults.bundleName,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultPrefix:defaults.prefix,lbDefaultDate:defaults.date||todayStr()};
+    Object.entries(formDefaults).forEach(([id,value])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=value||'';});
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbBundles').innerHTML=options.bundles.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbSub9').innerHTML=options.sub9.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
+    if(!creatives.length){wrap.innerHTML='<div class="lb-empty-state"><span>✳</span><strong>Пока нет готовых ссылок</strong><small>Заполни GEO и шаблон выше — CRM создаст все ссылки одним нажатием.</small></div>';return;}
+    if(!activeLinkCreativeId||!creatives.some(item=>item.id===activeLinkCreativeId))activeLinkCreativeId=creatives[0].id;
+    wrap.innerHTML=creatives.map(creative=>{
+      const rows=Array.isArray(creative.rows)?creative.rows:[];
+      const opened=creative.id===activeLinkCreativeId;
+      return '<details class="lb-creative" data-creative-id="'+creative.id+'" '+(opened?'open':'')+'><summary class="lb-creative-summary">'+
+        '<span class="lb-summary-main"><span class="lb-kicker">КРЕО</span><strong>'+escapeHtml(creative.name||'Без названия')+'</strong><code>'+escapeHtml(creative.code||'')+'</code></span>'+
+        '<span class="lb-summary-meta">'+rows.length+' GEO · '+rows.filter(row=>linkBuilderUrl(creative,row)).length+' ссылок</span><span class="lb-summary-caret">⌄</span></summary>'+
+        '<div class="lb-creative-content"><div class="lb-creative-tools">'+
+        '<label>Текст / вариация<input data-link-creative-field="name" value="'+escapeHtml(creative.name||'')+'" placeholder="lobok_[story]"></label>'+
+        '<label>Добавить GEO списком<input data-link-bulk placeholder="IT, ES, FR"></label>'+
+        '<button class="btn btn-ghost" type="button" data-link-action="add-geos" data-creative-id="'+creative.id+'">Добавить GEO</button>'+
+        '<button class="btn btn-ghost" type="button" data-link-action="add-row" data-creative-id="'+creative.id+'">+ Одна строка</button>'+
+        '<button class="btn btn-danger" type="button" data-link-action="delete-creative" data-creative-id="'+creative.id+'">Удалить крео</button></div>'+
+        '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>GEO</th><th>Домен</th><th>Bundle name</th><th>sub9</th><th>Готовая ссылка</th><th></th></tr></thead><tbody>'+
+        (rows.length?rows.map(row=>linkBuilderRowHtml(creative,row)).join(''):'<tr><td colspan="6" class="lb-empty-row">В этом крео пока нет GEO.</td></tr>')+
+        '</tbody></table></div></div></details>';
+    }).join('');
+    wrap.querySelectorAll('.lb-creative').forEach(detail=>detail.addEventListener('toggle',()=>{if(detail.open)activeLinkCreativeId=detail.dataset.creativeId;}));
   }
-  function addLinkCreative(){
-    const input=document.getElementById('linkCreativeName'),name=input.value.trim();
-    if(!name){showToast('Введи текст или вариацию');input.focus();return;}
-    state.linkBuilders.push({id:uid(),code:newLinkBuilderCode(),name,rows:[]});input.value='';saveState(true);renderLinkBuilder();showToast('Крео создано');
+  function readLinkTemplate(){
+    const name=document.getElementById('linkCreativeName').value.trim();
+    const geos=Array.from(new Set(document.getElementById('lbGeoList').value.split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
+    const values={
+      prefix:document.getElementById('lbDefaultPrefix').value.trim()||'IT',
+      domain:document.getElementById('lbDefaultDomain').value.trim(),
+      bundleName:document.getElementById('lbDefaultBundle').value.trim(),
+      sub9:document.getElementById('lbDefaultSub9').value.trim(),
+      pixel:document.getElementById('lbDefaultPixel').value.trim(),
+      date:document.getElementById('lbDefaultDate').value||todayStr()
+    };
+    if(!name){showToast('Укажи текст или вариацию крео');document.getElementById('linkCreativeName').focus();return null;}
+    if(!geos.length){showToast('Добавь один или несколько GEO');document.getElementById('lbGeoList').focus();return null;}
+    if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain').focus();return null;}
+    if(!values.bundleName){showToast('Укажи bundle name');document.getElementById('lbDefaultBundle').focus();return null;}
+    if(!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9').focus();return null;}
+    return {name,geos,values};
   }
-  function addLinkRows(creative,geos){
-    if(!Array.isArray(creative.rows))creative.rows=[];
-    const existing=new Set(creative.rows.map(row=>String(row.geo||'').trim().toUpperCase()));
-    const last=creative.rows[creative.rows.length-1]||{};
-    geos.forEach(geo=>{const key=geo.toUpperCase();if(key&&existing.has(key))return;creative.rows.push({id:uid(),prefix:last.prefix||'BG',geo:key,bundleName:last.bundleName||last.tail||'minon',tail:last.tail||last.bundleName||'minon',domain:last.domain||'',pixel:last.pixel||'',sub9:last.sub9||'',date:last.date||todayStr()});if(key)existing.add(key);});
+  function saveLinkTemplateDefaults(values){
+    linkBuilderSettings().defaults={...values};
+    rememberLinkBuilderValue('domain',values.domain);
+    rememberLinkBuilderValue('bundleName',values.bundleName);
+    rememberLinkBuilderValue('sub9',values.sub9);
   }
-  document.getElementById('addLinkCreativeBtn').addEventListener('click',addLinkCreative);
-  document.getElementById('linkCreativeName').addEventListener('keydown',event=>{if(event.key==='Enter')addLinkCreative();});
+  function createLinkBatch(){
+    const form=readLinkTemplate();if(!form)return;
+    const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows:form.geos.map(geo=>makeLinkRow(geo,form.values)),updatedAt:Date.now()};
+    state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
+    document.getElementById('linkCreativeName').value='';document.getElementById('lbGeoList').value='';
+    showToast('Создано ссылок: '+creative.rows.length);
+  }
+  document.getElementById('createLinkBatchBtn').addEventListener('click',createLinkBatch);
+  document.getElementById('linkCreativeName').addEventListener('keydown',event=>{if(event.key==='Enter')createLinkBatch();});
+  document.getElementById('lbGeoList').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();createLinkBatch();}});
   document.getElementById('linkBuilderList').addEventListener('change',event=>{
     const creativeInput=event.target.closest('[data-link-creative-field]');
-    if(creativeInput){const creative=getLinkCreative(creativeInput.closest('[data-creative-id]')?.dataset.creativeId);if(!creative)return;creative[creativeInput.dataset.linkCreativeField]=creativeInput.value.trim()||'mobila';saveState(true);renderLinkBuilder();return;}
+    if(creativeInput){const creative=getLinkCreative(creativeInput.closest('[data-creative-id]')?.dataset.creativeId);if(!creative)return;creative.name=creativeInput.value.trim()||'creative';creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();return;}
     const input=event.target.closest('[data-link-field]');if(!input)return;
-    const card=input.closest('[data-creative-id]'),rowEl=input.closest('[data-row-id]');
-    const creative=getLinkCreative(card?.dataset.creativeId),row=creative?.rows?.find(item=>item.id===rowEl?.dataset.rowId);
-    if(!row)return;
+    const card=input.closest('[data-creative-id]'),rowId=input.closest('[data-row-id]')?.dataset.rowId;
+    const creative=getLinkCreative(card?.dataset.creativeId),row=creative?.rows?.find(item=>item.id===rowId);if(!row)return;
     row[input.dataset.linkField]=input.value.trim();
     if(input.dataset.linkField==='tail')row.bundleName=row.tail;
     if(['domain','bundleName','sub9'].includes(input.dataset.linkField))rememberLinkBuilderValue(input.dataset.linkField,row[input.dataset.linkField]);
-    saveState(true);renderLinkBuilder();
+    creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();
   });
   document.getElementById('linkBuilderList').addEventListener('click',event=>{
     const button=event.target.closest('[data-link-action]');if(!button)return;
-    const creative=getLinkCreative(button.dataset.creativeId);if(!creative)return;
+    const creative=getLinkCreative(button.dataset.creativeId);
+    if(button.dataset.linkAction==='delete-creative'){if(!creative)return;state.linkBuilders=state.linkBuilders.filter(item=>item.id!==creative.id);activeLinkCreativeId=state.linkBuilders[0]?.id||null;saveState(true);renderLinkBuilder();return;}
+    if(!creative)return;
     if(!Array.isArray(creative.rows))creative.rows=[];
-    if(button.dataset.linkAction==='add-row'){addLinkRows(creative,['']);saveState(true);renderLinkBuilder();return;}
+    if(button.dataset.linkAction==='add-row'){const defs=linkBuilderDefaults(),last=creative.rows[creative.rows.length-1];creative.rows.push(makeLinkRow('',last||defs));creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();return;}
     if(button.dataset.linkAction==='add-geos'){
       const card=button.closest('[data-creative-id]'),input=card.querySelector('[data-link-bulk]');
-      const geos=input.value.split(/[,;\s]+/).map(value=>value.trim()).filter(Boolean);
+      const geos=Array.from(new Set(input.value.split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
       if(!geos.length){showToast('Вставь GEO через запятую');input.focus();return;}
-      addLinkRows(creative,geos);saveState(true);renderLinkBuilder();showToast('GEO добавлены');return;
+      const existing=new Set(creative.rows.map(row=>String(row.geo||'').toUpperCase()));
+      const defaults=creative.rows[creative.rows.length-1]||linkBuilderDefaults();
+      geos.forEach(geo=>{if(!existing.has(geo)){creative.rows.push(makeLinkRow(geo,defaults));existing.add(geo);}});
+      creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();showToast('GEO добавлены');return;
     }
-    if(button.dataset.linkAction==='delete-creative'){state.linkBuilders=state.linkBuilders.filter(item=>item.id!==creative.id);saveState(true);renderLinkBuilder();return;}
-    if(button.dataset.linkAction==='toggle-details'){const rowEl=button.closest('tr'),detail=rowEl?.nextElementSibling;if(detail)detail.classList.toggle('is-open');return;}
     const row=creative.rows.find(item=>item.id===button.dataset.rowId);if(!row)return;
-    if(button.dataset.linkAction==='delete-row'){creative.rows=creative.rows.filter(item=>item.id!==row.id);saveState(true);renderLinkBuilder();return;}
+    if(button.dataset.linkAction==='delete-row'){creative.rows=creative.rows.filter(item=>item.id!==row.id);creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();return;}
     if(button.dataset.linkAction==='copy-full')copyBuilderText(linkBuilderUrl(creative,row),'Ссылка');
     if(button.dataset.linkAction==='copy-sub1')copyBuilderText(linkBuilderSub1(creative,row),'sub1');
     if(button.dataset.linkAction==='copy-params')copyBuilderText(linkBuilderParams(creative,row),'Параметры');
