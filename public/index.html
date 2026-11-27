@@ -1002,6 +1002,22 @@
   #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill,#linkBuilderView input:-webkit-autofill:hover,#linkBuilderView textarea:-webkit-autofill:hover,#linkBuilderView select:-webkit-autofill:hover,#linkBuilderView input:-webkit-autofill:focus,#linkBuilderView textarea:-webkit-autofill:focus,#linkBuilderView select:-webkit-autofill:focus{-webkit-text-fill-color:#202b3b!important;-webkit-box-shadow:0 0 0 1000px #fff inset!important;box-shadow:0 0 0 1000px #fff inset!important;color-scheme:light!important}
   #linkBuilderView input:-moz-autofill,#linkBuilderView textarea:-moz-autofill,#linkBuilderView select:-moz-autofill{box-shadow:0 0 0 1000px #fff inset!important;-moz-text-fill-color:#202b3b!important}
   #linkBuilderView input:focus,#linkBuilderView textarea:focus,#linkBuilderView select:focus{background-color:#fff!important;color:#202b3b!important}
+
+  /* Link template: all settings are directly editable and saved without creating a new launch. */
+  #linkBuilderView .lb-template-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+  #linkBuilderView .lb-template-variation{grid-column:span 2!important}
+  #linkBuilderView .lb-template-grid>label:nth-child(2){grid-column:span 1!important}
+  #linkBuilderView .lb-template-grid>label{min-width:0!important}
+  #linkBuilderView .lb-template-grid input{width:100%!important;min-width:0!important;height:42px!important;padding:9px 11px!important;color:#202b3b!important;background:#fff!important;border:1px solid #cfd6e2!important}
+  #linkBuilderView .lb-template-grid input:focus{border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.15)!important;outline:0!important}
+  #linkBuilderView .lb-advanced{grid-column:span 3!important}
+  #linkBuilderView .lb-advanced-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #linkBuilderView .lb-creative-summary{min-height:54px!important;padding:9px 16px!important}
+  #linkBuilderView .lb-creative-summary::after{content:"Открыть и изменить";margin-left:auto;color:#5758df;font-size:10px;font-weight:700;white-space:nowrap}
+  #linkBuilderView .lb-creative[open] .lb-creative-summary::after{content:"Свернуть"}
+  #linkBuilderView .lb-summary-meta{margin-left:auto!important}
+  @media(max-width:860px){#linkBuilderView .lb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#linkBuilderView .lb-template-variation{grid-column:span 2!important}#linkBuilderView .lb-template-grid>label:nth-child(2){grid-column:span 1!important}#linkBuilderView .lb-advanced{grid-column:span 2!important}}
+  @media(max-width:560px){#linkBuilderView .lb-template-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-template-variation,#linkBuilderView .lb-template-grid>label:nth-child(2),#linkBuilderView .lb-advanced{grid-column:span 1!important}#linkBuilderView .lb-advanced-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-creative-summary::after{display:none}}
 </style>
 </head>
 <body>
