@@ -27,6 +27,11 @@ async function initSchema(){
   await pool.query(`ALTER TABLE entities ADD COLUMN IF NOT EXISTS workspace_id TEXT NOT NULL DEFAULT 'main';`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_entities_workspace ON entities (workspace_id);`);
 
+  await pool.query(`CREATE TABLE IF NOT EXISTS short_domains (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, domain TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_short_domains_workspace ON short_domains (workspace_id)`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS short_links (id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, domain_id TEXT NOT NULL REFERENCES short_domains(id) ON DELETE CASCADE, slug TEXT NOT NULL, target_url TEXT NOT NULL, click_count BIGINT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(domain_id,slug))`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_short_links_workspace ON short_links (workspace_id,created_at DESC)`);
+
   // Deleted items live here for the "История" (trash/restore) feature.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS trash (
