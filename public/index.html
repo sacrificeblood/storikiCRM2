@@ -1312,12 +1312,11 @@
         <div class="link-builder-head"><div><span class="lb-eyebrow">LINK WORKSPACE</span><h2>Билдер линков</h2><p>Одна форма — сразу готовые ссылки для всех GEO.</p></div></div>
 <div class="shortener-tabs" role="tablist"><button id="linkBuilderModeBtn" class="active" role="tab" type="button">Билдер ссылок</button><button id="shortenerModeBtn" role="tab" type="button">Шортилка</button></div><div id="linkBuilderMainPanel">
         <details class="lb-dictionary-card" id="lbDictionaryPanel">
-          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Bundle · Sub9 · Байер · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
+          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Байер · Sub9 · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
           <div class="lb-dictionary-content">
             <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
               <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="buyers">Байер → Sub9</button><button type="button" role="tab" aria-selected="false" data-dictionary-kind="pixels">Пиксели</button>
-              <button type="button" role="tab" aria-selected="false" data-dictionary-kind="bundles">Bundle name</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="sub9">Sub9</button>
             </div>
             <div class="lb-dictionary-add">
@@ -1325,7 +1324,7 @@
               <div><label for="lbDictionaryBulk">Массовое добавление</label><textarea id="lbDictionaryBulk" rows="2" placeholder="Вставь значения построчно или через запятую"></textarea></div>
               <button class="btn btn-ghost lb-dictionary-bulk-btn" id="lbDictionaryBulkAddBtn" type="button">Добавить списком</button>
             </div>
-            <div class="lb-dictionary-hint">Сохранённые значения доступны в списках домена, bundle и sub9. Нажми «Подставить», чтобы применить к шаблону.</div>
+            <div class="lb-dictionary-hint">Сохранённые значения доступны в списках домена, байера и sub9. Нажми «Подставить», чтобы применить к шаблону.</div>
             <div class="lb-dictionary-list" id="lbDictionaryList"></div>
           </div>
         </details>
@@ -1333,18 +1332,16 @@
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
             <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
-            <label>Байер<input id="lbBuyerName" placeholder="minon" autocomplete="off"></label>
+            <label>Байер<input id="lbBuyerName" list="lbBuyers" placeholder="minon" autocomplete="off"></label>
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
             <label>Домен<input id="lbDefaultDomain" list="lbDomains" placeholder="kingbes.guru" autocomplete="url"></label>
-            <label>Bundle name<input id="lbDefaultBundle" list="lbBundles" placeholder="dxnny"></label>
             <label>sub9<input id="lbDefaultSub9" list="lbSub9" placeholder="7017" inputmode="numeric"></label>
             <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
-              <label>Префикс sub1<input id="lbDefaultPrefix" value="IT" placeholder="IT"></label>
               <label>Pixel / fbp<input id="lbDefaultPixel" list="lbPixels" placeholder="необязательно"></label>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </div></details>
           </div>
-          <div class="lb-template-footer"><span>Формат sub1: <code>ПРЕФИКС_CBO0000_крео_GEO_bundle_дата</code></span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
+          <div class="lb-template-footer"><span>Формат sub1: <code>GEO_CBO0000_крео_geo_баер_дата</code></span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
         </section>
         <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
@@ -1399,7 +1396,7 @@
 <datalist id="domainAutocomplete"></datalist>
 <datalist id="bidBudgetAutocomplete"></datalist>
 <datalist id="pixelAutocomplete"></datalist>
-<datalist id="lbDomains"></datalist><datalist id="lbBundles"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
+<datalist id="lbDomains"></datalist><datalist id="lbBuyers"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
 
 <div id="toast" class="toast"></div>
 
