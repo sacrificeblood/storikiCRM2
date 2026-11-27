@@ -1009,10 +1009,8 @@
   #linkBuilderView .lb-template-grid>label:nth-child(2){grid-column:span 1!important}
   #linkBuilderView .lb-template-grid>label{min-width:0!important}
   #linkBuilderView .lb-template-grid input{width:100%!important;min-width:0!important;height:42px!important;padding:9px 11px!important;color:#202b3b!important;background:#fff!important;border:1px solid #cfd6e2!important}
-  #linkBuilderView .lb-template-grid input:focus{border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.15)!important;outline:0!important}
-  #linkBuilderView .lb-choice-fields{display:grid!important;grid-template-columns:minmax(92px,.8fr) minmax(0,1.45fr)!important;gap:7px!important;min-width:0!important}
-  #linkBuilderView .lb-choice-fields select{width:100%!important;min-width:0!important;height:42px!important;padding:0 27px 0 10px!important;color:#465366!important;background:#f7f8fc!important;border:1px solid #cfd6e2!important;border-radius:9px!important;font:650 11px Inter,ui-sans-serif,system-ui,sans-serif!important;cursor:pointer!important}
-  #linkBuilderView .lb-choice-fields select:focus{border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.15)!important;outline:0!important}
+  #linkBuilderView .lb-template-grid input:focus,#linkBuilderView .lb-template-choice select:focus{border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.15)!important;outline:0!important}
+  #linkBuilderView .lb-template-choice select{display:block!important;width:100%!important;min-width:0!important;height:42px!important;padding:0 34px 0 11px!important;color:#202b3b!important;background:#fff!important;border:1px solid #cfd6e2!important;border-radius:9px!important;font:600 12px Inter,ui-sans-serif,system-ui,sans-serif!important;cursor:pointer!important;overflow:visible!important;text-overflow:ellipsis!important;white-space:nowrap!important}
   #linkBuilderView .lb-advanced{grid-column:span 3!important}
   #linkBuilderView .lb-advanced-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   #linkBuilderView .lb-creative-summary{min-height:54px!important;padding:9px 16px!important}
@@ -1020,7 +1018,7 @@
   #linkBuilderView .lb-creative[open] .lb-creative-summary::after{content:"Свернуть"}
   #linkBuilderView .lb-summary-meta{margin-left:auto!important}
   @media(max-width:860px){#linkBuilderView .lb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#linkBuilderView .lb-template-variation{grid-column:span 2!important}#linkBuilderView .lb-template-grid>label:nth-child(2){grid-column:span 1!important}#linkBuilderView .lb-advanced{grid-column:span 2!important}}
-  @media(max-width:560px){#linkBuilderView .lb-template-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-template-variation,#linkBuilderView .lb-template-grid>label:nth-child(2),#linkBuilderView .lb-advanced{grid-column:span 1!important}#linkBuilderView .lb-advanced-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-choice-fields{grid-template-columns:1fr!important}#linkBuilderView .lb-creative-summary::after{display:none}}
+  @media(max-width:560px){#linkBuilderView .lb-template-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-template-variation,#linkBuilderView .lb-template-grid>label:nth-child(2),#linkBuilderView .lb-advanced{grid-column:span 1!important}#linkBuilderView .lb-advanced-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-creative-summary::after{display:none}}
 </style>
 </head>
 <body>
@@ -1351,12 +1349,12 @@
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
             <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
-            <label class="lb-template-choice">Байер<span class="lb-choice-fields"><select id="lbBuyerPreset" aria-label="Выбрать сохранённого байера"><option value="">Выбрать</option></select><input id="lbBuyerName" list="lbBuyers" placeholder="или введи нового" autocomplete="off"></span></label>
+            <label class="lb-template-choice">Байер<select id="lbBuyerName" aria-label="Выбрать сохранённого байера"><option value="">Выбрать байера</option></select></label>
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
-            <label class="lb-template-choice">Домен<span class="lb-choice-fields"><select id="lbDomainPreset" aria-label="Выбрать сохранённый домен"><option value="">Выбрать</option></select><input id="lbDefaultDomain" list="lbDomains" placeholder="или введи новый" autocomplete="url"></span></label>
-            <label class="lb-template-choice">sub9<span class="lb-choice-fields"><select id="lbSub9Preset" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать</option></select><input id="lbDefaultSub9" list="lbSub9" placeholder="или введи вручную" inputmode="numeric"></span></label>
+            <label class="lb-template-choice">Домен<select id="lbDefaultDomain" aria-label="Выбрать сохранённый домен"><option value="">Выбрать домен</option></select></label>
+            <label class="lb-template-choice">sub9<select id="lbDefaultSub9" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать sub9</option></select></label>
             <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
-              <label class="lb-template-choice">Pixel / fbp<span class="lb-choice-fields"><select id="lbPixelPreset" aria-label="Выбрать сохранённый пиксель"><option value="">Выбрать</option></select><input id="lbDefaultPixel" list="lbPixels" placeholder="или введи вручную"></span></label>
+              <label class="lb-template-choice">Pixel / fbp<select id="lbDefaultPixel" aria-label="Выбрать сохранённый пиксель"><option value="">Без пикселя</option></select></label>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </div></details>
           </div>

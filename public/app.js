@@ -4720,21 +4720,22 @@
     if(changed)saveState(true);
     const creatives=(state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
     const formDefaults={lbBuyerName:defaults.buyer||buyerName,lbDefaultDomain:defaults.domain,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultDate:defaults.date||todayStr()};
-    Object.entries(formDefaults).forEach(([id,value])=>{const input=document.getElementById(id);if(input&&document.activeElement!==input)input.value=value||'';});
+    const dateInput=document.getElementById('lbDefaultDate');
+    if(document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbBuyers').innerHTML=options.buyers.map(pair=>'<option value="'+escapeHtmlAttr(pair.buyer||'')+'"></option>').join('');
     document.getElementById('lbSub9').innerHTML=options.sub9.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
     document.getElementById('lbPixels').innerHTML=options.pixels.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
-    const setPresetOptions=(selectId,inputId,values)=>{
-      const select=document.getElementById(selectId),current=document.getElementById(inputId).value.trim();
+    const setPresetOptions=(selectId,values,current,emptyLabel)=>{
+      const select=document.getElementById(selectId);
       const unique=Array.from(new Set([...values,current].map(value=>String(value||'').trim()).filter(Boolean)));
-      select.innerHTML='<option value="">Выбрать</option>'+unique.map(value=>'<option value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</option>').join('');
+      select.innerHTML='<option value="">'+emptyLabel+'</option>'+unique.map(value=>'<option value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</option>').join('');
       select.value=unique.some(value=>value===current)?current:'';
     };
-    setPresetOptions('lbDomainPreset','lbDefaultDomain',options.domains);
-    setPresetOptions('lbBuyerPreset','lbBuyerName',options.buyers.map(pair=>pair.buyer));
-    setPresetOptions('lbSub9Preset','lbDefaultSub9',options.sub9);
-    setPresetOptions('lbPixelPreset','lbDefaultPixel',options.pixels);
+    setPresetOptions('lbDefaultDomain',options.domains,formDefaults.lbDefaultDomain,'Выбрать домен');
+    setPresetOptions('lbBuyerName',options.buyers.map(pair=>pair.buyer),formDefaults.lbBuyerName,'Выбрать байера');
+    setPresetOptions('lbDefaultSub9',options.sub9,formDefaults.lbDefaultSub9,'Выбрать sub9');
+    setPresetOptions('lbDefaultPixel',options.pixels,formDefaults.lbDefaultPixel,'Без пикселя');
     renderLinkDictionary();
     if(!creatives.length){wrap.innerHTML='<div class="lb-empty-state"><span>✳</span><strong>Пока нет готовых ссылок</strong><small>Заполни GEO и шаблон выше — CRM создаст все ссылки одним нажатием.</small></div>';return;}
     if(!activeLinkCreativeId||!creatives.some(item=>item.id===activeLinkCreativeId))activeLinkCreativeId=creatives[0].id;
@@ -4805,13 +4806,6 @@
   document.getElementById('lbBuyerName').addEventListener('change',event=>{const pair=linkBuilderOptions().buyers.find(item=>String(item.buyer||'').trim().toLowerCase()===event.target.value.trim().toLowerCase());if(pair?.sub9)document.getElementById('lbDefaultSub9').value=pair.sub9;saveTemplateFieldDefaults();});
   ['lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
     document.getElementById(id).addEventListener('change',saveTemplateFieldDefaults);
-  });
-  [['lbDomainPreset','lbDefaultDomain'],['lbBuyerPreset','lbBuyerName'],['lbSub9Preset','lbDefaultSub9'],['lbPixelPreset','lbDefaultPixel']].forEach(([selectId,inputId])=>{
-    document.getElementById(selectId).addEventListener('change',event=>{
-      if(!event.target.value)return;
-      const input=document.getElementById(inputId);input.value=event.target.value;
-      input.dispatchEvent(new Event('change',{bubbles:true}));
-    });
   });
   document.getElementById('createLinkBatchBtn').addEventListener('click',createLinkBatch);
   document.getElementById('linkCreativeName').addEventListener('keydown',event=>{if(event.key==='Enter')createLinkBatch();});
