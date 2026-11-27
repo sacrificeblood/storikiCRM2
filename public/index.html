@@ -997,6 +997,11 @@
   @media(max-width:760px){#linkBuilderView .lb-dictionary-add{grid-template-columns:1fr}#linkBuilderView .lb-dictionary-bulk-btn{width:100%}#linkBuilderView .lb-dictionary-item{grid-template-columns:minmax(0,1fr) auto auto}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:3}}
   @media(max-width:480px){#linkBuilderView .lb-dictionary-content{padding:0 12px 13px}#linkBuilderView .lb-dictionary-tabs{overflow:auto}#linkBuilderView .lb-dictionary-tabs button{white-space:nowrap}#linkBuilderView .lb-dictionary-item{grid-template-columns:1fr 1fr}#linkBuilderView .lb-dictionary-item input{grid-column:span 2}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:auto}}
 
+  #linkBuilderView input,#linkBuilderView textarea,#linkBuilderView select,#linkBuilderView .lb-creative input,#linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea{background-color:#fff!important;color:#202b3b!important;color-scheme:light!important;caret-color:#202b3b!important}
+  #linkBuilderView input::placeholder,#linkBuilderView textarea::placeholder{color:#737f91!important;opacity:1!important}
+  #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill,#linkBuilderView input:-webkit-autofill:hover,#linkBuilderView textarea:-webkit-autofill:hover,#linkBuilderView select:-webkit-autofill:hover,#linkBuilderView input:-webkit-autofill:focus,#linkBuilderView textarea:-webkit-autofill:focus,#linkBuilderView select:-webkit-autofill:focus{-webkit-text-fill-color:#202b3b!important;-webkit-box-shadow:0 0 0 1000px #fff inset!important;box-shadow:0 0 0 1000px #fff inset!important;color-scheme:light!important}
+  #linkBuilderView input:-moz-autofill,#linkBuilderView textarea:-moz-autofill,#linkBuilderView select:-moz-autofill{box-shadow:0 0 0 1000px #fff inset!important;-moz-text-fill-color:#202b3b!important}
+  #linkBuilderView input:focus,#linkBuilderView textarea:focus,#linkBuilderView select:focus{background-color:#fff!important;color:#202b3b!important}
 </style>
 </head>
 <body>
@@ -1307,10 +1312,11 @@
         <div class="link-builder-head"><div><span class="lb-eyebrow">LINK WORKSPACE</span><h2>Билдер линков</h2><p>Одна форма — сразу готовые ссылки для всех GEO.</p></div></div>
 <div class="shortener-tabs" role="tablist"><button id="linkBuilderModeBtn" class="active" role="tab" type="button">Билдер ссылок</button><button id="shortenerModeBtn" role="tab" type="button">Шортилка</button></div><div id="linkBuilderMainPanel">
         <details class="lb-dictionary-card" id="lbDictionaryPanel">
-          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Bundle name · Sub9</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
+          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Bundle · Sub9 · Байер · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
           <div class="lb-dictionary-content">
             <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
               <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены</button>
+              <button type="button" role="tab" aria-selected="false" data-dictionary-kind="buyers">Байер → Sub9</button><button type="button" role="tab" aria-selected="false" data-dictionary-kind="pixels">Пиксели</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="bundles">Bundle name</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="sub9">Sub9</button>
             </div>
@@ -1327,13 +1333,14 @@
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
             <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
+            <label>Байер<input id="lbBuyerName" placeholder="minon" autocomplete="off"></label>
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
             <label>Домен<input id="lbDefaultDomain" list="lbDomains" placeholder="kingbes.guru" autocomplete="url"></label>
             <label>Bundle name<input id="lbDefaultBundle" list="lbBundles" placeholder="dxnny"></label>
             <label>sub9<input id="lbDefaultSub9" list="lbSub9" placeholder="7017" inputmode="numeric"></label>
             <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
               <label>Префикс sub1<input id="lbDefaultPrefix" value="IT" placeholder="IT"></label>
-              <label>Pixel / fbp<input id="lbDefaultPixel" placeholder="необязательно"></label>
+              <label>Pixel / fbp<input id="lbDefaultPixel" list="lbPixels" placeholder="необязательно"></label>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </div></details>
           </div>
@@ -1392,7 +1399,7 @@
 <datalist id="domainAutocomplete"></datalist>
 <datalist id="bidBudgetAutocomplete"></datalist>
 <datalist id="pixelAutocomplete"></datalist>
-<datalist id="lbDomains"></datalist><datalist id="lbBundles"></datalist><datalist id="lbSub9"></datalist>
+<datalist id="lbDomains"></datalist><datalist id="lbBundles"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
 
 <div id="toast" class="toast"></div>
 
