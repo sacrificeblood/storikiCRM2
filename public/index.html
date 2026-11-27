@@ -898,6 +898,72 @@
   .tab-btn[data-view="link-builder"]::after{content:"↗"}
   @media(max-width:900px){.toolbar{padding-bottom:0!important}header{gap:10px!important}}
 
+
+  /* Link builder polish: enforce one light input and action system */
+  #linkBuilderView,#linkBuilderView *{box-sizing:border-box}
+  #linkBuilderView .lb-template-card,#linkBuilderView .lb-creative{color:#202b3b!important}
+  #linkBuilderView .lb-table-wrap{width:100%;max-width:100%;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;scrollbar-color:#c7cedb #f1f3f7}
+  #linkBuilderView .lb-table{width:100%!important;min-width:960px!important;table-layout:fixed!important}
+  #linkBuilderView .lb-table th:nth-child(1){width:76px!important}
+  #linkBuilderView .lb-table th:nth-child(2){width:155px!important}
+  #linkBuilderView .lb-table th:nth-child(3){width:135px!important}
+  #linkBuilderView .lb-table th:nth-child(4){width:82px!important}
+  #linkBuilderView .lb-table th:nth-child(5){width:auto!important}
+  #linkBuilderView .lb-table th:nth-child(6){width:44px!important}
+  #linkBuilderView .lb-table td{min-width:0!important}
+  #linkBuilderView .lb-table input,
+  #linkBuilderView .lb-creative-tools input,
+  #linkBuilderView .lb-details-grid input{
+    color:#202b3b!important;background:#fff!important;border:1px solid #cfd6e2!important;
+    box-shadow:inset 0 1px 2px rgba(24,32,45,.035)!important;border-radius:9px!important;
+    font:500 12px/1.35 Inter,ui-sans-serif,system-ui,sans-serif!important;
+  }
+  #linkBuilderView .lb-table input::placeholder,
+  #linkBuilderView .lb-creative-tools input::placeholder,
+  #linkBuilderView .lb-details-grid input::placeholder{color:#8490a1!important;opacity:1!important}
+  #linkBuilderView .lb-table input:hover,
+  #linkBuilderView .lb-creative-tools input:hover,
+  #linkBuilderView .lb-details-grid input:hover{border-color:#aeb8c8!important}
+  #linkBuilderView .lb-table input:focus,
+  #linkBuilderView .lb-creative-tools input:focus,
+  #linkBuilderView .lb-details-grid input:focus{border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.15)!important;outline:none!important}
+  #linkBuilderView .lb-creative-tools{align-items:end;background:#fafbfe!important}
+  #linkBuilderView .lb-creative-tools label,
+  #linkBuilderView .lb-details-grid label{color:#465366!important;font-size:10px!important;font-weight:700!important}
+  #linkBuilderView .lb-output-cell{min-width:0!important}
+  #linkBuilderView .lb-output-line{min-width:0!important;grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important}
+  #linkBuilderView .lb-link-preview{min-width:0!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-height:30px!important;line-height:14px!important;color:#45556c!important}
+  #linkBuilderView .lb-copy{min-width:94px!important;min-height:32px!important;padding:6px 10px!important;border-radius:9px!important;font-size:10px!important;white-space:nowrap}
+  #linkBuilderView .lb-row-details summary{display:inline-flex;align-items:center;gap:5px;padding:5px 0;color:#536178!important;font-size:10px!important}
+  #linkBuilderView .lb-row-details summary:hover{color:#4545c7!important}
+  #linkBuilderView .lb-url{display:block;width:100%;max-width:100%;white-space:pre-wrap!important;overflow-wrap:anywhere!important;background:#f7f8fb!important;color:#35445b!important;border:1px solid #e1e5ed!important}
+  #linkBuilderView .lb-row-actions .btn{min-height:31px!important;padding:6px 10px!important;border-radius:8px!important}
+  #linkBuilderView .lb-creative-tools .btn{min-height:34px!important;padding:7px 11px!important;border-radius:9px!important;white-space:nowrap}
+  #linkBuilderView .lb-creative-tools .btn-danger,
+  #linkBuilderView .btn-danger{background:#fff2f4!important;color:#a22d45!important;border:1px solid #efcbd2!important;box-shadow:none!important}
+  #linkBuilderView .lb-creative-tools .btn-danger:hover,
+  #linkBuilderView .btn-danger:hover{background:#ffe8ec!important;border-color:#e7b3bf!important;color:#8f2038!important}
+  #linkBuilderView .btn-fan{background:#5354d8!important;color:#fff!important;border:1px solid #5354d8!important;box-shadow:0 2px 6px rgba(83,84,216,.14)!important}
+  #linkBuilderView .btn-fan:hover{background:#4445c1!important}
+  #linkBuilderView .btn-ghost{background:#fff!important;color:#465366!important;border:1px solid #d9deea!important}
+  #linkBuilderView .btn-ghost:hover{background:#f6f7fc!important;color:#3f40b1!important;border-color:#bfc5ef!important}
+  #linkBuilderView .btn:focus-visible,.toolbar .btn:focus-visible,.tab-btn:focus-visible{outline:3px solid rgba(87,88,223,.28)!important;outline-offset:2px!important}
+  #linkBuilderView .btn:disabled{opacity:.48!important;color:#697589!important;background:#eef0f4!important;border-color:#dfe3ea!important;box-shadow:none!important}
+  #linkBuilderView .lb-icon{display:inline-grid;place-items:center;background:#fff!important;color:#677489!important;border:1px solid #dfe3eb!important;border-radius:8px!important}
+  #linkBuilderView .lb-icon:hover{background:#f6f7fc!important;color:#4b4cc2!important;border-color:#c5c9ef!important}
+  #linkBuilderView .lb-icon.lb-remove:hover{background:#fff2f4!important;color:#a22d45!important;border-color:#efcbd2!important}
+  #linkBuilderView .lb-template-footer code{white-space:normal}
+  .toolbar #workspaceSwitcher{height:38px!important;padding:8px 10px!important;color:#202b3b!important;background:#fff!important;border:1px solid #d8deea!important;border-radius:9px!important}
+  .toolbar #workspaceSwitcher option{color:#202b3b!important;background:#fff!important}
+  @media(max-width:1000px){#linkBuilderView .lb-table{min-width:960px!important}#linkBuilderView .lb-table-wrap{overscroll-behavior-x:contain}}
+  @media(max-width:620px){
+    #linkBuilderView .lb-template-heading{align-items:flex-start}
+    #linkBuilderView .lb-summary-meta{max-width:105px;text-align:right;white-space:normal}
+    #linkBuilderView .lb-creative-tools .btn{width:100%;justify-content:center}
+    #linkBuilderView .lb-template-grid input{min-height:42px!important}
+    #linkBuilderView .lb-template-footer code{font-size:9px}
+  }
+
 </style>
 </head>
 <body>
