@@ -809,6 +809,84 @@
   .lb-empty{padding:15px 18px;color:#819889;font-size:12px}
   @media(max-width:760px){.lb-creative-head{align-items:stretch;flex-wrap:wrap}.lb-title{width:100%}.lb-variation{min-width:100%}.lb-bulk{align-items:stretch;flex-direction:column}.lb-bulk .btn{width:100%}.lb-table{min-width:650px}.lb-details-grid{grid-template-columns:1fr}.lb-table-wrap{overflow-x:auto}}
 
+
+  /* 2026 product refresh */
+  :root{--background:#f4f6fa;--surface:#fff;--surface-hover:#f7f8fc;--surface-raised:#fff;--border:#e5e8ef;--border-strong:#d7dce7;--text-primary:#18202d;--text-secondary:#596579;--text-muted:#8490a1;--primary:#5758df;--primary-hover:#4545c7;--success:#16845c;--warning:#ad7617;--danger:#c23f58;--radius-sm:9px;--radius-md:14px;--shadow-sm:0 2px 8px rgba(28,39,66,.045);--shadow-md:0 18px 50px rgba(28,39,66,.12);--green:#16845c;--green-dim:rgba(22,132,92,.16);--green-glow:rgba(22,132,92,.12)}
+  body{background:radial-gradient(ellipse at 80% -15%,rgba(87,88,223,.08),transparent 38%),#f4f6fa!important}
+  header{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(18px);border-right-color:#e7eaf0!important}
+  main{background:linear-gradient(180deg,#f8f9fc 0%,#f4f6fa 36%)!important}
+  .app-topbar{min-height:76px!important;background:rgba(255,255,255,.82)!important;border-bottom-color:rgba(220,225,235,.88)!important}
+  .app-topbar h2{font-size:21px!important;letter-spacing:-.55px!important}
+  .tab-btn{border-radius:10px!important}.tab-btn.active,.sheet-tab.active{background:linear-gradient(135deg,#eeefff,#e8f4ff)!important;border-color:#dcdefc!important;color:#4849bd!important}
+  .sheet-tab{padding:9px 13px!important;border-radius:10px!important;font-weight:650!important}
+  .filters-card,.dash-card,.meta-report-card,.meta-report-result,.unique-panel,.creative-text-editor{border-radius:15px!important;box-shadow:var(--shadow-sm)!important}
+  .btn{border-radius:9px!important}.btn-fan{background:linear-gradient(135deg,#5b5ce2,#4848ca)!important;border-color:#5555d4!important;box-shadow:0 4px 10px rgba(78,79,205,.16)!important}
+  input,textarea,select{border-radius:9px!important}
+  #linkBuilderView{overflow:auto!important;min-height:0;flex:1;padding:28px clamp(16px,3vw,44px) 48px!important}
+  .link-builder-shell{width:min(1400px,100%)!important;max-width:1400px!important;gap:22px!important}
+  .link-builder-head{padding:2px 2px 0!important}.lb-eyebrow{display:block;color:#65718a;font-size:10px;letter-spacing:.15em;font-weight:800}
+  .link-builder-head h2{margin:5px 0 0!important;font-size:28px!important;letter-spacing:-.8px!important;color:#192235}
+  .link-builder-head p{margin:6px 0 0!important;color:#69768b!important;font-size:13px}
+  .lb-template-card{padding:0;border:1px solid #e1e5ee;border-radius:18px;background:rgba(255,255,255,.92);box-shadow:0 12px 36px rgba(35,49,82,.06);overflow:hidden}
+  .lb-template-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:19px 22px;border-bottom:1px solid #edf0f5}
+  .lb-template-heading>div{display:flex;align-items:center;gap:12px}.lb-step{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#eeefff;color:#5052c8;font-size:12px;font-weight:800}
+  .lb-template-heading h3,.lb-results-heading h3{margin:0;color:#202b3b;font-size:15px;letter-spacing:-.2px}
+  .lb-template-heading p{margin:4px 0 0;color:#7a8698;font-size:11px}
+  .lb-live-badge{display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;background:#eef8f3;color:#24714f;font-size:10px;font-weight:700;white-space:nowrap}.lb-live-badge i{width:6px;height:6px;border-radius:50%;background:#21a56c;box-shadow:0 0 0 3px rgba(33,165,108,.12)}
+  .lb-template-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:20px 22px}
+  .lb-template-grid>label,.lb-advanced-grid label{display:grid;gap:6px;color:#596579;font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+  .lb-template-grid input,.lb-advanced-grid input{height:40px!important;background:#fff!important;border-color:#dfe4ed!important;font-size:12px!important}
+  .lb-template-grid input::placeholder{color:#a0a9b7!important}
+  .lb-template-variation{grid-column:span 2}.lb-template-grid>label:nth-child(2){grid-column:span 2}
+  .lb-template-grid small{color:#8994a5;font-size:10px;font-weight:500;letter-spacing:0;text-transform:none}
+  .lb-advanced{grid-column:span 4;border:1px solid #edf0f5;border-radius:11px;background:#fafbfe}
+  .lb-advanced summary{padding:10px 12px;color:#65718a;font-size:11px;font-weight:700;cursor:pointer}
+  .lb-advanced-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:0 12px 13px}
+  .lb-template-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 22px;background:#fafbfe;border-top:1px solid #edf0f5}
+  .lb-template-footer>span{color:#8490a1;font-size:10px}.lb-template-footer code{color:#596579;font:10px ui-monospace,monospace}
+  .lb-template-footer .btn{min-height:40px!important;padding:10px 16px!important;border-radius:10px!important;font-size:12px!important}
+  .lb-results-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;padding:0 2px}
+  .lb-results-heading h3{margin-top:4px;font-size:17px}.lb-results-heading>span{color:#8490a1;font-size:11px}
+  #linkBuilderList{display:grid;gap:10px}
+  .lb-creative{margin:0!important;border:1px solid #e1e5ee!important;border-radius:14px!important;background:#fff!important;box-shadow:var(--shadow-sm)!important;overflow:hidden}
+  .lb-creative-summary{display:flex;align-items:center;gap:16px;min-height:68px;padding:12px 17px;list-style:none;cursor:pointer}
+  .lb-creative-summary::-webkit-details-marker{display:none}.lb-creative-summary:hover{background:#fafbfe}
+  .lb-summary-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .lb-summary-main .lb-kicker{color:#8b96a6;font-size:9px;letter-spacing:.12em}
+  .lb-summary-main strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#202b3b;font-size:13px}
+  .lb-summary-main code{padding:4px 7px;border:1px solid #e8eaf0;border-radius:6px;background:#f7f8fb;color:#596579;font:10px ui-monospace,monospace}
+  .lb-summary-meta{color:#6f7c90;font-size:11px;white-space:nowrap}.lb-summary-caret{color:#8c97a7;transition:transform .16s}.lb-creative[open] .lb-summary-caret{transform:rotate(180deg)}
+  .lb-creative-content{border-top:1px solid #edf0f5}
+  .lb-creative-tools{display:flex;align-items:end;gap:9px;flex-wrap:wrap;padding:13px 16px;background:#fbfcfe}
+  .lb-creative-tools label{display:grid;gap:5px;min-width:180px;flex:1;color:#667287;font-size:10px;font-weight:700}
+  .lb-creative-tools input{height:34px!important}
+  .lb-table-wrap{overflow:auto!important;border-top:1px solid #edf0f5}
+  .lb-table{min-width:940px;width:100%;table-layout:fixed;border:0!important;border-radius:0!important;box-shadow:none!important}
+  .lb-table th{position:static!important;height:36px;padding:8px 11px!important;background:#f8f9fc!important;color:#788497!important;font-size:9px!important;letter-spacing:.08em!important;text-transform:uppercase!important}
+  .lb-table th:nth-child(1){width:90px}.lb-table th:nth-child(2){width:190px}.lb-table th:nth-child(3){width:150px}.lb-table th:nth-child(4){width:95px}.lb-table th:nth-child(5){width:auto}.lb-table th:nth-child(6){width:44px}
+  .lb-table td{height:auto;min-height:50px;padding:8px 10px!important;background:#fff!important;border-bottom:1px solid #f0f2f6!important;font-size:11px!important}
+  .lb-table tbody tr:hover td{background:#fbfcfe!important}.lb-table td:first-child{padding-left:14px!important}
+  .lb-table input{height:34px!important;min-height:34px!important;padding:6px 8px!important;font-size:11px!important}
+  .lb-geo-chip{display:none}.lb-actions{white-space:nowrap;text-align:right}
+  .lb-link-preview{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8490a1;font:10px ui-monospace,monospace}
+  .lb-link-preview.ready{color:#315f4b}.lb-link-preview.missing{color:#ad7617}
+  .lb-output-line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}.lb-copy{min-height:29px!important;padding:4px 9px!important;font-size:10px!important}
+  .lb-icon{width:28px!important;height:28px!important;border-radius:8px!important;border-color:#e5e8ef!important;background:#fff!important;color:#8994a5!important}
+  .lb-icon.lb-remove:hover{background:#fff3f5!important;border-color:#f0cbd2!important;color:#bf4058!important}
+  .lb-row-details{margin-top:6px;padding:0!important}.lb-row-details summary{color:#68758b!important;font-size:10px!important}
+  .lb-details-grid{display:grid;grid-template-columns:repeat(3,minmax(100px,1fr));gap:9px;margin:9px 0!important}
+  .lb-details-grid label{display:grid;gap:4px;color:#7c8798;font-size:9px;text-transform:uppercase;font-weight:700}
+  .lb-details-grid input{height:31px!important;min-height:31px!important}
+  .lb-url{max-height:90px!important;padding:8px!important;border-color:#e7eaf0!important;background:#f8f9fc!important;color:#344154!important;font-size:10px!important}
+  .lb-row-actions{display:flex;gap:6px;margin-top:7px}.lb-row-actions .btn{min-height:28px!important;padding:4px 8px!important;font-size:10px!important}
+  .lb-empty-state{display:grid;justify-items:center;gap:8px;padding:38px 20px;border:1px dashed #d8deea;border-radius:16px;background:rgba(255,255,255,.65);color:#758196;text-align:center}
+  .lb-empty-state>span{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#eeefff;color:#5152ce;font-size:20px}
+  .lb-empty-state strong{color:#344154;font-size:14px}.lb-empty-state small{max-width:380px;font-size:11px;line-height:1.5}
+  .lb-empty-row{padding:18px!important;color:#8290a3!important;text-align:center}
+  @media(max-width:900px){.lb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lb-advanced{grid-column:span 2}.lb-template-variation,.lb-template-grid>label:nth-child(2){grid-column:span 1}}
+  @media(max-width:620px){#linkBuilderView{padding:18px 12px 30px!important}.lb-template-heading,.lb-template-footer,.lb-results-heading{align-items:flex-start;flex-direction:column}.lb-live-badge{white-space:normal}.lb-template-grid{grid-template-columns:1fr;padding:14px}.lb-template-variation,.lb-template-grid>label:nth-child(2),.lb-advanced{grid-column:span 1}.lb-advanced-grid{grid-template-columns:1fr}.lb-template-footer{padding:13px 14px}.lb-template-footer .btn{width:100%}.lb-summary-meta{font-size:10px}.lb-summary-main{gap:6px}.lb-summary-main .lb-kicker{display:none}.lb-creative-tools{align-items:stretch;flex-direction:column}.lb-creative-tools label{min-width:0}.lb-creative-tools .btn{width:100%}.lb-table{min-width:880px}.lb-results-heading{gap:5px}}
+  @media(max-width:900px){.app-topbar{min-height:62px!important}.report-sheets-bar{overflow:auto!important;padding-bottom:6px!important}.sheet-tab{white-space:nowrap}}
+
 </style>
 </head>
 <body>
@@ -938,7 +1016,6 @@
         <button class="sheet-tab" id="sheetCampaignBtn" data-sheet="campaign">Campaign</button>
         <button class="sheet-tab" id="sheetCreoBtn" data-sheet="creoChecker">CreoChecker</button>
         <button class="sheet-tab" id="sheetAccsBtn" data-sheet="accs">Accs</button>
-        <button class="sheet-tab" id="sheetGeoCipherBtn" data-sheet="geoCipher">Шифр GEO</button>
         <button class="sheet-tab" id="sheetLinkBuilderBtn" data-sheet="linkBuilder">Билдер линков</button>
       </div>
       <div class="report-month-bar" id="reportMonthBar">
@@ -1127,13 +1204,24 @@
 
     <div id="linkBuilderView" style="display:none;">
       <div class="link-builder-shell">
-        <div class="link-builder-head"><div><h2>Билдер линков</h2><p>Создай крео, добавь несколько GEO и сразу копируй готовые ссылки.</p></div></div>
-        <section class="link-builder-card">
-          <div class="link-builder-create">
-            <div class="field"><label for="linkCreativeName">Текст / вариация</label><input id="linkCreativeName" placeholder="например, mobila{text1}"></div>
-            <button class="btn btn-fan" id="addLinkCreativeBtn" type="button">+ Создать крео</button>
+        <div class="link-builder-head"><div><span class="lb-eyebrow">LINK WORKSPACE</span><h2>Билдер линков</h2><p>Одна форма — сразу готовые ссылки для всех GEO.</p></div></div>
+        <section class="lb-template-card">
+          <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
+          <div class="lb-template-grid">
+            <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
+            <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
+            <label>Домен<input id="lbDefaultDomain" list="lbDomains" placeholder="kingbes.guru" autocomplete="url"></label>
+            <label>Bundle name<input id="lbDefaultBundle" list="lbBundles" placeholder="dxnny"></label>
+            <label>sub9<input id="lbDefaultSub9" list="lbSub9" placeholder="7017" inputmode="numeric"></label>
+            <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
+              <label>Префикс sub1<input id="lbDefaultPrefix" value="IT" placeholder="IT"></label>
+              <label>Pixel / fbp<input id="lbDefaultPixel" placeholder="необязательно"></label>
+              <label>Дата<input id="lbDefaultDate" type="date"></label>
+            </div></details>
           </div>
+          <div class="lb-template-footer"><span>Формат sub1: <code>ПРЕФИКС_CBO0000_крео_GEO_bundle_дата</code></span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
         </section>
+        <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
       </div>
     </div>
@@ -1173,7 +1261,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
