@@ -1078,6 +1078,10 @@
   #linkBuilderView .lb-dictionary-tabs button,.shortener-tabs{background:#17191d!important;border-color:#3c424a!important;color:#c0c4cb!important}
   .shortener-tabs button.active{background:#262a2f!important;color:#f0f1f3!important}.shortener-row a{color:#d6d9de!important}
   #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill{-webkit-text-fill-color:#f0f1f3!important;-webkit-box-shadow:0 0 0 1000px #0e1013 inset!important;box-shadow:0 0 0 1000px #0e1013 inset!important}
+  /* Catch legacy inline surfaces and overlays that do not use the shared variables. */
+  #app [style*="background:#fff"],#app [style*="background: #fff"],#app [style*="background:white"],#app [style*="background: white"],#app [style*="background-color:#fff"],#app [style*="background-color: #fff"]{background:#121417!important;color:var(--text-primary)!important;border-color:var(--border)!important}
+  #app .modal,#app .overlay,#app .filters-card,#app .empty-state,#app .loading,#app .toast,#app .notes-topbar,#app .report-sheets-bar,#app .section-tabs{background:#121417!important;border-color:#2c3036!important;color:var(--text-primary)!important}
+  #app .modal input,#app .modal textarea,#app .modal select,#app .filter-field input,#app .filter-field select{background:#0e1013!important;color:#f0f1f3!important;border-color:#3c424a!important}
 </style>
 </head>
 <body>

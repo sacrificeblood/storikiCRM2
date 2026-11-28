@@ -8,6 +8,12 @@
     :root{color-scheme:dark;--bg:#020806;--surface:#07130d;--line:rgba(190,255,211,.16);--text:#eefbf3;--muted:#8eaa98;--green:#2eea72}
     *{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:22px;background:radial-gradient(70% 48% at 50% 0%,#0b5228 0%,var(--bg) 64%);font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:var(--text)}
     main{width:min(100%,390px);border:1px solid var(--line);border-top:2px solid var(--green);background:linear-gradient(150deg,#091a10,var(--surface));padding:28px;border-radius:12px;box-shadow:0 28px 80px #0009,0 0 48px rgba(46,234,114,.08)}.login-brand{display:flex;align-items:center;gap:13px;margin-bottom:7px}.login-mark{width:48px;height:48px;filter:drop-shadow(0 0 12px rgba(46,234,114,.35))}h1{margin:0;font:900 27px/1 Arial Black,Arial,sans-serif;letter-spacing:-1.4px}p{margin:0 0 24px;color:var(--muted);font-size:14px}label{display:grid;gap:7px;margin:14px 0;font-size:12px;font-weight:700}input{width:100%;height:44px;border:1px solid var(--line);border-radius:7px;background:#030a06;color:var(--text);padding:0 12px;font:inherit}input:focus{outline:2px solid rgba(46,234,114,.38);border-color:var(--green)}button{width:100%;height:44px;margin-top:10px;border:0;border-radius:7px;background:var(--green);color:#011b0a;font:900 14px/1 inherit;cursor:pointer}button:hover{background:#52f489}button:disabled{opacity:.6;cursor:wait}.error{min-height:18px;margin-top:12px;color:#ff9aab;font-size:13px}.foot{margin:20px 0 0;font-size:11px;color:#60806a;text-align:center}
+    /* Neutral graphite overrides. */
+    :root{--bg:#090a0c;--surface:#121417;--line:#3b4048;--text:#f0f1f3;--muted:#989ea8;--green:#c1c5cb}
+    body{background:radial-gradient(70% 48% at 50% 0%,#25292f 0%,var(--bg) 64%)}
+    main{background:linear-gradient(150deg,#1a1d22,var(--surface));border-top-color:#c1c5cb;box-shadow:0 28px 80px #0009}.login-mark{filter:grayscale(1)}
+    input{background:#0e1013;border-color:#3b4048}input:focus{outline-color:#727984;border-color:#c1c5cb}
+    button{background:#c1c5cb;color:#111216}button:hover{background:#dde0e4}.foot{color:#9298a2}
   </style>
 </head>
 <body>
