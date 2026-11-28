@@ -1019,6 +1019,45 @@
   #linkBuilderView .lb-summary-meta{margin-left:auto!important}
   @media(max-width:860px){#linkBuilderView .lb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#linkBuilderView .lb-template-variation{grid-column:span 2!important}#linkBuilderView .lb-template-grid>label:nth-child(2){grid-column:span 1!important}#linkBuilderView .lb-advanced{grid-column:span 2!important}}
   @media(max-width:560px){#linkBuilderView .lb-template-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-template-variation,#linkBuilderView .lb-template-grid>label:nth-child(2),#linkBuilderView .lb-advanced{grid-column:span 1!important}#linkBuilderView .lb-advanced-grid{grid-template-columns:1fr!important}#linkBuilderView .lb-creative-summary::after{display:none}}
+
+  /* Final CRM theme — one dark green system across every workspace. */
+  :root{--background:#06100a;--surface:#0a1710;--surface-hover:#10241a;--surface-raised:#0d1d14;--border:#1d3929;--border-strong:#2d5a40;--text-primary:#edf8f0;--text-secondary:#b4cabd;--text-muted:#88a291;--primary:#2bc86c;--primary-hover:#48dd83;--success:#2bc86c;--warning:#dfae57;--danger:#ef7185;--bg:var(--background);--bg-2:#08150e;--panel:var(--surface);--panel-2:var(--surface-raised);--green:var(--primary);--green-dim:rgba(43,200,108,.26);--green-glow:rgba(43,200,108,.16);--text:var(--text-primary);--text-dim:var(--text-secondary);--shadow-sm:0 10px 28px rgba(0,0,0,.16);--shadow-md:0 20px 55px rgba(0,0,0,.28)}
+  html,body,#app,main{background:var(--background)!important;color:var(--text-primary)!important}
+  body{background:radial-gradient(ellipse at 82% -18%,rgba(43,200,108,.09),transparent 38%),var(--background)!important}
+  header,.app-topbar{background:rgba(7,20,13,.94)!important;border-color:var(--border)!important;box-shadow:none!important}
+  .app-breadcrumb,.app-topbar-meta,.link-builder-head p,.lb-eyebrow{color:var(--text-muted)!important}
+  .app-topbar h2,.link-builder-head h2,.lb-template-heading h3,.lb-results-heading h3{color:var(--text-primary)!important}
+  input,textarea,select,.toolbar #workspaceSwitcher{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important;color-scheme:dark!important;caret-color:var(--text-primary)!important}
+  input::placeholder,textarea::placeholder{color:#7f9a89!important;opacity:1!important}
+  input:focus,textarea:focus,select:focus{border-color:var(--primary)!important;box-shadow:0 0 0 3px rgba(43,200,108,.16)!important;outline:0!important}
+  select option{background:#0a1710!important;color:var(--text-primary)!important}
+  .btn-fan,#linkBuilderView .btn-fan{background:var(--primary)!important;border-color:var(--primary)!important;color:#041008!important;box-shadow:0 4px 14px rgba(43,200,108,.16)!important}
+  .btn-fan:hover,#linkBuilderView .btn-fan:hover{background:var(--primary-hover)!important}
+  .btn-ghost,.btn-plain,.btn-cre,.btn-layer,#linkBuilderView .btn-ghost{background:var(--surface-raised)!important;color:var(--text-secondary)!important;border-color:var(--border-strong)!important}
+  .btn-ghost:hover,.btn-plain:hover,.btn-cre:hover,.btn-layer:hover,#linkBuilderView .btn-ghost:hover{background:var(--surface-hover)!important;color:var(--text-primary)!important;border-color:var(--primary)!important}
+  .btn-danger,#linkBuilderView .btn-danger{background:rgba(173,39,62,.2)!important;color:#ffb6c2!important;border-color:rgba(239,113,133,.48)!important}
+  .btn-danger:hover,#linkBuilderView .btn-danger:hover{background:rgba(239,113,133,.24)!important;color:#ffe1e6!important}
+  table,table.report-table,.filters-card,.dash-card,.unique-panel,.creative-text-editor,.meta-report-card,.meta-report-result,.link-builder-card,.link-creative-card{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-sm)!important}
+  thead,thead tr{background:#0d1d14!important}th{color:var(--text-secondary)!important;border-color:var(--border)!important}td{color:var(--text-primary)!important;border-color:rgba(45,90,64,.45)!important}tbody tr:hover,tbody tr:hover td{background:var(--surface-hover)!important}
+  .tab-btn.active,.sheet-tab.active{background:rgba(43,200,108,.15)!important;border-color:rgba(43,200,108,.4)!important;color:#9df0be!important}
+  .toolbar #workspaceSwitcher,.toolbar #workspaceSwitcher option{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important}
+  .toolbar #logoutBtn{background:rgba(173,39,62,.2)!important;border-color:rgba(239,113,133,.45)!important;color:#ffb6c2!important}
+  #linkBuilderView,#metaReportView,.creative-text-library,.creative-text-main{background:var(--background)!important}
+  #linkBuilderView .lb-template-card,#linkBuilderView .lb-creative,#linkBuilderView .lb-dictionary-card{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-sm)!important}
+  #linkBuilderView .lb-template-heading,#linkBuilderView .lb-template-footer,#linkBuilderView .lb-creative-tools{background:var(--surface-raised)!important;border-color:var(--border)!important}
+  #linkBuilderView .lb-template-heading p,#linkBuilderView .lb-template-footer>span,#linkBuilderView .lb-results-heading>span{color:var(--text-muted)!important}
+  #linkBuilderView .lb-template-grid>label,#linkBuilderView .lb-creative-tools label,#linkBuilderView .lb-details-grid label{color:var(--text-secondary)!important}
+  #linkBuilderView .lb-template-grid input,#linkBuilderView .lb-template-choice select,#linkBuilderView .lb-table input,#linkBuilderView .lb-creative-tools input,#linkBuilderView .lb-details-grid input,#linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea,#linkBuilderView .lb-dictionary-item input{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important;color-scheme:dark!important}
+  #linkBuilderView .lb-table th{background:#0d1d14!important;color:var(--text-secondary)!important;border-color:var(--border)!important}
+  #linkBuilderView .lb-table td{background:var(--surface)!important;border-color:rgba(45,90,64,.45)!important}
+  #linkBuilderView .lb-table tbody tr:hover td{background:var(--surface-hover)!important}
+  #linkBuilderView .lb-summary-main strong,#linkBuilderView .lb-url{color:var(--text-primary)!important}
+  #linkBuilderView .lb-summary-main code,#linkBuilderView .lb-link-preview,#linkBuilderView .lb-row-details summary{color:var(--text-secondary)!important;background:transparent!important;border-color:var(--border)!important}
+  #linkBuilderView .lb-url,#linkBuilderView .lb-dictionary-empty,#linkBuilderView .lb-dictionary-item{background:#07130d!important;border-color:var(--border)!important;color:var(--text-secondary)!important}
+  #linkBuilderView .lb-dictionary-tabs button{background:var(--surface-raised)!important;border-color:var(--border-strong)!important;color:var(--text-secondary)!important}
+  #linkBuilderView .lb-dictionary-tabs button.active{background:rgba(43,200,108,.15)!important;border-color:rgba(43,200,108,.42)!important;color:#aaf1c5!important}
+  #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill{-webkit-text-fill-color:var(--text-primary)!important;-webkit-box-shadow:0 0 0 1000px #07130d inset!important;box-shadow:0 0 0 1000px #07130d inset!important}
+  .shortener-tabs{background:#07130d!important;border-color:var(--border)!important}.shortener-tabs button{color:var(--text-secondary)!important}.shortener-tabs button.active{background:var(--surface-hover)!important;color:var(--text-primary)!important;box-shadow:none!important}.shortener-card,.shortener-result,.shortener-list{background:var(--surface)!important;border-color:var(--border)!important}.shortener-grid label,.shortener-add-domain>label{color:var(--text-secondary)!important}.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important}.shortener-row{border-color:var(--border)!important}.shortener-row a{color:#8feab0!important}.shortener-row small,.shortener-help,.shortener-grid small,.shortener-add-domain small{color:var(--text-muted)!important}
 </style>
 </head>
 <body>
