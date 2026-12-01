@@ -4529,6 +4529,7 @@
   }
   function syncTemplateSub9Options(buyer,current){
     const select=document.getElementById('lbDefaultSub9');
+    if(!select)return String(current||'').trim();
     const values=buyerSub9Values(buyer);
     const available=values.length?values:linkBuilderOptions().sub9;
     const selected=values.includes(String(current||'').trim())?String(current).trim():
@@ -4691,7 +4692,8 @@
     }
     if(button.dataset.dictionaryAction==='use'){
       defaults[meta.defaultKey]=kind==='buyers'?values[index].buyer:values[index];
-      document.getElementById(meta.defaultField).value=kind==='buyers'?values[index].buyer:values[index];
+      const defaultField=document.getElementById(meta.defaultField);
+      if(defaultField)defaultField.value=kind==='buyers'?values[index].buyer:values[index];
       if(kind==='buyers'){
         defaults.sub9=syncTemplateSub9Options(values[index].buyer,values[index].sub9);
       }
@@ -4740,13 +4742,14 @@
     const creatives=(state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
     const formDefaults={lbBuyerName:defaults.buyer||buyerName,lbDefaultDomain:defaults.domain,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultDate:defaults.date||todayStr()};
     const dateInput=document.getElementById('lbDefaultDate');
-    if(document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
+    if(dateInput&&document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
     document.getElementById('lbBuyers').innerHTML=[...new Set(options.buyers.map(pair=>String(pair.buyer||'').trim()).filter(Boolean))].map(buyer=>'<option value="'+escapeHtmlAttr(buyer)+'"></option>').join('');
     document.getElementById('lbSub9').innerHTML=[...new Set([...options.sub9,...options.buyers.map(pair=>pair.sub9)].map(value=>String(value||'').trim()).filter(Boolean))].map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
     document.getElementById('lbPixels').innerHTML=options.pixels.map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
     const setPresetOptions=(selectId,values,current,emptyLabel)=>{
       const select=document.getElementById(selectId);
+      if(!select)return;
       const unique=Array.from(new Set([...values,current].map(value=>String(value||'').trim()).filter(Boolean)));
       select.innerHTML='<option value="">'+emptyLabel+'</option>'+unique.map(value=>'<option value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</option>').join('');
       select.value=unique.some(value=>value===current)?current:'';
@@ -4777,19 +4780,20 @@
     wrap.querySelectorAll('.lb-creative').forEach(detail=>detail.addEventListener('toggle',()=>{if(detail.open)activeLinkCreativeId=detail.dataset.creativeId;}));
   }
   function readLinkTemplate(){
-    const name=document.getElementById('linkCreativeName').value.trim();
-    const geos=Array.from(new Set(document.getElementById('lbGeoList').value.split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
+    const field=id=>document.getElementById(id)?.value||'';
+    const name=field('linkCreativeName').trim();
+    const geos=Array.from(new Set(field('lbGeoList').split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
     const values={
-      buyer:document.getElementById('lbBuyerName').value.trim()||'minon',
-      domain:document.getElementById('lbDefaultDomain').value.trim(),
-      sub9:document.getElementById('lbDefaultSub9').value.trim(),
-      pixel:document.getElementById('lbDefaultPixel').value.trim(),
-      date:document.getElementById('lbDefaultDate').value||todayStr()
+      buyer:field('lbBuyerName').trim()||'minon',
+      domain:field('lbDefaultDomain').trim(),
+      sub9:field('lbDefaultSub9').trim(),
+      pixel:field('lbDefaultPixel').trim(),
+      date:field('lbDefaultDate')||todayStr()
     };
-    if(!name){showToast('Укажи текст или вариацию крео');document.getElementById('linkCreativeName').focus();return null;}
-    if(!geos.length){showToast('Добавь один или несколько GEO');document.getElementById('lbGeoList').focus();return null;}
-    if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain').focus();return null;}
-    if(!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9').focus();return null;}
+    if(!name){showToast('Укажи текст или вариацию крео');document.getElementById('linkCreativeName')?.focus();return null;}
+    if(!geos.length){showToast('Добавь один или несколько GEO');document.getElementById('lbGeoList')?.focus();return null;}
+    if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain')?.focus();return null;}
+    if(!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9')?.focus();return null;}
     return {name,geos,values};
   }
   function saveLinkTemplateDefaults(values){
@@ -4799,12 +4803,13 @@
   }
   function saveTemplateFieldDefaults(){
     const defaults=linkBuilderDefaults();
+    const field=(id,fallback='')=>document.getElementById(id)?.value??fallback;
     const values={
-      buyer:document.getElementById('lbBuyerName').value.trim()||'minon',
-      domain:document.getElementById('lbDefaultDomain').value.trim(),
-      sub9:document.getElementById('lbDefaultSub9').value.trim(),
-      pixel:document.getElementById('lbDefaultPixel').value.trim(),
-      date:document.getElementById('lbDefaultDate').value||todayStr()
+      buyer:field('lbBuyerName',defaults.buyer).trim()||'minon',
+      domain:field('lbDefaultDomain',defaults.domain).trim(),
+      sub9:field('lbDefaultSub9',defaults.sub9).trim(),
+      pixel:field('lbDefaultPixel',defaults.pixel).trim(),
+      date:field('lbDefaultDate')||todayStr()
     };
     Object.assign(defaults,values);
     rememberLinkBuilderValue('domain',values.domain);
@@ -4819,10 +4824,11 @@
     const form=readLinkTemplate();if(!form)return;
     const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows:form.geos.map(geo=>makeLinkRow(geo,form.values)),updatedAt:Date.now()};
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
-    document.getElementById('linkCreativeName').value='';document.getElementById('lbGeoList').value='';
+    const nameField=document.getElementById('linkCreativeName'),geoField=document.getElementById('lbGeoList');
+    if(nameField)nameField.value='';if(geoField)geoField.value='';
     showToast('Создано ссылок: '+creative.rows.length);
   }
-  document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9').value);saveTemplateFieldDefaults();});
+  document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);saveTemplateFieldDefaults();});
   ['lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
     document.getElementById(id).addEventListener('change',saveTemplateFieldDefaults);
   });
