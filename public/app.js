@@ -4858,7 +4858,8 @@
     if(!Array.isArray(creative.rows))creative.rows=[];
     if(button.dataset.linkAction==='add-row'){const defs=linkBuilderDefaults(),last=creative.rows[creative.rows.length-1];creative.rows.push(makeLinkRow('',last||defs));creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();return;}
     if(button.dataset.linkAction==='add-geos'){
-      const card=button.closest('[data-creative-id]'),input=card.querySelector('[data-link-bulk]');
+      const card=button.closest('.lb-creative'),input=card?.querySelector('[data-link-bulk]');
+      if(!input){showToast('Поле GEO не найдено. Обнови страницу и повтори попытку.');return;}
       const geos=Array.from(new Set(input.value.split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
       if(!geos.length){showToast('Вставь GEO через запятую');input.focus();return;}
       const existing=new Set(creative.rows.map(row=>String(row.geo||'').toUpperCase()));
