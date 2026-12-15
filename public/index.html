@@ -1060,6 +1060,11 @@
   #app [style*="background:#fff"],#app [style*="background: #fff"],#app [style*="background:white"],#app [style*="background: white"],#app [style*="background-color:#fff"],#app [style*="background-color: #fff"]{background:#121417!important;color:var(--text-primary)!important;border-color:var(--border)!important}
   #app .modal,#app .overlay,#app .filters-card,#app .empty-state,#app .loading,#app .toast,#app .notes-topbar,#app .report-sheets-bar,#app .section-tabs{background:#121417!important;border-color:#2c3036!important;color:var(--text-primary)!important}
   #app .modal input,#app .modal textarea,#app .modal select,#app .filter-field input,#app .filter-field select{background:#0e1013!important;color:#f0f1f3!important;border-color:#3c424a!important}
+  #linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+  #linkBuilderView .lb-template-assistant{grid-column:span 3}#linkBuilderView .lb-template-assistant input{max-width:420px}
+  @media(max-width:860px){#linkBuilderView .lb-template-assistant{grid-column:span 2}}
+  @media(max-width:760px){#linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}#linkBuilderView .lb-dictionary-item--buyer input{grid-column:1/-1}}
+  @media(max-width:560px){#linkBuilderView .lb-template-assistant{grid-column:span 1}}
 </style>
 </head>
 <body>
@@ -1382,7 +1387,7 @@
               <div><label for="lbDictionaryBulk">Массовое добавление</label><textarea id="lbDictionaryBulk" rows="2" placeholder="Вставь значения построчно или через запятую"></textarea></div>
               <button class="btn btn-ghost lb-dictionary-bulk-btn" id="lbDictionaryBulkAddBtn" type="button">Добавить списком</button>
             </div>
-            <div class="lb-dictionary-hint">Сохранённые значения доступны в списках домена, байера и sub9. Нажми «Подставить», чтобы применить к шаблону.</div>
+            <div class="lb-dictionary-hint">Для баера добавь строку «minon, 7228, puzhuk»: третий параметр — тег ассиста. Он появится в sub1 перед датой.</div>
             <div class="lb-dictionary-list" id="lbDictionaryList"></div>
           </div>
         </details>
@@ -1394,12 +1399,13 @@
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
             <label class="lb-template-choice">Домен<select id="lbDefaultDomain" aria-label="Выбрать сохранённый домен"><option value="">Выбрать домен</option></select></label>
             <label class="lb-template-choice">sub9<select id="lbDefaultSub9" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать sub9</option></select></label>
+            <label class="lb-template-assistant">Тег ассиста<input id="lbAssistantTag" placeholder="puzhuk" autocomplete="off"><small>Подставится из баера; можно изменить для этого запуска</small></label>
             <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
               <label class="lb-template-choice">Pixel / fbp<select id="lbDefaultPixel" aria-label="Выбрать сохранённый пиксель"><option value="">Без пикселя</option></select></label>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </div></details>
           </div>
-          <div class="lb-template-footer"><span>Формат sub1: <code>GEO_CBO0000_крео_geo_баер_дата</code></span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
+          <div class="lb-template-footer"><span>Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
         </section>
         <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
@@ -1458,7 +1464,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=30"></script>
+<script src="app.js?v=31"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>

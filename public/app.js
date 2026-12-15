@@ -4527,6 +4527,32 @@
       .filter(pair=>String(pair?.buyer||'').trim().toLowerCase()===key)
       .map(pair=>String(pair?.sub9||'').trim()).filter(Boolean))];
   }
+  function cleanAssistantTag(value){
+    return String(value||'').trim().replace(/^[@_]+|_+$/g,'').replace(/\s+/g,'-');
+  }
+  function buyerAssistantTag(buyer){
+    const key=String(buyer||'').trim().toLowerCase();
+    const pair=linkBuilderOptions().buyers.find(item=>String(item?.buyer||'').trim().toLowerCase()===key&&cleanAssistantTag(item?.assistantTag));
+    return cleanAssistantTag(pair?.assistantTag);
+  }
+  function setBuyerAssistantTag(buyer,tag){
+    const key=String(buyer||'').trim().toLowerCase(),clean=cleanAssistantTag(tag);
+    linkBuilderOptions().buyers.forEach(pair=>{
+      if(String(pair?.buyer||'').trim().toLowerCase()===key)pair.assistantTag=clean;
+    });
+    (state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').forEach(creative=>{
+      (creative.rows||[]).forEach(row=>{
+        if(String(row.buyer||'').trim().toLowerCase()===key)row.assistantTag=clean;
+      });
+    });
+    const defaults=linkBuilderDefaults();
+    if(String(defaults.buyer||'').trim().toLowerCase()===key)defaults.assistantTag=clean;
+  }
+  function syncTemplateAssistantTag(buyer){
+    const tag=buyerAssistantTag(buyer),input=document.getElementById('lbAssistantTag');
+    if(input)input.value=tag;
+    return tag;
+  }
   function syncTemplateSub9Options(buyer,current){
     const select=document.getElementById('lbDefaultSub9');
     if(!select)return String(current||'').trim();
@@ -4562,8 +4588,9 @@
     const prefix=String(row.geo||'').trim().toUpperCase().replace(/\s+/g,'-');
     const variation=String(creative.name||row.textVariation||'creative').trim().replace(/^_+|_+$/g,'')||'creative';
     const buyer=String(row.buyer||row.bundleName||row.tail||'').trim().replace(/^_+|_+$/g,'');
+    const assistantTag=cleanAssistantTag(row.assistantTag??buyerAssistantTag(buyer));
     if(!geo||!prefix||!buyer)return '';
-    return prefix+'_CBO'+linkBuilderCode(creative)+'_'+variation+'_'+geo+'_'+buyer+'_'+(row.date||todayStr());
+    return [prefix,'CBO'+linkBuilderCode(creative),variation,geo,buyer,assistantTag,row.date||todayStr()].filter(Boolean).join('_');
   }
   function linkBuilderParams(creative,row){
     const sub1=linkBuilderSub1(creative,row);if(!sub1)return '';
@@ -4587,7 +4614,7 @@
   }
   function getLinkCreative(id){return (state.linkBuilders||[]).find(item=>item.id===id);}
   function makeLinkRow(geo,values){
-    return {id:uid(),geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||'minon',domain:values.domain||'',pixel:values.pixel||'',sub9:values.sub9||'',date:values.date||todayStr()};
+    return {id:uid(),geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||'minon',assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel||'',sub9:values.sub9||'',date:values.date||todayStr()};
   }
   function linkBuilderRowHtml(creative,row){
     const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
@@ -4598,6 +4625,7 @@
       '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
+      '<label>Тег ассиста<input data-link-field="assistantTag" value="'+escapeHtmlAttr(row.assistantTag??buyerAssistantTag(row.buyer))+'" placeholder="puzhuk" aria-label="Тег ассиста"></label>'+
       '<label>Pixel / fbp<input list="lbPixels" data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
       '<label>Дата<input type="date" data-link-field="date" value="'+escapeHtml(row.date||todayStr())+'"></label></div>'+
       '<code class="lb-url">'+(full?escapeHtml(full):'Домен, GEO и баер нужны для сборки ссылки.')+'</code>'+
@@ -4607,7 +4635,7 @@
   const LINK_DICTIONARY_META={
     domains:{title:'Домены',label:'ДОМЕН',placeholder:'Например: 777nbr.guru',defaultField:'lbDefaultDomain',defaultKey:'domain'},
     sub9:{title:'Sub9',label:'SUB9',placeholder:'Например: 7017',defaultField:'lbDefaultSub9',defaultKey:'sub9'},
-    buyers:{title:'Байер → Sub9',label:'БАЙЕР, SUB9',placeholder:'minon, 7228',defaultField:'lbBuyerName',defaultKey:'buyer'},
+    buyers:{title:'Байер → Sub9 → ассист',label:'БАЙЕР, SUB9, ТЕГ АССИСТА',placeholder:'minon, 7228, puzhuk',defaultField:'lbBuyerName',defaultKey:'buyer'},
     pixels:{title:'Пиксели',label:'PIXEL / FBP',placeholder:'Вставь ID пикселя',defaultField:'lbDefaultPixel',defaultKey:'pixel'}
   };
   let activeLinkDictionaryKind='domains';
@@ -4630,7 +4658,7 @@
     list.innerHTML=values.length?values.map((value,index)=>{
       if(activeLinkDictionaryKind==='buyers'){
         const pair=value||{};
-        return '<div class="lb-dictionary-item" data-dictionary-index="'+index+'"><input data-buyer-edit="buyer" value="'+escapeHtmlAttr(pair.buyer||'')+'" aria-label="Имя байера"><input data-buyer-edit="sub9" value="'+escapeHtmlAttr(pair.sub9||'')+'" aria-label="Значение Sub9"><button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button><button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
+        return '<div class="lb-dictionary-item lb-dictionary-item--buyer" data-dictionary-index="'+index+'"><input data-buyer-edit="buyer" value="'+escapeHtmlAttr(pair.buyer||'')+'" placeholder="Баер" aria-label="Имя байера"><input data-buyer-edit="sub9" value="'+escapeHtmlAttr(pair.sub9||'')+'" placeholder="sub9" aria-label="Значение Sub9"><input data-buyer-edit="assistantTag" value="'+escapeHtmlAttr(pair.assistantTag||'')+'" placeholder="Тег ассиста" aria-label="Тег ассиста"><button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button><button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
       }
       return '<div class="lb-dictionary-item" data-dictionary-index="'+index+'">'+
       '<input data-dictionary-edit value="'+escapeHtmlAttr(value)+'" aria-label="Значение '+meta.label+'">'+
@@ -4646,8 +4674,11 @@
       const pairs=linkBuilderOptions().buyers;
       let added=0;
       rows.forEach(line=>{const parts=line.split(/[,\t]+/).map(v=>v.trim());if(parts.length<2||!parts[0]||!parts[1])return;
-        if(pairs.some(p=>String(p.buyer||'').trim().toLowerCase()===parts[0].toLowerCase()&&String(p.sub9||'').trim()===parts[1]))return;
-        pairs.unshift({buyer:parts[0],sub9:parts[1]});added++;
+        const existing=pairs.find(p=>String(p.buyer||'').trim().toLowerCase()===parts[0].toLowerCase()&&String(p.sub9||'').trim()===parts[1]);
+        if(existing){if(parts[2]&&cleanAssistantTag(parts[2])!==cleanAssistantTag(existing.assistantTag)){setBuyerAssistantTag(parts[0],parts[2]);added++;}return;}
+        pairs.unshift({buyer:parts[0],sub9:parts[1],assistantTag:cleanAssistantTag(parts[2]||buyerAssistantTag(parts[0]))});
+        if(parts[2])setBuyerAssistantTag(parts[0],parts[2]);
+        added++;
       });
       return added;
     }
@@ -4685,10 +4716,12 @@
     if(!Number.isInteger(index)||index<0||index>=values.length)return;
     const settings=linkBuilderSettings(),defaults=linkBuilderDefaults(),meta=LINK_DICTIONARY_META[kind];
     if(kind==='buyers'&&button.dataset.dictionaryAction==='save'){
-      const row=button.closest('.lb-dictionary-item'),buyer=row.querySelector('[data-buyer-edit="buyer"]').value.trim(),sub9=row.querySelector('[data-buyer-edit="sub9"]').value.trim();
+      const row=button.closest('.lb-dictionary-item'),buyer=row.querySelector('[data-buyer-edit="buyer"]').value.trim(),sub9=row.querySelector('[data-buyer-edit="sub9"]').value.trim(),assistantTag=cleanAssistantTag(row.querySelector('[data-buyer-edit="assistantTag"]').value);
       if(!buyer||!sub9){showToast('Укажи имя байера и SUB9');return;}
       if(values.some((pair,i)=>i!==index&&String(pair.buyer||'').trim().toLowerCase()===buyer.toLowerCase()&&String(pair.sub9||'').trim()===sub9)){showToast('Такая пара баер → SUB9 уже есть');return;}
-      values[index]={buyer,sub9};settings.options.buyers=values;saveLinkDictionary();showToast('Пара байер → SUB9 сохранена');return;
+      values[index]={buyer,sub9,assistantTag};settings.options.buyers=values;
+      setBuyerAssistantTag(buyer,assistantTag);
+      saveLinkDictionary();showToast('Баер, SUB9 и тег ассиста сохранены');return;
     }
     if(button.dataset.dictionaryAction==='use'){
       defaults[meta.defaultKey]=kind==='buyers'?values[index].buyer:values[index];
@@ -4696,6 +4729,7 @@
       if(defaultField)defaultField.value=kind==='buyers'?values[index].buyer:values[index];
       if(kind==='buyers'){
         defaults.sub9=syncTemplateSub9Options(values[index].buyer,values[index].sub9);
+        defaults.assistantTag=syncTemplateAssistantTag(values[index].buyer);
       }
       if(kind==='pixels')linkBuilderDefaults().pixel=values[index];
       saveLinkDictionary();showToast(meta.label+' подставлен в шаблон');return;
@@ -4740,7 +4774,7 @@
     });
     if(changed)saveState(true);
     const creatives=(state.linkBuilders||[]).filter(item=>item.id!=='__link_builder_settings__').slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
-    const formDefaults={lbBuyerName:defaults.buyer||buyerName,lbDefaultDomain:defaults.domain,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultDate:defaults.date||todayStr()};
+    const formDefaults={lbBuyerName:defaults.buyer||buyerName,lbAssistantTag:defaults.assistantTag??buyerAssistantTag(defaults.buyer||buyerName),lbDefaultDomain:defaults.domain,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel,lbDefaultDate:defaults.date||todayStr()};
     const dateInput=document.getElementById('lbDefaultDate');
     if(dateInput&&document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
@@ -4756,6 +4790,8 @@
     };
     setPresetOptions('lbDefaultDomain',options.domains,formDefaults.lbDefaultDomain,'Выбрать домен');
     setPresetOptions('lbBuyerName',options.buyers.map(pair=>pair.buyer),formDefaults.lbBuyerName,'Выбрать байера');
+    const assistantInput=document.getElementById('lbAssistantTag');
+    if(assistantInput&&document.activeElement!==assistantInput)assistantInput.value=formDefaults.lbAssistantTag||'';
     syncTemplateSub9Options(formDefaults.lbBuyerName,formDefaults.lbDefaultSub9);
     setPresetOptions('lbDefaultPixel',options.pixels,formDefaults.lbDefaultPixel,'Без пикселя');
     renderLinkDictionary();
@@ -4785,6 +4821,7 @@
     const geos=Array.from(new Set(field('lbGeoList').split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
     const values={
       buyer:field('lbBuyerName').trim()||'minon',
+      assistantTag:cleanAssistantTag(field('lbAssistantTag')),
       domain:field('lbDefaultDomain').trim(),
       sub9:field('lbDefaultSub9').trim(),
       pixel:field('lbDefaultPixel').trim(),
@@ -4806,6 +4843,7 @@
     const field=(id,fallback='')=>document.getElementById(id)?.value??fallback;
     const values={
       buyer:field('lbBuyerName',defaults.buyer).trim()||'minon',
+      assistantTag:cleanAssistantTag(field('lbAssistantTag',defaults.assistantTag??buyerAssistantTag(defaults.buyer))),
       domain:field('lbDefaultDomain',defaults.domain).trim(),
       sub9:field('lbDefaultSub9',defaults.sub9).trim(),
       pixel:field('lbDefaultPixel',defaults.pixel).trim(),
@@ -4828,8 +4866,8 @@
     if(nameField)nameField.value='';if(geoField)geoField.value='';
     showToast('Создано ссылок: '+creative.rows.length);
   }
-  document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);saveTemplateFieldDefaults();});
-  ['lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
+  document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);syncTemplateAssistantTag(event.target.value);saveTemplateFieldDefaults();});
+  ['lbAssistantTag','lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
     document.getElementById(id).addEventListener('change',saveTemplateFieldDefaults);
   });
   document.getElementById('createLinkBatchBtn').addEventListener('click',createLinkBatch);
@@ -4846,7 +4884,9 @@
     if(input.dataset.linkField==='buyer'){
       const values=buyerSub9Values(row.buyer);
       if(values.length&&!values.includes(row.sub9))row.sub9=values[0];
+      row.assistantTag=buyerAssistantTag(row.buyer);
     }
+    if(input.dataset.linkField==='assistantTag')row.assistantTag=cleanAssistantTag(row.assistantTag);
     if(input.dataset.linkField==='pixel'){const pixels=linkBuilderOptions().pixels;if(row.pixel&&!pixels.some(value=>String(value).toLowerCase()===row.pixel.toLowerCase()))pixels.unshift(row.pixel);}
     creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();
   });
