@@ -4525,6 +4525,22 @@
     ['domains','bundles','sub9','buyers','pixels'].forEach(key=>{if(!Array.isArray(settings.options[key]))settings.options[key]=[];});
     return settings.options;
   }
+  function closeBuilderDomainMenu(){
+    const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
+    if(menu)menu.hidden=true;
+    if(input)input.setAttribute('aria-expanded','false');
+  }
+  function renderBuilderDomainMenu(query='',showAll=false){
+    const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
+    if(!menu||!input)return;
+    const domains=linkBuilderOptions().domains;
+    const search=String(query||'').trim().toLowerCase();
+    const shown=showAll||!search?domains:domains.filter(value=>String(value).toLowerCase().includes(search));
+    menu.innerHTML=shown.length?shown.map(value=>'<button type="button" role="option" data-domain-value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</button>').join(''):
+      '<p>Нет совпадений. Введи новый домен — он сохранится автоматически.</p>';
+    menu.hidden=false;
+    input.setAttribute('aria-expanded','true');
+  }
   function buyerSub9Values(buyer){
     const key=String(buyer||'').trim().toLowerCase();
     return [...new Set(linkBuilderOptions().buyers
@@ -4816,6 +4832,9 @@
       rememberLinkBuilderValue('domain',row.domain);
       rememberLinkBuilderValue('sub9',row.sub9);
     }));
+    Object.values(state.reports?.campaign?.days||{}).forEach(day=>(day.campaigns||[]).forEach(campaign=>{
+      rememberLinkBuilderValue('domain',campaign.domain);
+    }));
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     const buyerName=String(defaults.buyer||window.activeWorkspace?.buyerName||window.activeWorkspace?.name||window.currentBuyerName||'minon').trim().toLowerCase();
     let changed=priorOptions!==JSON.stringify(options);
@@ -4849,7 +4868,8 @@
       select.innerHTML='<option value="">'+emptyLabel+'</option>'+unique.map(value=>'<option value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</option>').join('');
       select.value=unique.some(value=>value===current)?current:'';
     };
-    setPresetOptions('lbDefaultDomain',options.domains,formDefaults.lbDefaultDomain,'Выбрать домен');
+    const domainInput=document.getElementById('lbDefaultDomain');
+    if(domainInput&&document.activeElement!==domainInput)domainInput.value=formDefaults.lbDefaultDomain||'';
     setPresetOptions('lbBuyerName',options.buyers.map(pair=>pair.buyer),formDefaults.lbBuyerName,'Выбрать байера');
     const assistantInput=document.getElementById('lbAssistantTag');
     if(assistantInput&&document.activeElement!==assistantInput)assistantInput.value=formDefaults.lbAssistantTag||'';
@@ -4931,6 +4951,19 @@
     showToast('Создано ссылок: '+creative.rows.length);
   }
   document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);syncTemplateAssistantTag(event.target.value);syncTemplatePixel(event.target.value);saveTemplateFieldDefaults();});
+  document.getElementById('lbDefaultDomain').addEventListener('focus',()=>renderBuilderDomainMenu('',true));
+  document.getElementById('lbDefaultDomain').addEventListener('input',event=>renderBuilderDomainMenu(event.target.value));
+  document.getElementById('lbDefaultDomain').addEventListener('keydown',event=>{if(event.key==='Escape')closeBuilderDomainMenu();});
+  document.getElementById('lbDomainToggle').addEventListener('click',()=>{
+    const menu=document.getElementById('lbDomainMenu');
+    if(menu.hidden)renderBuilderDomainMenu('',true);else closeBuilderDomainMenu();
+  });
+  document.getElementById('lbDomainMenu').addEventListener('click',event=>{
+    const choice=event.target.closest('[data-domain-value]');if(!choice)return;
+    document.getElementById('lbDefaultDomain').value=choice.dataset.domainValue;
+    closeBuilderDomainMenu();saveTemplateFieldDefaults();
+  });
+  document.addEventListener('click',event=>{if(!event.target.closest('.lb-domain-combobox'))closeBuilderDomainMenu();});
   ['lbAssistantTag','lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
     document.getElementById(id).addEventListener('change',saveTemplateFieldDefaults);
   });

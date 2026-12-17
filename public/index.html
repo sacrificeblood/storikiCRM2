@@ -1069,6 +1069,17 @@
   #linkBuilderView .lb-dictionary-search{display:grid;gap:5px;margin:12px 0;color:#c0c4cb;font-size:11px;font-weight:700}
   #linkBuilderView .lb-dictionary-search input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3}
   #linkBuilderView .lb-dictionary-list{max-height:min(62vh,620px);overflow-y:auto;scrollbar-width:auto;scrollbar-color:#616871 #17191d}
+  #linkBuilderView .lb-template-card{overflow:visible!important}
+  #linkBuilderView .lb-domain-field{display:grid;gap:6px;min-width:0;color:#c0c4cb;font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+  #linkBuilderView .lb-domain-combobox{position:relative;display:flex;min-width:0}
+  #linkBuilderView .lb-domain-combobox input{width:100%;padding-right:42px!important}
+  #linkBuilderView .lb-domain-combobox>button{position:absolute;top:4px;right:4px;width:34px;height:34px;border:0;border-radius:7px;background:#25292f;color:#f0f1f3;cursor:pointer;font-size:20px}
+  #linkBuilderView .lb-domain-combobox>button:hover{background:#353a41}
+  #linkBuilderView .lb-domain-menu{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:60;max-height:320px;overflow-y:auto;padding:5px;border:1px solid #454b54;border-radius:10px;background:#17191d;box-shadow:0 12px 30px rgba(0,0,0,.38)}
+  #linkBuilderView .lb-domain-menu[hidden]{display:none!important}
+  #linkBuilderView .lb-domain-menu button{display:block;width:100%;padding:10px;border:0;border-radius:7px;background:transparent;color:#f0f1f3;text-align:left;overflow-wrap:anywhere;cursor:pointer;font-size:12px}
+  #linkBuilderView .lb-domain-menu button:hover,#linkBuilderView .lb-domain-menu button:focus{background:#2b3036}
+  #linkBuilderView .lb-domain-menu p{margin:7px 9px;color:#aeb4bd;font-size:11px}
   #linkBuilderArchive{min-width:0}
   #linkBuilderArchive .lb-archive-panel{border:1px solid #2c3036;border-radius:14px;background:#121417;overflow:hidden}
   #linkBuilderArchive .lb-archive-panel>summary{display:flex;align-items:center;gap:9px;padding:14px 18px;color:#d7d9dd;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
@@ -1414,7 +1425,7 @@
             <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
             <label class="lb-template-choice">Байер<select id="lbBuyerName" aria-label="Выбрать сохранённого байера"><option value="">Выбрать байера</option></select></label>
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
-            <label class="lb-template-choice">Домен<select id="lbDefaultDomain" aria-label="Выбрать сохранённый домен"><option value="">Выбрать домен</option></select></label>
+            <div class="lb-domain-field"><label for="lbDefaultDomain">Домен</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div></div>
             <label class="lb-template-choice">sub9<select id="lbDefaultSub9" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать sub9</option></select></label>
             <label class="lb-template-assistant">Тег ассиста<input id="lbAssistantTag" placeholder="puzhuk" autocomplete="off"><small>Подставится из баера; можно изменить для этого запуска</small></label>
             <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
@@ -1482,7 +1493,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
