@@ -1066,6 +1066,9 @@
   @media(max-width:1100px){#linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}#linkBuilderView .lb-dictionary-item--buyer input{grid-column:auto}}
   @media(max-width:760px){#linkBuilderView .lb-dictionary-item--buyer input{grid-column:1/-1}}
   @media(max-width:560px){#linkBuilderView .lb-template-assistant{grid-column:span 1}}
+  #linkBuilderView .lb-dictionary-search{display:grid;gap:5px;margin:12px 0;color:#c0c4cb;font-size:11px;font-weight:700}
+  #linkBuilderView .lb-dictionary-search input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3}
+  #linkBuilderView .lb-dictionary-list{max-height:min(62vh,620px);overflow-y:auto;scrollbar-width:auto;scrollbar-color:#616871 #17191d}
   #linkBuilderArchive{min-width:0}
   #linkBuilderArchive .lb-archive-panel{border:1px solid #2c3036;border-radius:14px;background:#121417;overflow:hidden}
   #linkBuilderArchive .lb-archive-panel>summary{display:flex;align-items:center;gap:9px;padding:14px 18px;color:#d7d9dd;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
@@ -1401,6 +1404,7 @@
               <button class="btn btn-ghost lb-dictionary-bulk-btn" id="lbDictionaryBulkAddBtn" type="button">Добавить списком</button>
             </div>
             <div class="lb-dictionary-hint">Настройки баера: «minon, 7228, puzhuk, 1388935322813601» — баер, sub9, тег ассиста, пиксель. Последние два поля необязательны.</div>
+            <label class="lb-dictionary-search" for="lbDictionarySearch">Поиск по справочнику<input id="lbDictionarySearch" type="search" placeholder="Начни вводить домен или баера" autocomplete="off"></label>
             <div class="lb-dictionary-list" id="lbDictionaryList"></div>
           </div>
         </details>
@@ -1478,7 +1482,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>

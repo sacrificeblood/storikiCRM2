@@ -4605,7 +4605,7 @@
     const key=kind==='domain'?'domains':'sub9';
     const values=linkBuilderOptions()[key];
     if(!values.some(item=>String(item).toLowerCase()===clean.toLowerCase()))values.unshift(clean);
-    linkBuilderOptions()[key]=values.slice(0,500);
+    linkBuilderOptions()[key]=key==='domains'?values:values.slice(0,500);
   }
   function linkBuilderDefaults(){
     const settings=linkBuilderSettings();
@@ -4673,6 +4673,7 @@
     pixels:{title:'Пиксели',label:'PIXEL / FBP',placeholder:'Вставь ID пикселя',defaultField:'lbDefaultPixel',defaultKey:'pixel'}
   };
   let activeLinkDictionaryKind='domains';
+  let linkDictionarySearchQuery='';
   function escapeHtmlAttr(value){return escapeHtml(value).replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
   function renderLinkDictionary(){
     const options=linkBuilderOptions(),meta=LINK_DICTIONARY_META[activeLinkDictionaryKind];
@@ -4686,10 +4687,16 @@
     if(single){single.placeholder=meta.placeholder;single.setAttribute('aria-label','Добавить '+meta.label);}
     const values=options[activeLinkDictionaryKind]||[];
     const count=document.getElementById('lbDictionaryCount');
-    if(count)count.textContent=values.length+' знач.';
+    const matching=values.map((value,index)=>({value,index})).filter(({value})=>{
+      if(!linkDictionarySearchQuery)return true;
+      const searchable=activeLinkDictionaryKind==='buyers'?
+        [value?.buyer,value?.sub9,value?.assistantTag,value?.pixel].join(' '):String(value||'');
+      return searchable.toLowerCase().includes(linkDictionarySearchQuery);
+    });
+    if(count)count.textContent=linkDictionarySearchQuery?matching.length+' из '+values.length:values.length+' знач.';
     const list=document.getElementById('lbDictionaryList');
     if(!list)return;
-    list.innerHTML=values.length?values.map((value,index)=>{
+    list.innerHTML=matching.length?matching.map(({value,index})=>{
       if(activeLinkDictionaryKind==='buyers'){
         const pair=value||{};
         return '<div class="lb-dictionary-item lb-dictionary-item--buyer" data-dictionary-index="'+index+'"><input data-buyer-edit="buyer" value="'+escapeHtmlAttr(pair.buyer||'')+'" placeholder="Баер" aria-label="Имя байера"><input data-buyer-edit="sub9" value="'+escapeHtmlAttr(pair.sub9||'')+'" placeholder="sub9" aria-label="Значение Sub9"><input data-buyer-edit="assistantTag" value="'+escapeHtmlAttr(pair.assistantTag||'')+'" placeholder="Тег ассиста" aria-label="Тег ассиста"><input data-buyer-edit="pixel" value="'+escapeHtmlAttr(pair.pixel||'')+'" placeholder="Пиксель / fbp" aria-label="Пиксель баера"><button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button><button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
@@ -4699,7 +4706,7 @@
       '<button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button>'+
       '<button class="btn btn-ghost" type="button" data-dictionary-action="use" data-dictionary-index="'+index+'">Подставить</button>'+
       '<button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
-    }).join(''):'<div class="lb-dictionary-empty">В справочнике пока нет значений. Добавь одно или вставь список.</div>';
+    }).join(''):values.length?'<div class="lb-dictionary-empty">По запросу ничего не найдено.</div>':'<div class="lb-dictionary-empty">В справочнике пока нет значений. Добавь одно или вставь список.</div>';
   }
   function addLinkDictionaryValues(kind,raw){
     if(!LINK_DICTIONARY_META[kind])return 0;
@@ -4734,8 +4741,14 @@
   }
   document.querySelectorAll('[data-dictionary-kind]').forEach(button=>button.addEventListener('click',()=>{
     activeLinkDictionaryKind=button.dataset.dictionaryKind;
+    linkDictionarySearchQuery='';
+    document.getElementById('lbDictionarySearch').value='';
     renderLinkDictionary();
   }));
+  document.getElementById('lbDictionarySearch').addEventListener('input',event=>{
+    linkDictionarySearchQuery=event.target.value.trim().toLowerCase();
+    renderLinkDictionary();
+  });
   document.getElementById('lbDictionaryAddBtn').addEventListener('click',()=>{
     const input=document.getElementById('lbDictionarySingle'),added=addLinkDictionaryValues(activeLinkDictionaryKind,input.value);
     if(!added){showToast(input.value.trim()?'Это значение уже есть в справочнике':'Введи значение');input.focus();return;}
