@@ -1060,11 +1060,24 @@
   #app [style*="background:#fff"],#app [style*="background: #fff"],#app [style*="background:white"],#app [style*="background: white"],#app [style*="background-color:#fff"],#app [style*="background-color: #fff"]{background:#121417!important;color:var(--text-primary)!important;border-color:var(--border)!important}
   #app .modal,#app .overlay,#app .filters-card,#app .empty-state,#app .loading,#app .toast,#app .notes-topbar,#app .report-sheets-bar,#app .section-tabs{background:#121417!important;border-color:#2c3036!important;color:var(--text-primary)!important}
   #app .modal input,#app .modal textarea,#app .modal select,#app .filter-field input,#app .filter-field select{background:#0e1013!important;color:#f0f1f3!important;border-color:#3c424a!important}
-  #linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(3,minmax(0,1fr)) auto auto}
+  #linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(4,minmax(0,1fr)) auto auto}
   #linkBuilderView .lb-template-assistant{grid-column:span 3}#linkBuilderView .lb-template-assistant input{max-width:420px}
   @media(max-width:860px){#linkBuilderView .lb-template-assistant{grid-column:span 2}}
-  @media(max-width:760px){#linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}#linkBuilderView .lb-dictionary-item--buyer input{grid-column:1/-1}}
+  @media(max-width:1100px){#linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}#linkBuilderView .lb-dictionary-item--buyer input{grid-column:auto}}
+  @media(max-width:760px){#linkBuilderView .lb-dictionary-item--buyer input{grid-column:1/-1}}
   @media(max-width:560px){#linkBuilderView .lb-template-assistant{grid-column:span 1}}
+  #linkBuilderArchive{min-width:0}
+  #linkBuilderArchive .lb-archive-panel{border:1px solid #2c3036;border-radius:14px;background:#121417;overflow:hidden}
+  #linkBuilderArchive .lb-archive-panel>summary{display:flex;align-items:center;gap:9px;padding:14px 18px;color:#d7d9dd;font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+  #linkBuilderArchive .lb-archive-panel>summary::-webkit-details-marker{display:none}
+  #linkBuilderArchive .lb-archive-panel>summary span{padding:2px 8px;border-radius:999px;background:#25292f;color:#c0c4cb;font-size:11px}
+  #linkBuilderArchive .lb-archive-list{padding:0 18px 14px;border-top:1px solid #2c3036}
+  #linkBuilderArchive .lb-archive-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid #2c3036}
+  #linkBuilderArchive .lb-archive-item:last-child{border-bottom:0}
+  #linkBuilderArchive .lb-archive-item div{display:grid;gap:4px;min-width:0}
+  #linkBuilderArchive .lb-archive-item strong{color:#f0f1f3;overflow:hidden;text-overflow:ellipsis}
+  #linkBuilderArchive .lb-archive-item small,#linkBuilderArchive .lb-archive-empty{color:#9298a3}
+  @media(max-width:560px){#linkBuilderArchive .lb-archive-item{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
@@ -1387,7 +1400,7 @@
               <div><label for="lbDictionaryBulk">Массовое добавление</label><textarea id="lbDictionaryBulk" rows="2" placeholder="Вставь значения построчно или через запятую"></textarea></div>
               <button class="btn btn-ghost lb-dictionary-bulk-btn" id="lbDictionaryBulkAddBtn" type="button">Добавить списком</button>
             </div>
-            <div class="lb-dictionary-hint">Для баера добавь строку «minon, 7228, puzhuk»: третий параметр — тег ассиста. Он появится в sub1 перед датой.</div>
+            <div class="lb-dictionary-hint">Настройки баера: «minon, 7228, puzhuk, 1388935322813601» — баер, sub9, тег ассиста, пиксель. Последние два поля необязательны.</div>
             <div class="lb-dictionary-list" id="lbDictionaryList"></div>
           </div>
         </details>
@@ -1409,6 +1422,7 @@
         </section>
         <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
+        <div id="linkBuilderArchive"></div>
         </div>
         <section id="shortenerPanel" class="shortener-panel" hidden>
           <div class="lb-results-heading"><div><span class="lb-eyebrow">SHORT LINKS</span><h3>Шортилка</h3></div><span>302 редирект · счётчик кликов</span></div>
@@ -1464,7 +1478,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
