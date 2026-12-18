@@ -12,3 +12,13 @@ test('Currency and emoji alone are insufficient, shared story details add weight
   assert.ok(good.score>match('Вчера вечером я выиграл в казино €12500 🎉',profile([]),{}).score);
   assert.equal(match('Casino jackpot €2000',profile([]),{}).relevant,true);
 });
+test('worker ranking keeps ad and variation indices without copying full stories',()=>{
+  const sample='I won a casino jackpot of €8500 yesterday. '.repeat(32);
+  const other='Office work with full time salary €3000. '.repeat(32);
+  const result=storyMatch.rank([{hasMedia:false},{hasMedia:true,bodies:[other,sample]}],
+    profile([sample]),storyMatch.frequencies(sample),true);
+  assert.equal(result.filtered,1);
+  assert.equal(result.noMedia,1);
+  assert.deepEqual(result.cards.map(c=>[c.index,c.variant]),[[1,1]]);
+  assert.equal(JSON.stringify(result).includes(sample),false);
+});

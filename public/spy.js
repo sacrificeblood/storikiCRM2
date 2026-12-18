@@ -1,16 +1,36 @@
 (()=>{
   const el=name=>document.getElementById('spy'+name);
-  const banned=new Set('это как что она его для уже или мне было меня так только когда еще чтобы the and for that this with was you from have had but not are link https www com'.split(' '));
-  function words(text){
-    const clean=text.toLowerCase().replace(/https?:\/\/\S+|\S+@\S+|\{\{.*?\}\}/gu,' ');
-    return (clean.match(/[\p{L}\p{M}]{3,}/gu)||[]).filter(w=>!banned.has(w)&&w.length<36);
+  const {frequencies}=storyMatch;
+  let worker,sequence=0;
+  const waiting=new Map();
+  function useLocalRanking(){
+    worker?.terminate();worker=null;
+    for(const run of waiting.values())run();
+    waiting.clear();
   }
-  function frequencies(text){
-    const map=new Map();
-    for(const word of words(text))map.set(word,(map.get(word)||0)+1);
-    return map;
+  function rankPage(items){
+    const profile=reference,words=example,strict=el('Strict').checked;
+    const local=()=>storyMatch.rank(items,profile(),words,strict);
+    if(!worker)return Promise.resolve(local());
+    return new Promise(resolve=>{
+      const id=++sequence;
+      waiting.set(id,result=>resolve(result||local()));
+      try{worker.postMessage({id,bodies:items.map(ad=>({bodies:ad.bodies,hasMedia:!!ad.media,gambling:ad.gambling})),strict});}
+      catch{useLocalRanking();}
+    });
   }
-  let personal=storyMatch.profile([]),reference=personal;
+  try{
+    worker=new Worker('/spy-worker.js?v=1');
+    worker.onmessage=({data})=>{waiting.get(data.id)?.(data.result);waiting.delete(data.id);};
+    worker.onerror=useLocalRanking;
+  }catch{useLocalRanking();}
+  function setReference(texts,selected=''){
+    const sample=selected?[selected]:texts;
+    worker?.postMessage({sample,selected});
+    let cached;
+    reference=()=>cached||(cached=storyMatch.profile(sample));
+  }
+  let personal=[],reference=()=>storyMatch.profile([]);
   let docs=[],example=new Map(),matched=0,cursor='',request=null,loading=false,busy=false,scanned=0;
   function button(label,action){
     const b=document.createElement('button');
@@ -20,7 +40,7 @@
     const variant=docs[el('Doc').value]?.variations[el('Variant').value];
     const body=variant?.content||'';
     example=frequencies(body);
-    reference=body?storyMatch.profile([body]):personal;
+    setReference(personal,body);
     el('Example').hidden=!body;
     el('Example').querySelector('p').textContent=body;
     el('Words').replaceChildren();
@@ -52,9 +72,9 @@
   el('Geo').oninput=()=>{if(el('Geo').value)el('Region').value='';};
   el('Form').oninput=clearResults;
   window.openSpy=async(own=[])=>{
-    personal=storyMatch.profile(own.flatMap(doc=>doc.variations.filter(v=>!v.archivedAt).map(v=>v.content)));
-    if(!example.size)reference=personal;
-    el('Profile').textContent='Мои тексты · '+personal.count;
+    personal=own.flatMap(doc=>doc.variations.filter(v=>!v.archivedAt&&v.content?.trim()).map(v=>v.content));
+    if(!example.size)setReference(personal);
+    el('Profile').textContent='Мои тексты · '+personal.length;
     queueNext();
     if(loading)return;
     loading=true;
@@ -65,10 +85,10 @@
       const old=docs[el('Doc').value];
       const previous=old?.variations[el('Variant').value];
       docs=data.documents;
-      if(!personal.count){
-        personal=storyMatch.profile(docs.filter(doc=>!doc.archived).flatMap(doc=>doc.variations.filter(v=>!v.archived).map(v=>v.content)));
-        if(!example.size)reference=personal;
-        el('Profile').textContent='Data Base · '+personal.count;
+      if(!personal.length){
+        personal=docs.filter(doc=>!doc.archived).flatMap(doc=>doc.variations.filter(v=>!v.archived&&v.content?.trim()).map(v=>v.content));
+        if(!example.size)setReference(personal);
+        el('Profile').textContent='Data Base · '+personal.length;
       }
       el('Doc').replaceChildren(new Option('Автоматически',''),...docs.map((d,i)=>new Option(d.title+' · '+d.author,String(i))));
       const index=docs.findIndex(d=>d.id===old?.id);
@@ -84,6 +104,16 @@
     for(const image of slot.querySelectorAll('img')){image.onerror=null;image.removeAttribute('src');}
     slot.replaceChildren();
   }
+  const gallery=el('Results');
+  new ResizeObserver(([entry])=>{
+    const width=entry.contentRect.width;
+    if(!width)return;
+    const gap=width<520?8:16;
+    const cols=Math.max(width<320?1:2,Math.round((width+gap)/220));
+    gallery.style.setProperty('--columns',cols);
+    gallery.style.setProperty('--tile',((width+gap)/cols-gap)+'px');
+    gallery.style.setProperty('--gap',gap+'px');
+  }).observe(gallery);
   const windowed=new IntersectionObserver(entries=>{
     for(const {target:slot,isIntersecting} of entries){
       if(!slot.isConnected)continue;
@@ -162,7 +192,16 @@
       function play(controls){
         const video=document.createElement('video');
         video.muted=!controls;video.playsInline=true;video.controls=controls;
-        video.preload=controls?'metadata':'auto';
+        video.preload='metadata';
+        if(!controls)video.onloadeddata=()=>{
+          if(!video.isConnected||!video.videoWidth)return;
+          const canvas=document.createElement('canvas');
+          canvas.width=400;canvas.height=Math.min(880,Math.round(400*video.videoHeight/video.videoWidth));
+          const context=canvas.getContext('2d');
+          if(!context)return;
+          context.drawImage(video,0,0,canvas.width,canvas.height);
+          video.replaceWith(canvas);video.removeAttribute('src');video.load();
+        };
         video.onerror=()=>{if(video.hasAttribute('src')){video.remove();if(controls)next();else failed();}};
         video.src=media.video+(controls?'':'#t=0.1');stage.append(video);
       }
@@ -187,31 +226,25 @@
     tile.append(open,sourceLinks(ad));
     return tile;
   }
-  function render(results){
+  function render(results,ranking){
     const list=el('Results');
-    const seen=new Set(Array.from(list.children,slot=>slot.story.ad.id+":"+slot.story.text));
+    const seen=new Set(Array.from(list.children,slot=>slot.story.ad.id+':'+slot.story.text));
     const cards=[];
-    for(const ad of results){
-      if(!ad.media){noMedia++;continue;}
-      for(const body of ad.bodies){
-        const text=body.trim();
-        const key=ad.id+':'+text;
-        if(Array.from(text).length<1000||seen.has(key))continue;
-        seen.add(key);
-        const match=storyMatch.match(text,reference,ad);
-        if(el('Strict').checked&&!match.relevant){filtered++;continue;}
-        const dict=example.size?frequencies(text):new Map();
-        const common=[...dict.keys()].filter(w=>example.has(w));
-        const score=match.score+10*common.length/Math.sqrt((example.size||1)*(dict.size||1));
-        cards.push({reasons:match.reasons,ad:{...ad,bodies:undefined},text,score,common:common.slice(0,8),count:common.length});
-      }
+    noMedia+=ranking.noMedia;filtered+=ranking.filtered;
+    for(const row of ranking.cards){
+      const ad=results[row.index],text=ad.bodies[row.variant].trim();
+      const key=ad.id+':'+text;
+      if(seen.has(key))continue;
+      seen.add(key);
+      cards.push({...row,ad:{...ad,bodies:undefined},text});
     }
-    cards.sort((a,b)=>b.score-a.score);
+    const fragment=document.createDocumentFragment();
     for(const story of cards){
       const slot=document.createElement('div');
       slot.story=story;slot.className=story.ad.media?.tall?'spy-slot tall':'spy-slot';
-      list.append(slot);windowed.observe(slot);
+      fragment.append(slot);windowed.observe(slot);
     }
+    list.append(fragment);
     matched+=cards.length;
     // Keep the latest 60 stories or the full incoming page if larger.
     const limit=Math.max(60,cards.length);
@@ -295,11 +328,22 @@
       el('Region').value=request.region;el('Sort').value=request.sort;el('Query').value=request.search;
       el('Geo').value=request.country;el('Exact').checked=request.exact;
       el('Depth').value=saved.depth;el('Strict').checked=saved.strict;
-      displayPage(saved.page,pages.get(saved.page),false,true);
+      await displayPage(saved.page,pages.get(saved.page),false,true);
     }catch{el('Saved').textContent='Не удалось открыть сохранённую страницу';}
   }
   let dirty=false;
-  function displayPage(number,data,append,restore=false){
+  const ranked=new WeakMap();
+  let renderId=0;
+  async function displayPage(number,data,append,restore=false){
+    const current=request,token=++renderId;
+    let ranking=ranked.get(data);
+    if(!ranking||ranking.reference!==reference){
+      const source=reference;
+      const result=await rankPage(data.items);
+      if(token!==renderId||current!==request)return;
+      ranking={reference:source,result};
+      ranked.set(data,ranking);
+    }
     if(!append){
       windowed.disconnect();
       for(const slot of el('Results').children)release(slot);
@@ -314,9 +358,16 @@
     if(cursor)starts[page]=cursor;
     scanned+=data.scanned;
     armed=false;
-    render(data.items);
+    render(data.items,ranking.result);
     el('Pages').hidden=false;
     el('Page').textContent='Страница '+page;
+    const numbers=el('Numbers');numbers.replaceChildren();
+    const from=Math.max(1,Math.min(page-2,starts.length-4));
+    for(let n=from;n<=Math.min(starts.length,from+4);n++){
+      const control=button(String(n),()=>search(n));
+      if(n===page){control.setAttribute('aria-current','page');control.disabled=true;}
+      numbers.append(control);
+    }
     el('Prev').disabled=page===1;el('Next').disabled=!cursor;
     el('Saved').textContent=restore?'Восстановлено без запроса к Tyver':'';
     if(!append&&!el('View').hidden)el('Pages').scrollIntoView({block:'start'});
@@ -358,7 +409,7 @@
           progress.textContent=data.retryAfter?'Повтори через '+data.retryAfter+' с. Страница сохранена.':data.error||'Ошибка поиска';
           return;
         }
-        displayPage(number,data,append);
+        await displayPage(number,data,append);
         return;
       }
     }catch{if(current===request)progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}

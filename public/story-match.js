@@ -45,5 +45,34 @@
     const relevant=(f.game||f.payout||(category&&shared>=2))&&score>=6;
     return {score,reasons,relevant};
   }
-  root.storyMatch={profile,match};
+  const banned=new Set('это как что она его для уже или мне было меня так только когда еще чтобы the and for that this with was you from have had but not are link https www com'.split(' '));
+  function words(text){
+    const clean=text.toLowerCase().replace(/https?:\/\/\S+|\S+@\S+|\{\{.*?\}\}/gu,' ');
+    return (clean.match(/[\p{L}\p{M}]{3,}/gu)||[]).filter(w=>!banned.has(w)&&w.length<36);
+  }
+  function frequencies(text){
+    const map=new Map();
+    for(const word of words(text))map.set(word,(map.get(word)||0)+1);
+    return map;
+  }
+  function rank(items,base,example,strict){
+    const cards=[];
+    let noMedia=0,filtered=0;
+    items.forEach((ad,index)=>{
+      if(!(ad.hasMedia??ad.media)){noMedia++;return;}
+      ad.bodies.forEach((body,variant)=>{
+        const text=body.trim();
+        if(text.length<1000)return;
+        const result=match(text,base,ad);
+        if(strict&&!result.relevant){filtered++;return;}
+        const dict=example.size?frequencies(text):new Map();
+        const common=[...dict.keys()].filter(w=>example.has(w));
+        const score=result.score+10*common.length/Math.sqrt((example.size||1)*(dict.size||1));
+        cards.push({index,variant,reasons:result.reasons,score,common:common.slice(0,8),count:common.length});
+      });
+    });
+    cards.sort((a,b)=>b.score-a.score);
+    return {cards,filtered,noMedia};
+  }
+  root.storyMatch={profile,match,rank,frequencies};
 })(globalThis);
