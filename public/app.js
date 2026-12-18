@@ -4683,7 +4683,7 @@
       '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="minon" aria-label="Баер"></td>'+
       '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
-      dubButton+(dubUrl?' <code>'+escapeHtml(dubUrl)+'</code>':'')+
+      dubButton+(dubUrl?' <code>'+escapeHtml(dubUrl)+'</code> <button type="button" class="btn btn-ghost" data-link-action="dub-refresh" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'">Пересоздать Dub</button>':'')+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
       '<label>Тег ассиста<input data-link-field="assistantTag" value="'+escapeHtmlAttr(row.assistantTag??buyerAssistantTag(row.buyer))+'" placeholder="puzhuk" aria-label="Тег ассиста"></label>'+
       '<label>Pixel / fbp<input list="lbPixels" data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
@@ -5080,6 +5080,7 @@
       creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();showToast('GEO добавлены');return;
     }
     const row=creative.rows.find(item=>item.id===button.dataset.rowId);if(!row)return;
+    if(button.dataset.linkAction==='dub-refresh'){shortenCreativeRow(creative,row);return;}
     if(button.dataset.linkAction==='dub'){
       if(row.dubUrl && row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(row.dubUrl,'Dub URL');
       else shortenCreativeRow(creative,row);
@@ -5373,6 +5374,12 @@
           const button=document.createElement('button');button.type='button';button.className='btn btn-ghost';
           button.dataset.storyCreative=item.creativeId;button.dataset.storyRow=item.id;
           button.textContent=item.url?'Копировать':'Повторить Dub';action.appendChild(button);
+          if(item.url){
+            const refresh=button.cloneNode();
+            refresh.dataset.storyRefresh='true';
+            refresh.textContent='Пересоздать Dub';
+            action.appendChild(refresh);
+          }
         }
       }
       audit.appendChild(table);
@@ -5397,7 +5404,7 @@
     const button=event.target.closest('[data-story-row]');if(!button)return;
     const creative=getLinkCreative(button.dataset.storyCreative),row=creative?.rows?.find(item=>item.id===button.dataset.storyRow);
     if(!row)return;
-    if(row.dubUrl&&row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(row.dubUrl,'Ссылка');
+    if(!button.dataset.storyRefresh&&row.dubUrl&&row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(row.dubUrl,'Ссылка');
     else shortenCreativeRow(creative,row);
   });
   document.getElementById('insertStoryLink').addEventListener('click',()=>{

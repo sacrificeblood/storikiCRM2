@@ -608,12 +608,12 @@ app.post('/api/shortener/dub', async (req, res) => {
   } catch {
     return res.status(400).json({error:'Проверь адрес назначения'});
   }
-  // Meta expands these macros on the clicked URL before Dub redirects the visitor.
+  // Keep the macros in the destination. Also pass them on the short URL so
+  // Meta can expand them before Dub forwards the click.
   const macros = [];
   for (const [name, value] of [...target.searchParams]) {
     if (/^sub[2-5]$/.test(name) && /^\{\{[a-z.]+\}\}$/.test(value)) {
       macros.push(name + '=' + value);
-      target.searchParams.delete(name);
     }
   }
   try {
