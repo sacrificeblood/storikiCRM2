@@ -663,6 +663,29 @@ app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
   }catch(error){console.error('creative text archive failed',error);res.status(500).json({error:'Не удалось загрузить архив текстов'});}
 });
 
+// The team library exposes document text only. Personal presets and links stay in their owner's workspace.
+app.get('/api/creative-text-library', async (req,res)=>{
+  try{
+    const result=await pool.query(`
+      SELECT a.id,a.data,a.created_at,a.deleted_at,u.display_name AS author,u.role
+      FROM creative_text_archive a JOIN users u ON a.owner_id=u.id
+      WHERE u.role IN ('buyer','assistant')
+      ORDER BY a.created_at DESC,a.id
+    `);
+    res.json({documents:result.rows.map(row=>({
+      id:row.id,title:row.data?.title||'Без названия',
+      author:row.author,role:row.role,createdAt:row.data?.createdAt||row.created_at,
+      archived:!!row.deleted_at,
+      variations:(Array.isArray(row.data?.variations)?row.data.variations:[]).map(item=>({
+        title:item.title||'Вариация',content:item.content||'',archived:!!item.archivedAt
+      }))
+    }))});
+  }catch(error){
+    console.error('creative text library failed',error);
+    res.status(500).json({error:'Не удалось загрузить Data Base'});
+  }
+});
+
 // Starts a five-minute repeat timer for a daily task. The timestamp is stored
 // server-side so it survives a browser refresh and Railway restart.
 app.post('/api/tasks/:id/start-reminder-timer', async (req, res) => {

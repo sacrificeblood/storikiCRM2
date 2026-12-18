@@ -102,7 +102,6 @@
       const {user}=await res.json();
       window.currentUser=user;
       document.getElementById("profileLabel").textContent=user.name||user.email;
-      if(user.role!=='admin'&&user.permissions?.dashboard===false)document.getElementById("tabDashboardBtn").style.display="none";
       const canvases=await (await fetch('/api/canvases',{credentials:'include'})).json();
       const available=canvases.canvases||[];
       const stored=localStorage.getItem('minon-active-canvas');

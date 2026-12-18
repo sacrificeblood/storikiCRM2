@@ -115,3 +115,49 @@ body.sidebar-collapsed #saveIndicator{display:none!important}
 #app :is(.shortener-card,.meta-report-card,.link-builder-shell .lb-creative,.unique-panel,.filters-card){border-radius:10px!important;box-shadow:none!important}
 @media(max-width:1050px){.overview-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:500px){#storyLinksDrawer .story-builder-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Record workspaces and shared library */
+#tabDatabaseBtn::after{content:"▤"!important}
+.module-page{box-sizing:border-box;min-width:0}
+.data-library{width:min(100%,1220px);margin:0 auto;padding:clamp(14px,3vw,36px);overflow:auto}
+.data-library[hidden]{display:none!important}
+.module-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.module-heading :is(h2,h3){margin:0;letter-spacing:-.025em}
+.module-heading p{margin:6px 0 0;color:var(--ui-muted);font-size:13px}
+.record-controls{display:grid;grid-template-columns:minmax(140px,2fr) repeat(2,minmax(120px,1fr));gap:10px;padding:12px;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel)}
+.record-controls label{display:grid;gap:5px;color:var(--ui-muted);font-size:12px}
+.record-controls :is(input,select){width:100%;box-sizing:border-box}
+#databaseStatus{font-size:12px;color:var(--ui-muted)}
+.record-scroll{overflow:auto;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel);max-width:100%;min-width:0}
+table.record-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--ui-panel)!important;box-shadow:none!important;color:var(--ui-text)}
+.record-scroll table.record-table{border:0!important}
+.record-table :is(thead,thead tr){position:static}
+table.record-table th{background:var(--ui-hover)!important;color:var(--ui-muted)!important;text-align:left;font-weight:650}
+table.record-table :is(th,td){padding:10px 12px!important;border-bottom:1px solid var(--ui-border)!important;vertical-align:middle}
+table.record-table tbody tr:last-child td{border-bottom:0!important}
+table.record-table tbody tr:hover td{background:var(--ui-hover)}
+.record-table td small{display:block;color:var(--ui-muted);margin-top:3px}
+.record-link{background:none;border:0;padding:0;color:var(--ui-text);font:inherit;font-weight:650;text-align:left;cursor:pointer}
+.record-link:hover{text-decoration:underline}
+.record-badge{margin-left:8px;border:1px solid var(--ui-border);border-radius:5px;padding:2px 6px;color:var(--ui-muted);font-size:11px}
+.record-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;color:var(--ui-muted);font-size:12px}
+.database-reader{width:min(740px,calc(100% - 26px));max-height:85dvh}
+.database-reader section{padding:14px;border:1px solid var(--ui-border);border-radius:8px;margin-bottom:10px}
+.database-reader h4{margin:0}
+.database-reader pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 14px/1.65 Inter,system-ui,sans-serif}
+.module-form{padding:0!important;overflow:hidden;border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel)}
+.module-form-body{padding:clamp(12px,2vw,22px)}
+.module-form-footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0;padding:12px 18px;border-top:1px solid var(--ui-border);background:var(--ui-hover)}
+.module-form #shortenerMessage:not(:empty){padding:0 18px 12px}
+@media(max-width:650px){.record-controls{grid-template-columns:1fr}.module-heading{align-items:flex-start}.data-library .record-table{min-width:430px}}
+#app .workspace-modal,.workspace-modal{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;max-height:calc(100dvh - 36px);padding:0!important;overflow:hidden!important;background:var(--ui-panel)!important;color:var(--ui-text)!important;border:1px solid var(--ui-border)!important;border-radius:12px!important;box-shadow:none!important}
+.workspace-modal>h2,.workspace-modal>h3{margin:0!important;padding:16px 20px;border-bottom:1px solid var(--ui-border);font-size:17px}
+.workspace-modal-body{display:grid;gap:12px;min-width:0;overflow:auto;padding:16px 20px}
+.workspace-modal-body .field{min-width:0;margin:0!important;display:grid;gap:5px}
+.workspace-modal-body .field label{font-size:12px;color:var(--ui-muted)}
+.workspace-modal-body .field :is(input:not([type="checkbox"]),textarea,select){width:100%;min-width:0;box-sizing:border-box;background:var(--ui-bg)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
+.workspace-modal>.modal-actions{margin:0!important;padding:12px 20px;border-top:1px solid var(--ui-border);background:var(--ui-hover);flex-wrap:wrap}
+#app .shortener-grid>label:first-child,#app .shortener-grid>div:nth-child(2){grid-column:1/-1}
+#app .meta-report-fields>.field:first-child{grid-column:1/-1}
+#app .meta-report-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:650px){#app .meta-report-fields{grid-template-columns:minmax(0,1fr)}}

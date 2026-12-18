@@ -1,0 +1,82 @@
+(function(){
+  const get=id=>document.getElementById(id);
+  const search=get('databaseSearch'),role=get('databaseRole'),sort=get('databaseSort');
+  const rows=get('databaseRows'),status=get('databaseStatus'),reader=get('databaseDocument');
+  const prev=get('databasePrev'),next=get('databaseNext');
+  const roles={buyer:'Баер',assistant:'Ассистент'};
+  const pageSize=15;
+  let documents=[],page=0,loading=false;
+  function node(tag,value,className){
+    const element=document.createElement(tag);
+    element.textContent=value;
+    if(className)element.className=className;
+    return element;
+  }
+  function openDocument(doc){
+    get('databaseDocumentTitle').textContent=doc.title;
+    const cards=doc.variations.map(variation=>{
+      const card=document.createElement('section');
+      const heading=node('h4',variation.title+(variation.archived?' · В архиве':''));
+      const copy=node('button','Копировать','btn btn-ghost');
+      copy.type='button';
+      copy.disabled=!variation.content;
+      copy.onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(variation.content);
+          copy.textContent='Скопировано';
+        }catch{copy.textContent='Не удалось скопировать';}
+      };
+      card.append(heading,node('pre',variation.content),copy);
+      return card;
+    });
+    get('databaseDocumentBody').replaceChildren(...cards);
+    if(!cards.length)get('databaseDocumentBody').textContent='Вариаций пока нет.';
+    reader.showModal();
+  }
+  function render(){
+    const query=search.value.trim().toLocaleLowerCase();
+    const filtered=documents.filter(doc=>(!role.value||doc.role===role.value)&&(!query||doc.search.includes(query)));
+    if(sort.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
+    const count=Math.max(1,Math.ceil(filtered.length/pageSize));
+    page=Math.min(page,count-1);
+    rows.replaceChildren(...filtered.slice(page*pageSize,(page+1)*pageSize).map(doc=>{
+      const row=document.createElement('tr');
+      const link=node('button',doc.title,'record-link');
+      link.type='button';
+      link.onclick=()=>openDocument(doc);
+      row.insertCell().append(link);
+      if(doc.archived)row.cells[0].append(node('span','В архиве','record-badge'));
+      row.insertCell().append(node('span',doc.author),node('small',roles[doc.role]));
+      const date=new Date(doc.createdAt);
+      row.insertCell().textContent=Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv'}).format(date);
+      row.insertCell().textContent=doc.variations.length;
+      return row;
+    }));
+    status.textContent=filtered.length?'Найдено файлов: '+filtered.length:'Файлы не найдены';
+    get('databasePage').textContent=(page+1)+' / '+count;
+    prev.disabled=page===0;
+    next.disabled=page>=count-1;
+  }
+  window.refreshTeamDatabase=async()=>{
+    if(loading)return;
+    loading=true;
+    const refresh=get('refreshDatabase');
+    refresh.disabled=true;
+    status.textContent='Загружаю тексты…';
+    try{
+      const response=await fetch('/api/creative-text-library',{credentials:'same-origin'});
+      if(!response.ok)throw Error('Не удалось загрузить тексты. Попробуй обновить.');
+      const data=await response.json();
+      documents=data.documents.map(doc=>({
+        ...doc,search:[doc.title,doc.author,...doc.variations.flatMap(item=>[item.title,item.content])].join(' ').toLocaleLowerCase()
+      }));
+      render();
+    }catch(error){status.textContent=error.message;}
+    finally{loading=false;refresh.disabled=false;}
+  };
+  get('refreshDatabase').onclick=window.refreshTeamDatabase;
+  prev.onclick=()=>{page--;render();};
+  next.onclick=()=>{page++;render();};
+  for(const field of [search,role,sort])field.addEventListener('input',()=>{page=0;render();});
+  render();
+})();

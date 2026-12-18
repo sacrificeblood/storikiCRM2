@@ -251,6 +251,24 @@
     if(!notes.length){ const empty=document.createElement('div'); empty.className='notes-empty'; empty.textContent='Здесь появятся твои мысли. Нажми «Новая заметка» или кликни правой кнопкой по доске.'; notesCanvas.appendChild(empty); }
     drawNoteLinks(); applyNotesTransform();
   }
+  function mountWorkspaceModal(overlay,modal){
+    const children=[...modal.children];
+    const heading=children.find(element=>element.matches('h2,h3'));
+    const actions=children.find(element=>element.matches('.modal-actions'));
+    if(heading&&actions&&children.indexOf(actions)===children.length-1){
+      const body=document.createElement('div');
+      body.className='workspace-modal-body';
+      modal.classList.add('workspace-modal');
+      modal.setAttribute('role','dialog');
+      modal.setAttribute('aria-modal','true');
+      modal.setAttribute('aria-label',heading.textContent);
+      for(const child of children){
+        if(child!==heading&&child!==actions)body.append(child);
+      }
+      modal.insertBefore(body,actions);
+    }
+    overlay.appendChild(modal);
+  }
   async function openNotesEditor(noteId, position){
     const existing = noteId ? (state.notes||[]).find(n=>n.id===noteId) : null;
     let telegramRecipients=[];
@@ -299,7 +317,7 @@
       }
       else { const p=position||{x:160,y:120}; state.notes.push({id:uid(),title:title.value.trim(),text:text.value.trim(),x:Math.max(0,Math.round(p.x-120)),y:Math.max(0,Math.round(p.y-58)),createdAt:Date.now(),reminderEnabled:reminderCheck.checked,...(reminderCheck.checked?{reminderAt:nextReminderAt,reminderRecipientId:reminderRecipient.value}:{})}); }
       saveState(true); render(); document.body.removeChild(overlay);
-    }); actions.appendChild(save); modal.appendChild(actions); overlay.appendChild(modal); document.body.appendChild(overlay);
+    }); actions.appendChild(save); modal.appendChild(actions); mountWorkspaceModal(overlay,modal); document.body.appendChild(overlay);
     overlay.addEventListener('click',e=>{if(e.target===overlay)document.body.removeChild(overlay)}); title.focus();
   }
   notesView.addEventListener('wheel',e=>{ e.preventDefault(); const rect=notesView.getBoundingClientRect(), mx=e.clientX-rect.left, my=e.clientY-rect.top, next=clamp(notesZoom*Math.exp(-clamp(e.deltaY,-100,100)*.0016),.3,2.5); notesPanX=mx-(mx-notesPanX)*(next/notesZoom); notesPanY=my-(my-notesPanY)*(next/notesZoom); notesZoom=next; applyNotesTransform(); },{passive:false});
@@ -371,7 +389,7 @@
     const spacer=document.createElement('div');spacer.className='spacer';actions.appendChild(spacer);
     const cancel=document.createElement('button');cancel.className='btn btn-plain';cancel.type='button';cancel.textContent='Отмена';cancel.addEventListener('click',()=>document.body.removeChild(overlay));actions.appendChild(cancel);
     const save=document.createElement('button');save.className='btn btn-fan';save.type='button';save.textContent='Сохранить';save.addEventListener('click',()=>{if(!inputs.creativeName.value.trim()){showToast('Введите нейм креатива');inputs.creativeName.focus();return;}const payload=Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,input.value.trim()]));if(existing)Object.assign(existing,payload);else{const geos=payload.geo.split(',').map(geo=>geo.trim()).filter(Boolean);(geos.length?geos:['']).forEach(geo=>state.launchPlans.push({id:uid(),date:launchPlanDate,...payload,geo,createdAt:Date.now()}));}saveState(true);renderLaunchPlanView();document.body.removeChild(overlay);showToast(existing?'План обновлён':'Планы добавлены');});actions.appendChild(save);
-    modal.appendChild(actions);overlay.appendChild(modal);document.body.appendChild(overlay);overlay.addEventListener('click',e=>{if(e.target===overlay)document.body.removeChild(overlay)});inputs.creativeName.focus();
+    modal.appendChild(actions);mountWorkspaceModal(overlay,modal);document.body.appendChild(overlay);overlay.addEventListener('click',e=>{if(e.target===overlay)document.body.removeChild(overlay)});inputs.creativeName.focus();
   }
   document.getElementById('tasksBoardTabBtn').addEventListener('click',()=>setTasksSection('board'));
   document.getElementById('launchPlanTabBtn').addEventListener('click',()=>setTasksSection('launch'));
@@ -1207,7 +1225,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.focus();
@@ -1262,7 +1280,7 @@
     actions.appendChild(addBtn);
     modal.appendChild(actions);
 
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     textarea.focus();
@@ -1363,7 +1381,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter') saveBtn.click(); });
@@ -1423,7 +1441,7 @@
     actions.appendChild(okBtn);
     modal.appendChild(actions);
 
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     input.focus();
@@ -1520,7 +1538,7 @@
     actions.appendChild(closeBtn);
     modal.appendChild(actions);
 
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
   }
@@ -1633,7 +1651,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     geoInput.focus();
@@ -1825,7 +1843,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.focus();
@@ -1908,7 +1926,7 @@
       return;
     }
 
-    let html = '<table><thead><tr><th>Название</th><th>Гео</th><th>Пол</th><th>Статус</th><th>Ссылка</th><th>Действия</th></tr></thead><tbody>';
+    let html = '<table class="record-table"><thead><tr><th>Название</th><th>Гео</th><th>Пол</th><th>Статус</th><th>Ссылка</th><th>Действия</th></tr></thead><tbody>';
     rows.forEach(f => {
       const isActive = f.status === 'active';
       const statusHtml = !isActive
@@ -2055,7 +2073,7 @@
     const days = daysInMonth(currentReportMonth);
     const [y,m] = currentReportMonth.split('-').map(Number);
 
-    let html = '<table class="report-table"><thead><tr><th>День</th><th>Spend</th><th>Revenue</th><th>Profit</th><th>ROI</th></tr></thead><tbody>';
+    let html = '<table class="report-table record-table"><thead><tr><th>День</th><th>Spend</th><th>Revenue</th><th>Profit</th><th>ROI</th></tr></thead><tbody>';
     for(let d=1; d<=days; d++){
       const entry = getDayEntry(currentReportSheet, currentReportMonth, d);
       const dow = new Date(y, m-1, d).getDay();
@@ -2277,7 +2295,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') saveBtn.click(); });
@@ -2349,7 +2367,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.focus();
@@ -2416,7 +2434,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     accIdInput.focus();
@@ -2465,7 +2483,7 @@
     cancelBtn.addEventListener('click', ()=>document.body.removeChild(overlay));
     actions.appendChild(cancelBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
   }
@@ -2501,7 +2519,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     textarea.focus();
@@ -2593,7 +2611,7 @@
             if(accountsOfSoc.length === 0){
               html += `<div class="muted" style="padding:8px 12px 8px 46px; font-size:12px;">Нет аккаунтов — добавьте кнопкой «+ Acc» выше.</div>`;
             }else{
-              html += `<table class="accs-table"><thead><tr>
+              html += `<table class="accs-table record-table"><thead><tr>
                 <th>Id Acc</th><th>Дата выдачи</th><th>Date ban</th><th>Статус</th><th>Заметка</th><th></th>
               </tr></thead><tbody>`;
               accountsOfSoc.forEach(a => {
@@ -2795,7 +2813,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') saveBtn.click(); });
@@ -2865,7 +2883,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.focus();
@@ -2944,7 +2962,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     textarea.focus();
@@ -3002,7 +3020,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
   }
@@ -3051,7 +3069,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     textarea.focus();
@@ -3120,7 +3138,7 @@
         if(creatives.length === 0){
           html += `<div class="muted" style="padding:8px 12px 8px 30px; font-size:12px;">Нет креативов на этом дне — добавьте кнопкой «+ Креатив» выше.</div>`;
         }else{
-          html += `<div class="creo-table-scroll"><table class="creo-table"><thead><tr>
+          html += `<div class="creo-table-scroll record-scroll"><table class="creo-table record-table"><thead><tr>
             <th>Name</th><th>С какого дня</th><th>Feed</th><th>Date Feed</th><th>OS</th><th>Статус</th><th>Причина офф</th>
             <th>Spend</th><th>Uniq click</th><th>Cpuc</th><th>Leads</th><th>Cpl</th><th>Reg</th><th>Cpr</th>
             <th>Purch</th><th>C.FD</th><th>Rev</th><th>Profit</th><th>ROI%</th><th></th>
@@ -3304,7 +3322,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') saveBtn.click(); });
@@ -3422,7 +3440,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     nameInput.focus();
@@ -3518,7 +3536,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
   }
@@ -3552,7 +3570,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     textarea.focus();
@@ -3618,7 +3636,7 @@
         if(camps.length === 0){
           html += `<div class="muted" style="padding:8px 12px 8px 30px; font-size:12px;">Нет кампаний на этом дне — добавьте кнопкой «+ Кампания» выше.</div>`;
         }else{
-          html += `<div class="creo-table-scroll"><table class="camp-table"><thead><tr>
+          html += `<div class="creo-table-scroll record-scroll"><table class="camp-table record-table"><thead><tr>
             <th>Название кампании</th><th>Статус / Коммент</th><th>Задача</th><th>GEO</th><th>БИД/Бюджет</th>
             <th>Кол-во адсетов</th><th>Дата залива</th><th>Аккаунт</th><th>Пиксель</th><th>Домен</th><th>FP</th><th></th>
           </tr></thead><tbody>`;
@@ -3768,7 +3786,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     geoInput.focus();
@@ -3816,7 +3834,7 @@
       wrap.innerHTML = '<div class="empty-state">Пока пусто. Добавьте GEO кнопкой выше.</div>';
       return;
     }
-    let html = '<table><thead><tr><th>Geo</th><th>Solo</th><th>Europe</th><th>Действия</th></tr></thead><tbody>';
+    let html = '<table class="record-table"><thead><tr><th>Geo</th><th>Solo</th><th>Europe</th><th>Действия</th></tr></thead><tbody>';
     rows.forEach(g => {
       const europeHtml = g.europe ? `<span class="badge-layer">${escapeHtml(g.europe)}</span>` : '<span class="muted">—</span>';
       html += `<tr data-gc-id="${g.id}">
@@ -3844,161 +3862,6 @@
   });
 
   // ---------- DASHBOARD (read-only overview, computed live from current state) ----------
-  function renderDashboardView(){
-    const wrap = document.getElementById('dashboardWrap');
-    const today = todayStr();
-
-    // Board
-    const fanCount = (state.fanpages||[]).length;
-    const creCount = (state.creatives||[]).length;
-    const linkCount = (state.links||[]).length;
-
-    // Фанпейдж registry
-    const reg = state.fanpageRegistry || [];
-    const regActive = reg.filter(r=>r.status==='active').length;
-
-    // Accs
-    const accs = state.reports.accs || { agents:[], socs:[], accounts:[] };
-    const accStatusCounts = {};
-    (accs.accounts||[]).forEach(a => { accStatusCounts[a.status] = (accStatusCounts[a.status]||0) + 1; });
-
-    // Spend/Rev — today
-    const [ty, tm] = today.split('-');
-    const monthKey = ty + '-' + tm;
-    const tDay = String(Number(today.split('-')[2]));
-    const spendRevToday = (state.reports.spendRev[monthKey] && state.reports.spendRev[monthKey][tDay]) || { spend:0, revenue:0 };
-    const srSpend = Number(spendRevToday.spend)||0, srRev = Number(spendRevToday.revenue)||0;
-    const srProfit = srRev - srSpend;
-    const srRoi = srSpend > 0 ? (srProfit/srSpend*100) : 0;
-
-    // CreoChecker — today
-    const creoToday = (state.reports.creoChecker.days && state.reports.creoChecker.days[today]) || { geos:[], creatives:[] };
-    const creoActive = creoToday.creatives.filter(c=>c.status!=='off').length;
-    const creoOff = creoToday.creatives.filter(c=>c.status==='off').length;
-    let creoSpend=0, creoRev=0;
-    creoToday.creatives.forEach(c=>{ creoSpend += Number(c.spend)||0; creoRev += Number(c.rev)||0; });
-    const creoProfit = creoRev - creoSpend;
-
-    // Campaign — today
-    const campToday = (state.reports.campaign.days && state.reports.campaign.days[today]) || { geos:[], campaigns:[] };
-    const campActive = campToday.campaigns.filter(c=>c.status==='active').length;
-    const campReject = campToday.campaigns.filter(c=>c.status==='reject').length;
-    const campPaused = campToday.campaigns.filter(c=>c.status==='paused').length;
-    const totalAdsets = campToday.campaigns.reduce((s,c)=>s+(Number(c.adsetsCount)||0),0);
-
-    const geoCipherCount = (state.reports.geoCipher||[]).length;
-
-    function card(label, value, sub, color){
-      return `<div class="dash-card"><div class="dash-label">${escapeHtml(label)}</div><div class="dash-value" style="${color?'color:'+color+';':''}">${value}</div>${sub?`<div class="dash-sub">${sub}</div>`:''}</div>`;
-    }
-
-    let html = `<div class="dash-section-title">Сегодня — ${fmtDMY(today)}</div>
-      <div class="dash-grid">
-        ${card('Spend', '$'+fmtPlain(srSpend))}
-        ${card('Revenue', '$'+fmtPlain(srRev))}
-        ${card('Profit', fmtMoney(srProfit), null, pnlColor(srProfit))}
-        ${card('ROI', fmtPct(srRoi), null, pnlColor(srRoi))}
-      </div>
-
-      <div class="dash-section-title">CreoChecker (сегодня)</div>
-      <div class="dash-grid">
-        ${card('Активных креативов', creoActive)}
-        ${card('Офф', creoOff)}
-        ${card('Spend', '$'+fmtPlain(creoSpend))}
-        ${card('Profit', fmtMoney(creoProfit), null, pnlColor(creoProfit))}
-      </div>
-
-      <div class="dash-section-title">Campaign (сегодня)</div>
-      <div class="dash-grid">
-        ${card('Актив', campActive, null, '#4caf6b')}
-        ${card('Реджект', campReject, null, 'var(--danger)')}
-        ${card('Пауза', campPaused, null, 'var(--amber)')}
-        ${card('Всего адсетов', totalAdsets)}
-      </div>
-
-      <div class="dash-section-title">Accs</div>
-      <div class="dash-grid">
-        ${card('Агентов', (accs.agents||[]).length)}
-        ${card('Soc', (accs.socs||[]).length)}
-        ${card('Аккаунтов всего', (accs.accounts||[]).length)}
-        ${card('Approved', accStatusCounts.approved||0, null, '#4caf6b')}
-        ${card('Disabled', accStatusCounts.disabled||0, null, 'var(--danger)')}
-        ${card('Payment error', accStatusCounts.payment_error||0, null, '#e08a3d')}
-      </div>
-
-      <div class="dash-section-title">Доска и справочники</div>
-      <div class="dash-grid">
-        ${card('Фанпейджей на доске', fanCount)}
-        ${card('Креативов на доске', creCount)}
-        ${card('Связей', linkCount)}
-        ${card('В реестре фанпейджей', reg.length, regActive+' используется')}
-        ${card('GEO в шифре', geoCipherCount)}
-      </div>`;
-
-    wrap.innerHTML = html;
-    const totals=(rows,key)=>rows.reduce((sum,row)=>sum+(Number(row[key])||0),0);
-    const reports=state.reports.spendRev||{};
-    const previous=new Date(Number(ty),Number(tm)-2,1);
-    const previousKey=previous.getFullYear()+'-'+String(previous.getMonth()+1).padStart(2,'0');
-    const days=Object.entries(reports[monthKey]||{}).filter(([day])=>/^\d+$/.test(day))
-      .map(([day,row])=>({day:Number(day),spend:Number(row.spend)||0,revenue:Number(row.revenue)||0}))
-      .sort((a,b)=>a.day-b.day);
-    const last=Object.values(reports[previousKey]||{});
-    const stats=document.createElement('section');
-    stats.className='dash-card monthly-performance';
-    stats.innerHTML='<h3>Финансы за месяц</h3><div class="dash-grid monthly-kpis"></div><div class="monthly-chart" aria-label="Расход и доход по дням"></div><div class="monthly-controls"><label>День <input type="search" placeholder="Номер дня"></label><label>Сортировка <select><option value="day">Дата</option><option value="spend">Расход ↓</option><option value="revenue">Доход ↓</option></select></label></div><div class="monthly-table"></div><div class="monthly-controls"><button type="button" class="btn btn-ghost">Назад</button><span></span><button type="button" class="btn btn-ghost">Далее</button></div>';
-    const overview=document.createElement('div');
-    overview.className='overview-layout';
-    const daily=document.createElement('section');
-    daily.className='overview-daily';
-    daily.append(...wrap.childNodes);
-    overview.append(stats,daily);wrap.appendChild(overview);
-
-    for(const [key,title] of [['spend','Расход'],['revenue','Доход']]){
-      const value=totals(days,key),base=totals(last,key);
-      const trend=base?new Intl.NumberFormat('ru',{style:'percent',signDisplay:'always',maximumFractionDigits:1}).format((value-base)/base)+' к прошлому месяцу':'Нет базы для сравнения';
-      stats.querySelector('.monthly-kpis').insertAdjacentHTML('beforeend',card(title,'$'+fmtPlain(value),trend));
-    }
-    const maximum=Math.max(1,...days.flatMap(row=>[row.spend,row.revenue]));
-    const chart=stats.querySelector('.monthly-chart');
-    for(const row of days){
-      const group=document.createElement('div');
-      group.className='monthly-bar-group';group.tabIndex=0;
-      const tooltip=document.createElement('span');
-      tooltip.className='monthly-tooltip';
-      tooltip.textContent=row.day+' число · расход $'+fmtPlain(row.spend)+' · доход $'+fmtPlain(row.revenue);
-      group.setAttribute('aria-label',tooltip.textContent);
-      group.appendChild(tooltip);
-      for(const key of ['spend','revenue']){
-        const bar=document.createElement('i');bar.dataset.series=key;
-        bar.style.height=Math.max(0,row[key]/maximum*100)+'%';
-        group.appendChild(bar);
-      }
-      chart.appendChild(group);
-    }
-    if(!days.length)chart.textContent='За этот месяц пока нет данных';
-    const filter=stats.querySelector('input'),sort=stats.querySelector('select');
-    const [back,next]=stats.querySelectorAll('button');
-    const pagination=next.previousElementSibling;
-    let page=0;
-    function renderMonth(){
-      const rows=days.filter(row=>String(row.day).includes(filter.value.trim()))
-        .sort((a,b)=>sort.value==='day'?a.day-b.day:b[sort.value]-a[sort.value]);
-      const pages=Math.max(1,Math.ceil(rows.length/7));
-      page=Math.min(page,pages-1);
-      stats.querySelector('.monthly-table').innerHTML='<table><thead><tr><th>День</th><th>Расход</th><th>Доход</th><th>Результат</th></tr></thead><tbody>'+
-        rows.slice(page*7,page*7+7).map(row=>{
-          const profit=row.revenue-row.spend;
-          return '<tr><td>'+row.day+'</td><td>$'+fmtPlain(row.spend)+'</td><td>$'+fmtPlain(row.revenue)+'</td><td><span class="monthly-badge" data-positive="'+(profit>=0)+'">'+fmtMoney(profit)+'</span></td></tr>';
-        }).join('')+'</tbody></table>';
-      pagination.textContent=(page+1)+' / '+pages;back.disabled=!page;next.disabled=page>=pages-1;
-    }
-    filter.oninput=sort.onchange=()=>{page=0;renderMonth();};
-    back.onclick=()=>{page--;renderMonth();};
-    next.onclick=()=>{page++;renderMonth();};
-    renderMonth();
-  }
-
   // ---------- TASKS (Trello-style board for delegating work to the assistant) ----------
   const TASK_COLUMNS = [
     { key: 'todo', label: 'To Do' },
@@ -4184,7 +4047,7 @@
     }));
     actions.appendChild(saveBtn);
     modal.appendChild(actions);
-    overlay.appendChild(modal);
+    mountWorkspaceModal(overlay,modal);
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e)=>{ if(e.target===overlay) document.body.removeChild(overlay); });
     titleInput.focus();
@@ -4382,7 +4245,7 @@
       return;
     }
 
-    let html = '<table><thead><tr><th>Фанпейдж</th><th>Креатив</th><th>Гео</th><th>Ссылки на посты</th><th>Действия</th></tr></thead><tbody>';
+    let html = '<table class="record-table"><thead><tr><th>Фанпейдж</th><th>Креатив</th><th>Гео</th><th>Ссылки на посты</th><th>Действия</th></tr></thead><tbody>';
     rows.forEach(r => {
       const fanName = r.fan ? `<span class="badge-fan">${escapeHtml(r.fan.name)}</span>` : '<span class="muted">удалён</span>';
       const creName = r.cre ? `<span class="badge-cre">${escapeHtml(r.cre.name)}</span>` : '<span class="muted">удалён</span>';
@@ -4962,7 +4825,7 @@
         '<button class="btn btn-ghost" type="button" data-link-action="add-geos" data-creative-id="'+creative.id+'">Добавить GEO</button>'+
         '<button class="btn btn-ghost" type="button" data-link-action="add-row" data-creative-id="'+creative.id+'">+ Одна строка</button>'+
         '<button class="btn btn-danger" type="button" data-link-action="delete-creative" data-creative-id="'+creative.id+'">Удалить крео</button></div>'+
-        '<div class="lb-table-wrap"><table class="lb-table"><thead><tr><th>GEO</th><th>Домен</th><th>Баер</th><th>sub9</th><th>Готовая ссылка</th><th></th></tr></thead><tbody>'+
+        '<div class="lb-table-wrap record-scroll"><table class="lb-table record-table"><thead><tr><th>GEO</th><th>Домен</th><th>Баер</th><th>sub9</th><th>Готовая ссылка</th><th></th></tr></thead><tbody>'+
         (rows.length?rows.map(row=>linkBuilderRowHtml(creative,row)).join(''):'<tr><td colspan="6" class="lb-empty-row">В этом крео пока нет GEO.</td></tr>')+
         '</tbody></table></div></div></details>';
     }).join('');
@@ -5607,7 +5470,6 @@
     try{
       if(currentView === 'report'){currentView='link-builder';saveViewState();}
       if(currentView === 'link-builder'){ renderLinkBuilder(); if(shortenerMode)renderShortener(); }
-      else if(currentView === 'dashboard'){ renderDashboardView(); }
       else if(currentView === 'board'){ renderBoard(); }
       else if(currentView === 'notes'){ renderNotesBoard(); }
       else if(currentView === 'creative-texts'){ renderCreativeTexts(); }
@@ -5620,10 +5482,10 @@
   }
 
   function setActiveTab(id){
-    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn'].forEach(btnId=>{
+    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabDashboardBtn:'Обзор',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
+    const titles={tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -5631,7 +5493,7 @@
     boardOuter.style.display='none'; tableView.style.display='none';
     fanpageView.style.display='none'; reportView.style.display='none';
     notesOuter.style.display='none';
-    document.getElementById('dashboardView').style.display='none';
+    document.getElementById('databaseView').hidden=true;
     document.getElementById('tasksView').style.display='none';
     document.getElementById('uniqueView').style.display='none';
     document.getElementById('linkBuilderView').style.display='none';
@@ -5657,9 +5519,11 @@
     hideAllViews(); document.getElementById('creativeTextsView').style.display='flex';
     saveViewState(); render();
   }
-  document.getElementById('tabDashboardBtn').addEventListener('click',()=>{
-    currentView='dashboard';hideAllViews();setActiveTab('tabDashboardBtn');
-    document.getElementById('dashboardView').style.display='block';render();
+  document.getElementById('tabDatabaseBtn').addEventListener('click',()=>{
+    currentView='database';
+    hideAllViews();setActiveTab('tabDatabaseBtn');
+    document.getElementById('databaseView').hidden=false;
+    window.refreshTeamDatabase();
   });
   document.getElementById('tabLinkBuilderBtn').addEventListener('click', switchToLinkBuilderView);
   document.getElementById('tabNotesBtn').addEventListener('click', switchToNotesView);
