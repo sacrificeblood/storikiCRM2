@@ -664,6 +664,8 @@ app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
 });
 
 // The team library exposes document text only. Personal presets and links stay in their owner's workspace.
+app.post('/api/spy/search',require('./tyver'));
+
 app.get('/api/creative-text-library', async (req,res)=>{
   try{
     const result=await pool.query(`

@@ -1,0 +1,16 @@
+#app .crm-navigation #tabSpyBtn::before{content:"⌕"!important}
+#spyView [hidden]{display:none!important}
+#spyView{color:var(--ui-text);flex:1;min-height:0}
+#spyView .spy-card{display:grid;gap:12px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:12px;padding:18px;margin-bottom:14px;min-width:0;overflow-wrap:anywhere}
+#spyView .spy-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(150px,1fr);gap:14px}
+#spyView label{display:grid;gap:6px;font-size:13px;min-width:0}
+#spyView :is(input:not([type=checkbox]),select){box-sizing:border-box;width:100%;min-width:0;background:var(--ui-bg)!important;color:var(--ui-text)!important;border:1px solid var(--ui-border)!important;border-radius:7px;padding:9px;font:inherit}
+#spyView :is(small,summary,.module-heading p){color:var(--ui-muted);font-size:13px}
+#spyView a{color:inherit;text-decoration:underline}
+#spyView .spy-actions,#spyWords,#spyView .spy-actions label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#spyView .spy-actions{justify-content:space-between;margin:12px 0}
+#spyView #spyMin{width:90px}
+#spyView details p{white-space:pre-wrap;max-height:360px;overflow:auto;line-height:1.65}
+#spyView summary{cursor:pointer;white-space:pre-line;line-height:1.6}
+#spyView #spyResults summary{color:var(--ui-text);font-size:15px}
+@media(max-width:640px){#spyView .spy-grid{grid-template-columns:minmax(0,1fr)}}

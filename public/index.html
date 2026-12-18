@@ -1120,6 +1120,7 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=7">
 
+<link rel="stylesheet" href="/spy.css?v=1">
 </head>
 <body>
 <div id="app" class="crm-frame">
@@ -1129,6 +1130,7 @@
     <nav class="tabs crm-navigation" aria-label="Разделы CRM">
       <button class="tab-btn active" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
       <button class="tab-btn" data-view="database" id="tabDatabaseBtn">Data Base</button>
+      <button class="tab-btn" data-view="spy" id="tabSpyBtn">Spy</button>
       <button class="tab-btn" data-view="link-builder" id="tabLinkBuilderBtn">Ссылки и справочники</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
     </nav>
@@ -1537,6 +1539,27 @@
       </section>
     </div>
 
+    <section id="spyView" class="data-library module-page" hidden>
+      <div class="module-heading"><div><h2>Spy · Tyver</h2><p>Найди похожие истории по словам или точной фразе.</p></div></div>
+      <div class="spy-card">
+        <label>Личный API-ключ Tyver<input id="spyKey" type="password" placeholder="tyv_…" autocomplete="off" maxlength="504"></label>
+        <small><a href="https://app.tyver.io/account?tab=api" target="_blank" rel="noopener noreferrer">Получить ключ в Tyver ↗</a> · Хранится только до обновления страницы.</small>
+      </div>
+      <div class="spy-card">
+        <div class="spy-grid"><label>Пример из Data Base<select id="spyDoc"><option value="">Без примера</option></select></label>
+        <label>Вариация<select id="spyVariant" disabled></select></label></div>
+        <details id="spyExample" hidden><summary>Посмотреть пример</summary><p dir="auto"></p></details>
+        <div id="spyWords"></div><small id="spyLibrary" role="status"></small>
+        <form id="spyForm">
+          <div class="spy-grid"><label>Ключевые слова<input id="spyQuery" required minlength="2" maxlength="240" placeholder="Например, первый выигрыш"></label>
+          <label>Страна · необязательно<input id="spyGeo" placeholder="NL" maxlength="2" pattern="[A-Za-z]{2}"></label></div>
+          <div class="spy-actions"><label><input type="checkbox" id="spyExact"> Точная фраза</label><button class="btn btn-fan" id="spySearch">Найти в Tyver</button></div>
+        </form>
+        <small>В Tyver отправляются только запрос и фильтры. Сходство считаем в браузере по общим словам с примером.</small>
+      </div>
+      <div class="spy-actions"><span role="status" id="spyStatus"></span><label>От символов<input type="number" id="spyMin" value="300" min="0" step="50"></label></div>
+      <div id="spyResults"></div><button type="button" id="spyMore" class="btn btn-ghost" hidden>Загрузить ещё</button>
+    </section>
     <section id="databaseView" class="data-library module-page" hidden>
       <div class="module-heading"><div><h2>Библиотека текстов команды</h2><p>Тексты юзеров и ассистентов доступны всем участникам CRM.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
       <div class="record-controls">
@@ -1572,7 +1595,8 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=47"></script>
+<script src="spy.js?v=1"></script>
+<script src="app.js?v=48"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>
