@@ -5090,7 +5090,13 @@
     document.getElementById('addCreativeTextChildBtn').disabled=!variation;
     document.getElementById('creativeTextLibrary').style.display=creativeTextMode==='library'?'block':'none';
     document.getElementById('creativeTextWorkspace').style.display=creativeTextMode==='editor'&&doc?'block':'none';
-    document.getElementById('creativeTextDocList').innerHTML=filteredDocs.length ? filteredDocs.map(item=>`<button class="creative-text-doc ${item.id===activeTextDocId?'active':''}" data-text-doc-id="${item.id}" type="button"><span>▤</span>${escapeHtml(item.title||'Без названия')}<small class="creative-text-doc-created">Создан: ${textDocDateLabel(item.createdAt)}</small></button>`).join('') : `<p class="creative-text-muted">${docs.length?'По выбранной дате файлов нет.':'Создай первый файл для текстов.'}</p>`;
+    document.getElementById('creativeTextDocList').innerHTML=filteredDocs.length
+      ? filteredDocs.map(item=>`<tr>
+          <td><button class="record-link" data-text-doc-id="${escapeHtmlAttr(item.id)}" type="button">${escapeHtml(item.title||'Без названия')}</button></td>
+          <td>${textDocDateLabel(item.createdAt)}</td>
+          <td>${(item.variations||[]).length}</td>
+        </tr>`).join('')
+      : `<tr><td colspan="3" class="creative-text-muted">${docs.length?'По выбранной дате файлов нет.':'Создай первый файл для текстов.'}</td></tr>`;
     document.getElementById('creativeTextVariationList').innerHTML=doc ? `<div class="creative-text-tree-title">Вариации</div>${variationTreeHtml((doc.variations||[]).filter(item=>!item.archivedAt).map(item=>({...item,parentId:doc.variations.some(parent=>parent.id===item.parentId&&!parent.archivedAt)?item.parentId:''})))||'<p class="creative-text-muted">Добавь первую вариацию.</p>'}` : '';
     const archived=(doc?.variations||[]).filter(item=>item.archivedAt);
     if(archived.length){

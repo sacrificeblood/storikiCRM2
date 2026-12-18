@@ -61,9 +61,6 @@ body.sidebar-collapsed #saveIndicator{display:none!important}
 /* Document library and editor */
 #creativeTextsView{height:auto!important;flex:1 1 auto!important}
 #creativeTextsView .creative-text-library{width:min(100%,1100px);box-sizing:border-box;margin:auto;padding:clamp(16px,4vw,48px)!important}
-#creativeTextDocList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:12px}
-#creativeTextDocList .creative-text-doc{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;min-height:98px;align-content:center;padding:16px;border-radius:10px;background:var(--ui-panel)!important;color:var(--ui-text)!important}
-#creativeTextDocList .creative-text-doc-created{grid-column:2;color:var(--ui-muted)}
 #creativeTextWorkspace{padding:0!important;width:100%;height:100%;min-height:0;overflow:hidden!important}
 .document-header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px clamp(12px,3vw,32px);border-bottom:1px solid var(--ui-border);background:var(--ui-panel)}
 .document-header input{width:100%;max-width:540px;font-weight:700!important}
@@ -161,3 +158,12 @@ table.record-table tbody tr:hover td{background:var(--ui-hover)}
 #app .meta-report-fields>.field:first-child{grid-column:1/-1}
 #app .meta-report-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media(max-width:650px){#app .meta-report-fields{grid-template-columns:minmax(0,1fr)}}
+#creativeTextsView{min-height:0!important}
+#creativeTextsView .creative-text-library{align-self:stretch;min-height:0;margin:0 auto;overflow-y:auto;overscroll-behavior:contain}
+.creative-files-table{max-width:920px;margin:12px auto 0}
+.creative-files-table .record-table{min-width:340px}
+#creativeTextLibrary .bulk-variations{max-width:920px;margin:8px auto 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#initialVariations{width:min(100%,240px)}
+#creativeTextEditor .creative-text-title{align-self:flex-start;width:min(100%,240px);min-height:32px!important;font-size:14px!important;padding:5px 8px!important;border:1px solid var(--ui-border)!important;border-radius:6px!important}
+#creativeTextEditor .creative-text-body{flex:1 1 auto!important;min-height:12rem!important;height:auto!important}
+#namedVariations{min-height:54px;max-height:150px;resize:vertical}

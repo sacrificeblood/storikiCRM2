@@ -1115,7 +1115,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=3">
+<link rel="stylesheet" href="/workspace.css?v=5">
 <script src="/appearance.js?v=1"></script>
 </head>
 <body>
@@ -1495,8 +1495,8 @@
       <section id="creativeTextLibrary" class="creative-text-library">
         <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p>Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
         <div class="creative-text-create-file"><input id="newCreativeTextDocName" placeholder="Название нового файла, например BG"><button class="btn btn-fan" id="addCreativeTextDocBtn" type="button">+ Создать файл</button></div>
-        <label class="bulk-variations">Названия вариаций <textarea id="initialVariations" rows="2" placeholder="PL, BG, NL"></textarea></label><div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
-        <div id="creativeTextDocList" class="creative-text-doc-list"></div>
+        <label class="bulk-variations">Названия вариаций <input id="initialVariations" placeholder="PL, BG, NL" autocomplete="off"></label><div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
+        <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
         <section id="creativeTextArchive" class="story-archive" hidden><div class="story-archive-head"><h3>Архив текстов всех пользователей</h3><button class="btn btn-ghost" id="closeCreativeTextArchiveBtn" type="button">Закрыть</button></div><div id="creativeTextArchiveList"></div></section>
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
@@ -1515,7 +1515,7 @@
             <div id="creativeTextEditor" class="document-editor"></div>
             <dialog id="variationDialog" class="crm-dialog">
               <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
-                <label>Названия<textarea id="namedVariations" rows="4" placeholder="PL, BG, NL"></textarea></label>
+                <label>Названия<textarea id="namedVariations" rows="2" placeholder="PL, BG, NL"></textarea></label>
                 <p>Разделяй названия запятыми или переносами строки.</p>
                 <footer><button class="btn btn-ghost" value="cancel" formnovalidate>Отмена</button><button class="btn btn-fan" id="addNamedVariations" value="save">Добавить</button></footer>
               </form>
@@ -1572,7 +1572,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=1"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>
