@@ -3936,6 +3936,61 @@
       </div>`;
 
     wrap.innerHTML = html;
+    const totals=(rows,key)=>rows.reduce((sum,row)=>sum+(Number(row[key])||0),0);
+    const reports=state.reports.spendRev||{};
+    const previous=new Date(Number(ty),Number(tm)-2,1);
+    const previousKey=previous.getFullYear()+'-'+String(previous.getMonth()+1).padStart(2,'0');
+    const days=Object.entries(reports[monthKey]||{}).filter(([day])=>/^\d+$/.test(day))
+      .map(([day,row])=>({day:Number(day),spend:Number(row.spend)||0,revenue:Number(row.revenue)||0}))
+      .sort((a,b)=>a.day-b.day);
+    const last=Object.values(reports[previousKey]||{});
+    const stats=document.createElement('section');
+    stats.className='dash-card monthly-performance';
+    stats.innerHTML='<h3>Финансы за месяц</h3><div class="dash-grid monthly-kpis"></div><div class="monthly-chart" aria-label="Расход и доход по дням"></div><div class="monthly-controls"><label>День <input type="search" placeholder="Номер дня"></label><label>Сортировка <select><option value="day">Дата</option><option value="spend">Расход ↓</option><option value="revenue">Доход ↓</option></select></label></div><div class="monthly-table"></div><div class="monthly-controls"><button type="button" class="btn btn-ghost">Назад</button><span></span><button type="button" class="btn btn-ghost">Далее</button></div>';
+    wrap.prepend(stats);
+    for(const [key,title] of [['spend','Расход'],['revenue','Доход']]){
+      const value=totals(days,key),base=totals(last,key);
+      const trend=base?new Intl.NumberFormat('ru',{style:'percent',signDisplay:'always',maximumFractionDigits:1}).format((value-base)/base)+' к прошлому месяцу':'Нет базы для сравнения';
+      stats.querySelector('.monthly-kpis').insertAdjacentHTML('beforeend',card(title,'$'+fmtPlain(value),trend));
+    }
+    const maximum=Math.max(1,...days.flatMap(row=>[row.spend,row.revenue]));
+    const chart=stats.querySelector('.monthly-chart');
+    for(const row of days){
+      const group=document.createElement('div');
+      group.className='monthly-bar-group';group.tabIndex=0;
+      const tooltip=document.createElement('span');
+      tooltip.className='monthly-tooltip';
+      tooltip.textContent=row.day+' число · расход $'+fmtPlain(row.spend)+' · доход $'+fmtPlain(row.revenue);
+      group.setAttribute('aria-label',tooltip.textContent);
+      group.appendChild(tooltip);
+      for(const key of ['spend','revenue']){
+        const bar=document.createElement('i');bar.dataset.series=key;
+        bar.style.height=Math.max(0,row[key]/maximum*100)+'%';
+        group.appendChild(bar);
+      }
+      chart.appendChild(group);
+    }
+    if(!days.length)chart.textContent='За этот месяц пока нет данных';
+    const filter=stats.querySelector('input'),sort=stats.querySelector('select');
+    const [back,next]=stats.querySelectorAll('button');
+    const pagination=next.previousElementSibling;
+    let page=0;
+    function renderMonth(){
+      const rows=days.filter(row=>String(row.day).includes(filter.value.trim()))
+        .sort((a,b)=>sort.value==='day'?a.day-b.day:b[sort.value]-a[sort.value]);
+      const pages=Math.max(1,Math.ceil(rows.length/7));
+      page=Math.min(page,pages-1);
+      stats.querySelector('.monthly-table').innerHTML='<table><thead><tr><th>День</th><th>Расход</th><th>Доход</th><th>Результат</th></tr></thead><tbody>'+
+        rows.slice(page*7,page*7+7).map(row=>{
+          const profit=row.revenue-row.spend;
+          return '<tr><td>'+row.day+'</td><td>$'+fmtPlain(row.spend)+'</td><td>$'+fmtPlain(row.revenue)+'</td><td><span class="monthly-badge" data-positive="'+(profit>=0)+'">'+fmtMoney(profit)+'</span></td></tr>';
+        }).join('')+'</tbody></table>';
+      pagination.textContent=(page+1)+' / '+pages;back.disabled=!page;next.disabled=page>=pages-1;
+    }
+    filter.oninput=sort.onchange=()=>{page=0;renderMonth();};
+    back.onclick=()=>{page--;renderMonth();};
+    next.onclick=()=>{page++;renderMonth();};
+    renderMonth();
   }
 
   // ---------- TASKS (Trello-style board for delegating work to the assistant) ----------
@@ -5190,11 +5245,36 @@
     renderStoryReview();
     editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="Вставь сюда текст для крео…">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">Сохраняется автоматически в базе</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
   }
+  function addNamedVariations(doc,input){
+    const seen=new Set(doc.variations.map(item=>item.title.trim().toLowerCase()));
+    const added=[];
+    for(const value of input.split(/[,;\n]+/)){
+      const title=value.trim(),key=title.toLowerCase();
+      if(!title||seen.has(key))continue;
+      seen.add(key);
+      added.push({id:uid(),title,content:'',updatedAt:Date.now()});
+    }
+    doc.variations.push(...added);
+    return added;
+  }
+  document.getElementById('addNamedVariations').addEventListener('click',()=>{
+    const doc=activeTextDoc(),input=document.getElementById('namedVariations');
+    if(!doc)return;
+    const added=addNamedVariations(doc,input.value);
+    if(!added.length)return showToast('Введи новые названия вариаций');
+    input.value='';activeTextVariationId=added[0].id;saveState(true);renderCreativeTexts();
+  });
   function createTextDocument(){
     const input=document.getElementById('newCreativeTextDocName');
     const title=input.value.trim();
     if(!title){ showToast('Сначала дай название файлу'); input.focus(); return; }
     const doc={id:uid(),title,createdAt:Date.now(),variations:[{id:uid(),title:'Вариация 1',content:'',updatedAt:Date.now()}]};
+    const names=document.getElementById('initialVariations');
+    if(names.value.trim()){
+      const draft={variations:[]};
+      if(addNamedVariations(draft,names.value).length)doc.variations=draft.variations;
+    }
+    names.value='';
     state.creativeTextDocs.push(doc); activeTextDocId=doc.id; activeTextVariationId=doc.variations[0].id; creativeTextMode='editor'; input.value=''; saveState(true); renderCreativeTexts();
   }
   function createTextVariation(){
@@ -5280,11 +5360,11 @@
     panel.hidden=creativeTextMode!=='editor'||!variation||(window.currentUser?.role!=='admin'&&window.currentUser?.permissions?.creatives===false);
     if(panel.hidden)return;
     const ref=JSON.stringify([doc.id,variation.id]);
-    document.getElementById('storyBuilderGeos').value=variation.title||'';
+    document.getElementById('storyBuilderGeos').value=doc.variations.filter(item=>!item.archivedAt).map(item=>item.title).join(', ');
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     if(panel.dataset.story!==ref){
       panel.dataset.story=ref;
-      const fields={storyBuilderName:variation.title||doc.title||'',storyBuilderGeos:variation.title||'',storyBuilderDomain:defaults.domain||'',storyBuilderBuyer:defaults.buyer||'',storyBuilderSub9:defaults.sub9||'',storyBuilderPixel:buyerPixel(defaults.buyer)||''};
+      const fields={storyBuilderName:doc.title||'',storyBuilderDomain:defaults.domain||'',storyBuilderBuyer:defaults.buyer||'',storyBuilderSub9:buyerSub9Values(defaults.buyer)[0]||defaults.sub9||'',storyBuilderPixel:buyerPixel(defaults.buyer)||''};
       for(const [id,value] of Object.entries(fields))document.getElementById(id).value=value;
       document.getElementById('storyBuilderMessage').textContent='';
     }
@@ -5302,7 +5382,7 @@
   }
   document.getElementById('storyBuilderBuyer').addEventListener('change',event=>{
     const matches=buyerSub9Values(event.target.value);
-    if(matches.length)document.getElementById('storyBuilderSub9').value=matches[0];
+    document.getElementById('storyBuilderSub9').value=matches[0]||'';
     const pixel=buyerPixel(event.target.value);
     document.getElementById('storyBuilderPixel').value=pixel;
   });
@@ -5310,14 +5390,18 @@
     const doc=activeTextDoc(),variation=activeTextVariation(doc),message=document.getElementById('storyBuilderMessage');
     if(!doc||!variation)return;
     const field=id=>document.getElementById(id).value.trim();
-    const name=field('storyBuilderName'),requestedGeos=[...new Set([String(variation.title||'').trim().toUpperCase()].filter(Boolean))];
-    const existing=new Set(linksForStory(doc,variation).filter(item=>item.target||item.url).map(item=>String(item.geo||'').trim().toUpperCase()));
-    const geos=requestedGeos.filter(geo=>!existing.has(geo));
-    const skipped=requestedGeos.length-geos.length;
-    if(skipped&&!geos.length){message.textContent='Уже есть ссылки для всех указанных GEO. Пропущено: '+skipped+'.';return;}
-    const values={domain:field('storyBuilderDomain'),buyer:field('storyBuilderBuyer'),sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(field('storyBuilderBuyer'))};
-    if(!name||!geos.length||!values.domain||!values.buyer||!values.sub9){message.textContent='Заполни нейминг, GEO, домен, баера и sub9.';return;}
-    const creative={id:uid(),code:newLinkBuilderCode(),name,story:JSON.stringify([doc.id,variation.id]),dubDomain:field('storyBuilderDubDomain'),rows:geos.map(geo=>makeLinkRow(geo,values)),updatedAt:Date.now()};
+    const name=field('storyBuilderName');
+    const variants=doc.variations.filter(item=>!item.archivedAt&&item.title.trim());
+    const pending=variants.filter(item=>!linksForStory(doc,item).some(link=>
+      (link.target||link.url)&&String(link.geo||'').toUpperCase()===item.title.trim().toUpperCase()));
+    const skipped=variants.length-pending.length;
+    if(!pending.length){message.textContent='Нет новых GEO. Пропущено: '+skipped+'.';return;}
+    const buyer=field('storyBuilderBuyer');
+    const values={domain:field('storyBuilderDomain'),buyer,sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(buyer)};
+    if(!name||!values.domain||!buyer||!values.sub9||!/^\d+$/.test(values.pixel)){
+      message.textContent='Заполни нейминг, домен, баера, sub9 и числовой ID пикселя.';return;
+    }
+    const creative={id:uid(),code:newLinkBuilderCode(),name,storyDocId:doc.id,dubDomain:field('storyBuilderDubDomain'),rows:pending.map(item=>({...makeLinkRow(item.title,values),storyVariationId:item.id})),updatedAt:Date.now()};
     const defaults=linkBuilderDefaults();Object.assign(defaults,values);
     rememberLinkBuilderValue('domain',values.domain);rememberLinkBuilderValue('sub9',values.sub9);
     const buyers=linkBuilderOptions().buyers;
@@ -5325,15 +5409,15 @@
     if(values.pixel&&!linkBuilderOptions().pixels.includes(values.pixel))linkBuilderOptions().pixels.unshift(values.pixel);
     linkBuilderSettings().dubDomain=creative.dubDomain;
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveState(true);
-    message.textContent='Создано ссылок: '+geos.length+'. Сокращаю через Dub…';
+    message.textContent='Создано ссылок: '+pending.length+'. Сокращаю через Dub…';
     renderStoryReview();
     const button=document.getElementById('createStoryLinksBtn');
     button.disabled=true;
     try{
       for(const row of creative.rows)await shortenCreativeRow(creative,row);
-      if(activeTextVariation(activeTextDoc())?.id===variation.id){
+      if(activeTextDoc()?.id===doc.id){
         const ready=getLinkCreative(creative.id)?.rows.filter(row=>row.dubUrl).length||0;
-        message.textContent='Сокращено через Dub: '+ready+' из '+geos.length+'. Уже были: '+skipped+'.';
+        message.textContent='Сокращено через Dub: '+ready+' из '+pending.length+'. Уже были: '+skipped+'.';
 
       }
     }finally{button.disabled=false;}
@@ -5345,8 +5429,9 @@
     const builders=state.linkBuilders||[];
     const items=(builders.find(x=>x.id==='__link_builder_settings__')?.settings?.manualDubLinks||[]).filter(x=>x.story===ref).map(item=>({...item,url:cleanDubLink(item.url)}));
     for(const creative of builders){
-      if(creative.story!==ref)continue;
+      if(creative.story!==ref&&creative.storyDocId!==doc.id)continue;
       for(const row of creative.rows||[]){
+        if(creative.storyDocId&&row.storyVariationId!==variation.id)continue;
         const target=linkBuilderUrl(creative,row);
         items.push({id:row.id,creativeId:creative.id,name:linkBuilderSub1(creative,row)||creative.name,geo:row.geo,target,
           url:row.dubTarget===target?cleanDubLink(row.dubUrl):''});
@@ -5498,8 +5583,9 @@
   // ---------- VIEW SWITCH ----------
   function render(){
     try{
-      if(currentView === 'report'||currentView === 'dashboard'){currentView='link-builder';saveViewState();}
+      if(currentView === 'report'){currentView='link-builder';saveViewState();}
       if(currentView === 'link-builder'){ renderLinkBuilder(); if(shortenerMode)renderShortener(); }
+      else if(currentView === 'dashboard'){ renderDashboardView(); }
       else if(currentView === 'board'){ renderBoard(); }
       else if(currentView === 'notes'){ renderNotesBoard(); }
       else if(currentView === 'creative-texts'){ renderCreativeTexts(); }
@@ -5515,7 +5601,7 @@
     ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
+    const titles={tabDashboardBtn:'Обзор',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -5549,6 +5635,10 @@
     hideAllViews(); document.getElementById('creativeTextsView').style.display='flex';
     saveViewState(); render();
   }
+  document.getElementById('tabDashboardBtn').addEventListener('click',()=>{
+    currentView='dashboard';hideAllViews();setActiveTab('tabDashboardBtn');
+    document.getElementById('dashboardView').style.display='block';render();
+  });
   document.getElementById('tabLinkBuilderBtn').addEventListener('click', switchToLinkBuilderView);
   document.getElementById('tabNotesBtn').addEventListener('click', switchToNotesView);
   document.getElementById('tabCreativeTextsBtn').addEventListener('click', switchToCreativeTextsView);
