@@ -55,8 +55,8 @@
   }
   function clearResults(){
     dirty=true;
-    controller?.abort();armed=false;page=0;starts=[''];pages.clear();el('Pages').hidden=true;
-    cancelAnimationFrame(timer);timer=0;emptyPages=0;paused=false;
+    controller?.abort();budget=0;page=0;starts=[''];pages.clear();el('Pages').hidden=true;
+    cancelAnimationFrame(timer);timer=0;
     windowed.disconnect();
     for(const slot of el('Results').children)release(slot);
     noMedia=filtered=scanned=matched=0;request=null;cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
@@ -271,45 +271,49 @@
     }
     list.append(fragment);
     matched+=cards.length;
-    // Keep enough of the previous grid to anchor the viewport during early loading.
-    const limit=Math.max(60,cards.length+Math.min(24,list.childElementCount-cards.length));
+    // Reclaim only offscreen cards, keeping the visible tile at the same height.
     const view=el('View');
-    if(list.childElementCount>limit){
-      const before=list.getBoundingClientRect().height,top=view.scrollTop;
-      while(list.childElementCount>limit){
-        const first=list.firstElementChild;
-        windowed.unobserve(first);release(first);first.remove();
+    if(list.childElementCount>120){
+      const slots=[...list.children];
+      const anchor=slots.find(slot=>slot.getBoundingClientRect().bottom>0);
+      if(anchor){
+        const before=anchor.getBoundingClientRect().top;
+        const count=Math.min(slots.length-120,slots.indexOf(anchor));
+        for(const slot of slots.slice(0,count)){
+          windowed.unobserve(slot);release(slot);slot.remove();
+        }
+        view.scrollTop+=anchor.getBoundingClientRect().top-before;
       }
-      view.scrollTop=top-before+list.getBoundingClientRect().height;
     }
-    emptyPages=cards.length?0:emptyPages+1;
-    paused=emptyPages>=Number(el('Depth').value);
     el('Status').textContent='Подходящих текстов: '+matched+' · Проверено объявлений: '+scanned+
       (filtered?' · Отсеяно по тексту: '+filtered:'')+(noMedia?' · Без медиа: '+noMedia:'')+
       (matched>list.childElementCount?' · В ленте последние '+list.childElementCount:'')+
-      (!cards.length&&!paused?(cursor?' · Ищем дальше…':' · Конец выдачи.'):'');
+      (!cursor?' · Конец выдачи.':'');
     el('More').hidden=!cursor;
-    el('More').textContent=paused?'Нет новых историй. Прокрути вниз для продолжения.':'';
+    el('More').textContent=budget?'':'Прокрути вниз, чтобы продолжить';
     queueNext();
   }
   let noMedia=0,filtered=0;
-  let timer,emptyPages=0,paused=false;
+  let timer,budget=0;
   function queueNext(){
-    if(!armed||timer)return;
+    if(budget<=0||timer)return;
     timer=requestAnimationFrame(()=>{
       timer=0;
       const view=el('View');
-      if(!armed||busy||paused||!cursor||view.hidden||document.hidden||dialog.open)return;
+      if(budget<=0||busy||!cursor||view.hidden||document.hidden||dialog.open)return;
       const remaining=view.scrollHeight-view.clientHeight-view.scrollTop;
-      if(remaining<Math.max(480,view.clientHeight*1.25))search(page+1,true);
+      if(remaining<Math.max(900,view.clientHeight*2))search(page+1,true);
     });
   }
   el('View').addEventListener('scroll',queueNext,{passive:true});
   function resume(){
-    if(busy||!cursor||dialog.open)return;
-    armed=true;queueNext();
-    if(paused&&emptyPages>=Number(el('Depth').value)){paused=false;emptyPages=0;queueNext();}
+    if(!request||dialog.open||document.hidden)return;
+    budget=Number(el('Depth').value);
+    queueNext();
   }
+  el('View').addEventListener('pointerdown',event=>{
+    if(event.target===el('View'))resume();
+  });
   el('View').addEventListener('wheel',event=>{if(event.deltaY>0)resume();},{passive:true});
   el('View').addEventListener('touchmove',resume,{passive:true});
   el('View').addEventListener('keydown',event=>{
@@ -317,7 +321,7 @@
   });
   dialog.addEventListener('close',queueNext);
   document.addEventListener('visibilitychange',queueNext);
-  let page=0,starts=[''],pages=new Map(),armed=false,restored=false,controller;
+  let page=0,starts=[''],pages=new Map(),restored=false,controller;
   let profileId;
   const userKey=()=>profileId;
   let database;
@@ -362,13 +366,13 @@
       request=saved.request;pages=saved.pages;starts=saved.starts;
       el('Region').value=request.region;el('Sort').value=request.sort;el('Query').value=request.search;
       el('Geo').value=request.country;el('Exact').checked=request.exact;
-      el('Depth').value=saved.depth;
+      el('Depth').value=['12','24'].includes(saved.depth)?saved.depth:'4';
       await displayPage(saved.page,pages.get(saved.page),false,true);
-    }catch{el('Saved').textContent='Не удалось открыть сохранённую страницу';}
+    }catch{el('Saved').textContent='Не удалось открыть сохранённую ленту';}
   }
   let dirty=false;
   const ranked=new WeakMap();
-  let renderId=0,showingNearby=false;
+  let renderId=0;
   async function nearbyStories(number,token){
     const neighbors=[...pages.keys()].filter(n=>n!==number).sort((a,b)=>Math.abs(a-number)-Math.abs(b-number));
     for(const n of neighbors){
@@ -379,18 +383,8 @@
       if(token!==renderId||!request||source!==reference)return;
       ranked.set(data,{reference:source,result});
       if(!result.cards.length)continue;
-      showingNearby=true;
-      const list=el('Results');
-      const notice=button('На странице '+number+' совпадений нет. Ниже — сохранённые истории со страницы '+n+' · Перейти →',()=>search(n));
-      notice.style.whiteSpace='normal';
-      el('Status').replaceChildren(notice);
-      for(const row of result.cards.slice(0,12)){
-        const ad=data.items[row.index];
-        const slot=document.createElement('div');
-        slot.story={...row,ad:{...ad,bodies:undefined},text:ad.bodies[row.variant].trim()};
-        slot.className=ad.media?.tall?'spy-slot tall':'spy-slot';
-        list.append(slot);windowed.observe(slot);
-      }
+      render(data.items,result);
+      el('Page').textContent='Лента · '+matched;
       el('More').textContent=cursor?'Прокрути вниз для продолжения поиска.':'Конец выдачи.';
       return;
     }
@@ -405,58 +399,50 @@
       ranking={reference:source,result};
       ranked.set(data,ranking);
     }
-    if(!append||showingNearby){
-      showingNearby=false;
+    if(!append){
       windowed.disconnect();
       for(const slot of el('Results').children)release(slot);
       el('Results').replaceChildren();
-      noMedia=filtered=scanned=matched=emptyPages=0;
+      noMedia=filtered=scanned=matched=0;
     }
     page=number;
     pages.delete(page);pages.set(page,data);
-    while(pages.size>3)pages.delete(pages.keys().next().value);
+    // Keep the most recent matches even across long stretches of empty results.
+    while(pages.size>3){
+      const keys=[...pages.keys()];
+      const empty=keys.find(n=>n!==page&&!ranked.get(pages.get(n))?.result.cards.length);
+      pages.delete(empty??keys[0]);
+    }
     cursor=data.cursor===starts[page-1]?'':data.cursor;
     if(starts[page]!==cursor)starts.length=page;
     if(cursor)starts[page]=cursor;
     scanned+=data.scanned;
-    armed=false;
     render(data.items,ranking.result);
     el('Pages').hidden=false;
-    el('Page').textContent='Страница '+page;
-    const numbers=el('Numbers');numbers.replaceChildren();
-    const from=Math.max(1,Math.min(page-2,starts.length-4));
-    for(let n=from;n<=Math.min(starts.length,from+4);n++){
-      const control=button(String(n),()=>search(n));
-      if(n===page){control.setAttribute('aria-current','page');control.disabled=true;}
-      numbers.append(control);
-    }
-    el('Prev').disabled=page===1;el('Next').disabled=!cursor;
+    el('Page').textContent='Лента · '+matched;
     el('Saved').textContent=restore?'Восстановлено без запроса к Tyver':'';
     if(!append&&!el('View').hidden)el('Status').scrollIntoView({block:'start'});
-    if(!matched&&(restore||paused||!cursor))await nearbyStories(number,token);
+    if(!matched&&(restore||!budget||!cursor))await nearbyStories(number,token);
     if(token!==renderId||current!==request)return;
-    if(!restore){
-      savePage();
-      if(emptyPages>0&&!paused&&cursor){armed=true;queueNext();}
-    }
+    if(!restore)savePage();
   }
   async function search(number,append=false){
     if(busy)return;
     if(number===0){
       clearResults();
       request={region:el('Region').value,sort:el('Sort').value,search:el('Query').value.trim(),country:el('Geo').value.trim().toUpperCase(),exact:el('Exact').checked};
-      number=1;
+      number=1;budget=Number(el('Depth').value);
     }
     const current=request;
     if(!current||number<1||starts[number-1]===undefined)return;
-    if(pages.has(number))return displayPage(number,pages.get(number),append);
-    busy=el('Search').disabled=true;armed=false;
+    if(pages.has(number))pages.delete(number);
+    busy=el('Search').disabled=true;budget--;
     controller=new AbortController();
     const signal=controller.signal;
     const progress=el(page?'Saved':'Status');
     try{
       for(let attempt=0;attempt<3;attempt++){
-        progress.textContent='Загружаю страницу '+number+'…';
+        progress.textContent='Ищу истории…';
         const response=await fetch('/api/spy/search',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,cursor:starts[number-1]})});
         const data=await response.json();
         if(current!==request)return;
@@ -469,15 +455,15 @@
           continue;
         }
         if(!response.ok){
-          paused=true;
-          progress.textContent=data.retryAfter?'Повтори через '+data.retryAfter+' с. Страница сохранена.':data.error||'Ошибка поиска';
+          budget=0;
+          progress.textContent=data.retryAfter?'Повтори через '+data.retryAfter+' с. Лента сохранена.':data.error||'Ошибка поиска';
           return;
         }
         await displayPage(number,data,append);
         return;
       }
-    }catch{if(current===request)progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}
-    finally{busy=el('Search').disabled=false;}
+    }catch{budget=0;if(current===request)progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}
+    finally{busy=el('Search').disabled=false;queueNext();}
   }
   el('Theme').onclick=()=>{
     const root=document.documentElement;
@@ -498,6 +484,4 @@
   }
   start();
   el('Form').onsubmit=e=>{e.preventDefault();search(0);};
-  el('Prev').onclick=()=>search(page-1);
-  el('Next').onclick=()=>search(page+1);
 })();
