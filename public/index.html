@@ -1115,20 +1115,20 @@
 #linkBuilderView .lb-template-card{display:none!important}
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=1">
+<link rel="stylesheet" href="/workspace.css?v=2">
 <script src="/appearance.js?v=1"></script>
 </head>
 <body>
-<div id="app">
-  <header>
+<div id="app" class="crm-frame">
+  <header class="crm-sidebar">
     <h1><img src="data:image/png;base64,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" alt="Story Devils" style="width:28px;height:28px;border-radius:6px;vertical-align:middle;margin-right:2px;">Story Devils </h1>
     <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Свернуть меню" aria-label="Свернуть меню">‹</button>
-    <div class="tabs"><button class="tab-btn" id="tabDashboardBtn" type="button">Обзор</button>
+    <nav class="tabs crm-navigation" aria-label="Разделы CRM"><button class="tab-btn" id="tabDashboardBtn" type="button">Обзор</button>
       <button class="tab-btn active" data-view="link-builder" id="tabLinkBuilderBtn">Ссылки и справочники</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
       <button class="tab-btn" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
-      </div>
-    <div class="toolbar">
+    </nav>
+    <div class="toolbar crm-account">
       <select id="workspaceSwitcher" style="display:none;max-width:180px;"></select>
       <button class="btn btn-ghost" id="trashBtn">История</button>
       <button class="btn btn-ghost" id="backupsBtn">Бэкапы</button>
@@ -1139,8 +1139,8 @@
     </div>
   </header>
 
-  <main>
-    <div class="app-topbar"><div><h2 id="pageTitle">Билдер линков</h2></div><div class="app-topbar-meta"><button class="btn btn-ghost" id="commandOpen" type="button">Поиск <kbd>Ctrl K</kbd></button><button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Сменить тему">◐</button><span id="profileLabel"></span></div></div>
+  <main class="crm-content">
+    <div class="app-topbar crm-header"><div><span class="crm-header-label">Рабочее пространство</span><h2 id="pageTitle">Билдер линков</h2></div><div class="app-topbar-meta"><button class="btn btn-ghost" id="commandOpen" type="button">Поиск <kbd>Ctrl K</kbd></button><button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Сменить тему">◐</button><span id="profileLabel"></span></div></div>
     <div id="loadingBox" class="loading">Загрузка доски…</div>
 
     <div id="board-outer" style="display:none; flex:1; flex-direction:column; min-height:0;">
@@ -1501,9 +1501,27 @@
         <section id="creativeTextArchive" class="story-archive" hidden><div class="story-archive-head"><h3>Архив текстов всех пользователей</h3><button class="btn btn-ghost" id="closeCreativeTextArchiveBtn" type="button">Закрыть</button></div><div id="creativeTextArchiveList"></div></section>
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
-        <div class="creative-text-main-head"><div><button class="creative-text-back" id="backToCreativeTextLibraryBtn" type="button">← Все файлы</button><input id="creativeTextDocTitle" class="creative-text-doc-title" aria-label="Название файла" placeholder="Название файла"><p>Файлы и вариации хранятся в базе автоматически.</p></div><div class="creative-text-head-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Вариация</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button><button class="btn btn-danger" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button></div></div>
-        <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><details class="bulk-variations"><summary>Добавить вариации списком</summary><textarea id="namedVariations" rows="2" aria-label="Названия вариаций" placeholder="PL, BG, NL"></textarea><button class="btn btn-ghost" id="addNamedVariations" type="button">Добавить вариации</button></details><div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть {{link}}</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div><div id="creativeTextEditor" class="creative-text-editor"></div>
-          <dialog id="storyLinksDrawer"><header class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></header><div id="storyDictionaryMount"></div>
+        <div class="document-header">
+          <button class="btn btn-ghost" id="backToCreativeTextLibraryBtn" type="button">← Файлы</button>
+          <input id="creativeTextDocTitle" aria-label="Название файла" placeholder="Название файла">
+          <button class="btn btn-ghost" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button>
+        </div>
+        <div class="document-grid">
+          <aside class="document-nav">
+            <div class="document-nav-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Добавить вариации</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button></div>
+            <nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav>
+          </aside>
+          <article class="document-paper">
+            <div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть {{link}}</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
+            <div id="creativeTextEditor" class="document-editor"></div>
+            <dialog id="variationDialog" class="crm-dialog">
+              <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
+                <label>Названия<textarea id="namedVariations" rows="4" placeholder="PL, BG, NL"></textarea></label>
+                <p>Разделяй названия запятыми или переносами строки.</p>
+                <footer><button class="btn btn-ghost" value="cancel" formnovalidate>Отмена</button><button class="btn btn-fan" id="addNamedVariations" value="save">Добавить</button></footer>
+              </form>
+            </dialog>
+          <dialog id="storyLinksDrawer"><div class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></div><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
             <label>GEO<input id="storyBuilderGeos" readonly></label>
@@ -1516,7 +1534,7 @@
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
           <label>{{link}}<input id="storyMacroUrl" readonly></label><div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
           <button type="button" class="btn btn-ghost" id="insertStoryLink">Подтянуть {{link}}</button>
-          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></dialog></div></div>
+          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></dialog></article></div>
       </section>
     </div>
 
@@ -1543,7 +1561,7 @@
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 <script src="storage-shim.js?v=22"></script>
 </body>
 </html>

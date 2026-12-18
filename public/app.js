@@ -3947,7 +3947,13 @@
     const stats=document.createElement('section');
     stats.className='dash-card monthly-performance';
     stats.innerHTML='<h3>Финансы за месяц</h3><div class="dash-grid monthly-kpis"></div><div class="monthly-chart" aria-label="Расход и доход по дням"></div><div class="monthly-controls"><label>День <input type="search" placeholder="Номер дня"></label><label>Сортировка <select><option value="day">Дата</option><option value="spend">Расход ↓</option><option value="revenue">Доход ↓</option></select></label></div><div class="monthly-table"></div><div class="monthly-controls"><button type="button" class="btn btn-ghost">Назад</button><span></span><button type="button" class="btn btn-ghost">Далее</button></div>';
-    wrap.prepend(stats);
+    const overview=document.createElement('div');
+    overview.className='overview-layout';
+    const daily=document.createElement('section');
+    daily.className='overview-daily';
+    daily.append(...wrap.childNodes);
+    overview.append(stats,daily);wrap.appendChild(overview);
+
     for(const [key,title] of [['spend','Расход'],['revenue','Доход']]){
       const value=totals(days,key),base=totals(last,key);
       const trend=base?new Intl.NumberFormat('ru',{style:'percent',signDisplay:'always',maximumFractionDigits:1}).format((value-base)/base)+' к прошлому месяцу':'Нет базы для сравнения';
@@ -5257,13 +5263,17 @@
     doc.variations.push(...added);
     return added;
   }
-  document.getElementById('addNamedVariations').addEventListener('click',()=>{
+  const variationDialog=document.getElementById('variationDialog');
+  document.getElementById('variationForm').addEventListener('submit',event=>{
+    if(event.submitter?.value==='cancel')return;
+    event.preventDefault();
     const doc=activeTextDoc(),input=document.getElementById('namedVariations');
     if(!doc)return;
     const added=addNamedVariations(doc,input.value);
-    if(!added.length)return showToast('Введи новые названия вариаций');
-    input.value='';activeTextVariationId=added[0].id;saveState(true);renderCreativeTexts();
+    if(!added.length){input.setCustomValidity('Введи новые названия вариаций');input.reportValidity();return;}
+    input.value='';variationDialog.close();activeTextVariationId=added[0].id;saveState(true);renderCreativeTexts();
   });
+  document.getElementById('namedVariations').addEventListener('input',event=>event.target.setCustomValidity(''));
   function createTextDocument(){
     const input=document.getElementById('newCreativeTextDocName');
     const title=input.value.trim();
@@ -5277,12 +5287,6 @@
     names.value='';
     state.creativeTextDocs.push(doc); activeTextDocId=doc.id; activeTextVariationId=doc.variations[0].id; creativeTextMode='editor'; input.value=''; saveState(true); renderCreativeTexts();
   }
-  function createTextVariation(){
-    const doc=activeTextDoc(); if(!doc) return createTextDocument();
-    if(!Array.isArray(doc.variations)) doc.variations=[];
-    const item={id:uid(),title:`Вариация ${doc.variations.length+1}`,content:'',parentId:'',updatedAt:Date.now()};
-    doc.variations.push(item); activeTextVariationId=item.id; saveState(true); renderCreativeTexts();
-  }
   function createTextChildVariation(){
     const doc=activeTextDoc(), parent=activeTextVariation(doc); if(!doc || !parent) return;
     if(!Array.isArray(doc.variations)) doc.variations=[];
@@ -5293,7 +5297,10 @@
   document.getElementById('newCreativeTextDocName').addEventListener('keydown',event=>{ if(event.key==='Enter') createTextDocument(); });
   document.getElementById('creativeTextDateFilter').addEventListener('change',renderCreativeTexts);
   document.getElementById('clearCreativeTextDateFilterBtn').addEventListener('click',()=>{ document.getElementById('creativeTextDateFilter').value=''; renderCreativeTexts(); });
-  document.getElementById('addCreativeTextVariationBtn').addEventListener('click',createTextVariation);
+  document.getElementById('addCreativeTextVariationBtn').addEventListener('click',()=>{
+    const input=document.getElementById('namedVariations');
+    input.value='';input.setCustomValidity('');variationDialog.showModal();input.focus();
+  });
   document.getElementById('addCreativeTextChildBtn').addEventListener('click',createTextChildVariation);
   document.getElementById('backToCreativeTextLibraryBtn').addEventListener('click',()=>{ creativeTextMode='library'; renderCreativeTexts(); });
   document.getElementById('creativeTextDocTitle').addEventListener('change',event=>{
@@ -5355,6 +5362,11 @@
   document.getElementById('closeCreativeTextArchiveBtn').addEventListener('click',()=>{document.getElementById('creativeTextArchive').hidden=true;});
 
   // ---------- SHORTENER ----------
+  function storyBuyerPixel(buyer){
+    const defaults=linkBuilderDefaults();
+    const matchesDefault=String(defaults.buyer||'').trim().toLowerCase()===String(buyer||'').trim().toLowerCase();
+    return buyerPixel(buyer)||(matchesDefault?String(defaults.pixel||'').trim():'');
+  }
   function renderStoryBuilder(){
     const panel=document.getElementById('storyBuilder'),doc=activeTextDoc(),variation=activeTextVariation(doc);
     panel.hidden=creativeTextMode!=='editor'||!variation||(window.currentUser?.role!=='admin'&&window.currentUser?.permissions?.creatives===false);
@@ -5364,7 +5376,9 @@
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     if(panel.dataset.story!==ref){
       panel.dataset.story=ref;
-      const fields={storyBuilderName:doc.title||'',storyBuilderDomain:defaults.domain||'',storyBuilderBuyer:defaults.buyer||'',storyBuilderSub9:buyerSub9Values(defaults.buyer)[0]||defaults.sub9||'',storyBuilderPixel:buyerPixel(defaults.buyer)||''};
+      const buyer=defaults.buyer||options.buyers.find(item=>item.pixel)?.buyer||options.buyers[0]?.buyer||'';
+      const fields={storyBuilderName:doc.title||'',storyBuilderDomain:defaults.domain||'',storyBuilderBuyer:buyer,storyBuilderSub9:buyerSub9Values(buyer)[0]||defaults.sub9||'',storyBuilderPixel:storyBuyerPixel(buyer)};
+
       for(const [id,value] of Object.entries(fields))document.getElementById(id).value=value;
       document.getElementById('storyBuilderMessage').textContent='';
     }
@@ -5373,6 +5387,12 @@
     fill('storyBuilderBuyers',options.buyers.map(item=>item.buyer));
     fill('storyBuilderSub9Options',options.sub9);
     fill('storyBuilderPixels',options.pixels);
+    const pixelField=document.getElementById('storyBuilderPixel');
+    const mainPixel=storyBuyerPixel(document.getElementById('storyBuilderBuyer').value);
+    if(!pixelField.value||pixelField.value===pixelField.dataset.autoPixel)pixelField.value=mainPixel;
+    pixelField.dataset.autoPixel=mainPixel;
+
+
     const domain=document.getElementById('storyBuilderDubDomain'),selected=domain.value||linkBuilderSettings().dubDomain||'';
     domain.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
     for(const value of new Set(dubCatalog?.domains||[]))domain.add(new Option(value,value));
@@ -5383,8 +5403,9 @@
   document.getElementById('storyBuilderBuyer').addEventListener('change',event=>{
     const matches=buyerSub9Values(event.target.value);
     document.getElementById('storyBuilderSub9').value=matches[0]||'';
-    const pixel=buyerPixel(event.target.value);
-    document.getElementById('storyBuilderPixel').value=pixel;
+    const pixel=storyBuyerPixel(event.target.value);
+    const field=document.getElementById('storyBuilderPixel');
+    field.value=field.dataset.autoPixel=pixel;
   });
   async function createStoryLinks(){
     const doc=activeTextDoc(),variation=activeTextVariation(doc),message=document.getElementById('storyBuilderMessage');
@@ -5397,7 +5418,7 @@
     const skipped=variants.length-pending.length;
     if(!pending.length){message.textContent='Нет новых GEO. Пропущено: '+skipped+'.';return;}
     const buyer=field('storyBuilderBuyer');
-    const values={domain:field('storyBuilderDomain'),buyer,sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(buyer)};
+    const values={domain:field('storyBuilderDomain'),buyer,sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel')||storyBuyerPixel(buyer),date:todayStr(),assistantTag:buyerAssistantTag(buyer)};
     if(!name||!values.domain||!buyer||!values.sub9||!/^\d+$/.test(values.pixel)){
       message.textContent='Заполни нейминг, домен, баера, sub9 и числовой ID пикселя.';return;
     }
@@ -5512,6 +5533,7 @@
   const dictionaryHome=storyDictionary.parentElement;
   document.getElementById('openStoryLinks').addEventListener('click',()=>{
     document.getElementById('storyDictionaryMount').appendChild(storyDictionary);
+    document.getElementById('storyBuilder').removeAttribute('data-story');
     renderLinkDictionary();renderStoryBuilder();renderStoryReview();
     storyDrawer.showModal();
   });
