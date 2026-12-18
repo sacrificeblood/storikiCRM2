@@ -13,7 +13,7 @@ test('Currency and emoji alone are insufficient, shared story details add weight
   assert.equal(match('Casino jackpot €2000',profile([]),{}).relevant,true);
 });
 test('worker ranking keeps ad and variation indices without copying full stories',()=>{
-  const sample='I won a casino jackpot of €8500 yesterday. '.repeat(32);
+  const sample='Yesterday I played at the casino after work. My brother had shown me the game. I won a jackpot and withdrew €8500. '+Array.from({length:25},(_,i)=>'I wrote down what happened next in chapter '+i+'.').join(' ');
   const other='Office work with full time salary €3000. '.repeat(32);
   const result=storyMatch.rank([{hasMedia:false},{hasMedia:true,bodies:[other,sample]}],
     profile([sample]),storyMatch.frequencies(sample),true);
@@ -21,4 +21,12 @@ test('worker ranking keeps ad and variation indices without copying full stories
   assert.equal(result.noMedia,1);
   assert.deepEqual(result.cards.map(c=>[c.index,c.variant]),[[1,1]]);
   assert.equal(JSON.stringify(result).includes(sample),false);
+});
+test('Gambling story gate rejects price lists, repetitive promotions and unrelated testimonials',()=>{
+  const {narrative}=storyMatch;
+  assert.equal(narrative('Casino jackpot €2000. '.repeat(60)),false);
+  assert.equal(narrative('Я получил зарплату 5000 евро. Потом я решил сменить работу. Мы переехали в Берлин.'),false);
+  assert.equal(narrative('Вчера я решил зайти в казино. Друг рассказал мне про эту игру. Потом я вывел деньги на карту.'),true);
+  assert.equal(narrative('Ayer probé un casino en el móvil. Mi hermano estaba en casa. Después gané el premio.'),true);
+  assert.equal(narrative('Wczoraj zagrałem w kasynie. Mój kolega był bardzo zdziwiony. Wygrałem pokaźną sumę pieniędzy.'),true);
 });

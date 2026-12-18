@@ -27,15 +27,22 @@ function preview(items){
   }
   return slides.length?{...slides[0],slides}:null;
 }
-function hasButton(ad){
-  return typeof ad.cta==='string'&&ad.cta.trim()&&!/^no[ _-]*button$/i.test(ad.cta.trim());
-}
 function longStory(body){
   return typeof body==='string'&&Array.from(body.trim()).length>=1000;
 }
 // The production token is shared across logins. Coalesce identical searches before charging a slot.
 const starts=[],cache=new Map(),pending=new Map();
 let blockedUntil=0;
+function compactPage(data){
+  return {cursor:data.cursor||'',scanned:data.items.length,items:data.items.map(ad=>({
+      cta:String(ad.cta||'').trim().replace(/^no[ _-]*button$/i,''),media:preview(ad.media?.length?ad.media:ad.media_data),
+      days:ad.activity_days_amount,impressions:ad.impressions,
+      gambling:(ad.verticals||[]).includes('GAMBLING'),
+      id:String(ad.provider_id),page:ad.provider_page_name,countries:ad.countries||[],
+      bodies:(ad.bodies||[]).filter(longStory),
+      active:ad.is_active,date:ad.last_active_date
+    })).filter(ad=>ad.bodies.length)};
+}
 async function getPage(url,key){
   const id=url.href,now=Date.now();
   if(cache.get(id)?.expires>now)return cache.get(id).result;
@@ -54,7 +61,7 @@ async function getPage(url,key){
     if(!response.ok)return {status:response.status};
     const {data}=await response.json();
     if(!Array.isArray(data?.items))return {status:502};
-    const result={data};
+    const result={data:compactPage(data)};
     cache.delete(id);
     if(cache.size>=12)cache.delete(cache.keys().next().value);
     cache.set(id,{result,expires:Date.now()+300000});
@@ -93,13 +100,6 @@ module.exports=async function searchTyver(req,res){
       const message={401:'Ключ Tyver не принят.',402:'Закончились просмотры Tyver. Проверь тариф.',403:'Проверь доступ к API в тарифе Tyver.',422:'Tyver отклонил запрос. Проверь слова и GEO.'};
       return fail(502,message[status]||'Ошибка Tyver ('+status+').');
     }
-    res.json({cursor:data.cursor||'',scanned:data.items.length,items:data.items.filter(hasButton).map(ad=>({
-      cta:ad.cta.trim(),media:preview(ad.media?.length?ad.media:ad.media_data),
-      days:ad.activity_days_amount,impressions:ad.impressions,
-      gambling:(ad.verticals||[]).includes('GAMBLING'),
-      id:String(ad.provider_id),page:ad.provider_page_name,countries:ad.countries||[],
-      bodies:(ad.bodies||[]).filter(longStory),
-      active:ad.is_active,date:ad.last_active_date
-    })).filter(ad=>ad.bodies.length)});
+    res.json(data);
   }catch{return fail(502,'Нет ответа от Tyver. Попробуй ещё раз.');}
 };

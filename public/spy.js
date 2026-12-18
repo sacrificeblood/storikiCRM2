@@ -9,18 +9,18 @@
     waiting.clear();
   }
   function rankPage(items){
-    const profile=reference,words=example,strict=el('Strict').checked;
-    const local=()=>storyMatch.rank(items,profile(),words,strict);
+    const profile=reference,words=example;
+    const local=()=>storyMatch.rank(items,profile(),words);
     if(!worker)return Promise.resolve(local());
     return new Promise(resolve=>{
       const id=++sequence;
       waiting.set(id,result=>resolve(result||local()));
-      try{worker.postMessage({id,bodies:items.map(ad=>({bodies:ad.bodies,hasMedia:!!ad.media,gambling:ad.gambling})),strict});}
+      try{worker.postMessage({id,bodies:items.map(ad=>({bodies:ad.bodies,hasMedia:!!ad.media,gambling:ad.gambling}))});}
       catch{useLocalRanking();}
     });
   }
   try{
-    worker=new Worker('/spy-worker.js?v=1');
+    worker=new Worker('/spy-worker.js?v=2');
     worker.onmessage=({data})=>{waiting.get(data.id)?.(data.result);waiting.delete(data.id);};
     worker.onerror=useLocalRanking;
   }catch{useLocalRanking();}
@@ -30,7 +30,7 @@
     let cached;
     reference=()=>cached||(cached=storyMatch.profile(sample));
   }
-  let personal=[],reference=()=>storyMatch.profile([]);
+  let libraryAt=0,personal=[],reference=()=>storyMatch.profile([]);
   let docs=[],example=new Map(),matched=0,cursor='',request=null,loading=false,busy=false,scanned=0;
   function button(label,action){
     const b=document.createElement('button');
@@ -56,7 +56,7 @@
   function clearResults(){
     dirty=true;
     controller?.abort();armed=false;page=0;starts=[''];pages.clear();el('Pages').hidden=true;
-    clearTimeout(timer);emptyPages=0;paused=false;
+    cancelAnimationFrame(timer);timer=0;emptyPages=0;paused=false;
     windowed.disconnect();
     for(const slot of el('Results').children)release(slot);
     noMedia=filtered=scanned=matched=0;request=null;cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
@@ -77,6 +77,8 @@
     el('Profile').textContent='Мои тексты · '+personal.length;
     queueNext();
     if(loading)return;
+    if(personal.length)restorePage();
+    if(docs.length&&Date.now()-libraryAt<120000)return;
     loading=true;
     try{
       const res=await fetch('/api/creative-text-library');
@@ -84,7 +86,7 @@
       const data=await res.json();
       const old=docs[el('Doc').value];
       const previous=old?.variations[el('Variant').value];
-      docs=data.documents;
+      docs=data.documents;libraryAt=Date.now();
       if(!personal.length){
         personal=docs.filter(doc=>!doc.archived).flatMap(doc=>doc.variations.filter(v=>!v.archived&&v.content?.trim()).map(v=>v.content));
         if(!example.size)setReference(personal);
@@ -96,10 +98,11 @@
       if(old&&(index<0||docs[index].variations[el('Variant').value]?.content!==previous?.content))el('Doc').onchange();
       el('Library').textContent='Пример влияет на сортировку. Чтобы ограничить поиск, выбери слова или введи их вручную.';
     }catch{el('Library').textContent='Data Base недоступна. Можно искать вручную.';}
-    finally{loading=false;await restorePage();}
+    finally{loading=false;await restorePage(true);}
   };
   function release(slot){
     const video=slot.querySelector('video');
+    if(video)video.finishPreview?.();
     if(video){video.pause();video.removeAttribute('src');video.load();}
     for(const image of slot.querySelectorAll('img')){image.onerror=null;image.removeAttribute('src');}
     slot.replaceChildren();
@@ -114,11 +117,29 @@
     gallery.style.setProperty('--tile',((width+gap)/cols-gap)+'px');
     gallery.style.setProperty('--gap',gap+'px');
   }).observe(gallery);
+  // Decode at most two posterless clips at once. Skip tiles already scrolled away.
+  const previewQueue=[];
+  let decoding=0;
+  function pumpPreviews(){
+    while(decoding<2&&previewQueue.length){
+      const job=previewQueue.shift();
+      if(!job.stage.isConnected)continue;
+      decoding++;
+      let done=false;
+      function finish(){
+        if(done)return;
+        done=true;clearTimeout(timeout);decoding--;queueMicrotask(pumpPreviews);
+      }
+      const timeout=setTimeout(finish,8000);
+      job.start(finish);
+    }
+  }
   const windowed=new IntersectionObserver(entries=>{
-    for(const {target:slot,isIntersecting} of entries){
+    const bottom=el('View').getBoundingClientRect().bottom;
+    for(const {target:slot,isIntersecting,boundingClientRect} of entries){
       if(!slot.isConnected)continue;
       if(isIntersecting&&!slot.firstChild){
-        slot.append(makeCard(slot.story));
+        slot.append(makeCard(slot.story,boundingClientRect.top<bottom&&boundingClientRect.bottom>0));
       }else if(!isIntersecting&&slot.firstChild){
         release(slot);
       }
@@ -160,8 +181,9 @@
     }
     dialog.append(copy,body);dialog.showModal();dialog.scrollTop=0;
   }
-  function mountMedia(container,ad,detail=false){
-    const slides=ad.media?.slides?.length?ad.media.slides:[ad.media];
+  function mountMedia(container,ad,detail=false,visible=false){
+    const slides=ad.media?.slides?.length?ad.media.slides.slice():[ad.media];
+    if(!detail&&!slides[0]?.poster&&slides.some(s=>s.poster))slides.unshift(...slides.splice(slides.findIndex(s=>s.poster),1));
     let i=0,revision=0;
     const stage=document.createElement('div');stage.className='spy-stage';
     const label=document.createElement('span');label.className='spy-label';
@@ -184,16 +206,23 @@
         if(urls.length){
           const image=new Image();image.alt='Креатив';image.referrerPolicy='no-referrer';image.decoding='async';
           image.onerror=()=>{image.remove();if(container.isConnected)next();};
+          image.fetchPriority=detail||visible?'high':'low';
           image.src=urls.shift();stage.append(image);return;
         }
-        if(media?.video&&!detail)return play(false);
+        if(media?.video&&!detail){
+          previewQueue.push({stage,start:finish=>play(false,finish)});
+          queueMicrotask(pumpPreviews);
+          return;
+        }
         failed();
       }
-      function play(controls){
+      function play(controls,finish){
         const video=document.createElement('video');
+        video.finishPreview=finish;
         video.muted=!controls;video.playsInline=true;video.controls=controls;
         video.preload='metadata';
         if(!controls)video.onloadeddata=()=>{
+          finish();
           if(!video.isConnected||!video.videoWidth)return;
           const canvas=document.createElement('canvas');
           canvas.width=400;canvas.height=Math.min(880,Math.round(400*video.videoHeight/video.videoWidth));
@@ -202,7 +231,7 @@
           context.drawImage(video,0,0,canvas.width,canvas.height);
           video.replaceWith(canvas);video.removeAttribute('src');video.load();
         };
-        video.onerror=()=>{if(video.hasAttribute('src')){video.remove();if(controls)next();else failed();}};
+        video.onerror=()=>{finish?.();if(video.hasAttribute('src')){video.remove();if(controls)next();else failed();}};
         video.src=media.video+(controls?'':'#t=0.1');stage.append(video);
       }
       if(detail&&media?.video)play(true);else next();
@@ -213,13 +242,13 @@
     }
     paint();
   }
-  function makeCard(story){
+  function makeCard(story,visible){
     const {ad}=story;
     const tile=document.createElement('article');
     const open=button('',()=>showStory(story));
     open.className='spy-photo';
     open.setAttribute('aria-label','Открыть креатив · '+(ad.page||ad.id));
-    mountMedia(open,ad);
+    mountMedia(open,ad,false,visible);
     const geo=document.createElement('strong');
     geo.textContent=[ad.countries.slice(0,2).join(' '),ad.days?ad.days+' дн.':'',ad.impressions?'◉ '+Number(ad.impressions).toLocaleString('ru'):''].filter(Boolean).join(' · ')||'Текст';
     open.append(geo);
@@ -246,15 +275,17 @@
     }
     list.append(fragment);
     matched+=cards.length;
-    // Keep the latest 60 stories or the full incoming page if larger.
-    const limit=Math.max(60,cards.length);
+    // Keep enough of the previous grid to anchor the viewport during early loading.
+    const limit=Math.max(60,cards.length+Math.min(24,list.childElementCount-cards.length));
     const view=el('View');
-    const before=list.getBoundingClientRect().height,top=view.scrollTop;
-    while(list.childElementCount>limit){
-      const first=list.firstElementChild;
-      windowed.unobserve(first);release(first);first.remove();
+    if(list.childElementCount>limit){
+      const before=list.getBoundingClientRect().height,top=view.scrollTop;
+      while(list.childElementCount>limit){
+        const first=list.firstElementChild;
+        windowed.unobserve(first);release(first);first.remove();
+      }
+      view.scrollTop=top-before+list.getBoundingClientRect().height;
     }
-    view.scrollTop=top-before+list.getBoundingClientRect().height;
     emptyPages=cards.length?0:emptyPages+1;
     paused=emptyPages>=Number(el('Depth').value);
     el('Status').textContent='Подходящих текстов: '+matched+' · Проверено объявлений: '+scanned+
@@ -268,12 +299,14 @@
   let noMedia=0,filtered=0;
   let timer,emptyPages=0,paused=false;
   function queueNext(){
-    clearTimeout(timer);
-    timer=setTimeout(()=>{
+    if(!armed||timer)return;
+    timer=requestAnimationFrame(()=>{
+      timer=0;
       const view=el('View');
       if(!armed||busy||paused||!cursor||view.hidden||document.hidden||dialog.open)return;
-      if(el('More').getBoundingClientRect().top<view.getBoundingClientRect().bottom+420)search(page+1,true);
-    },650);
+      const remaining=view.scrollHeight-view.clientHeight-view.scrollTop;
+      if(remaining<Math.max(480,view.clientHeight*1.25))search(page+1,true);
+    });
   }
   el('View').addEventListener('scroll',queueNext,{passive:true});
   function resume(){
@@ -283,6 +316,9 @@
   }
   el('View').addEventListener('wheel',event=>{if(event.deltaY>0)resume();},{passive:true});
   el('View').addEventListener('touchmove',resume,{passive:true});
+  el('View').addEventListener('keydown',event=>{
+    if(['PageDown','End','ArrowDown'].includes(event.key)&&!event.target.closest('input,select'))resume();
+  });
   dialog.addEventListener('close',queueNext);
   document.addEventListener('visibilitychange',queueNext);
   let page=0,starts=[''],pages=new Map(),armed=false,restored=false,controller;
@@ -300,7 +336,7 @@
   async function savePage(){
     if(!userKey()||!page)return;
     const value={page,starts:[...starts],pages:new Map(pages),request,depth:el('Depth').value,
-      strict:el('Strict').checked,doc:docs[el('Doc').value]?.id,variant:el('Variant').value};
+      doc:docs[el('Doc').value]?.id,variant:el('Variant').value};
     try{
       const db=await snapshots();
       const tx=db.transaction('last','readwrite');
@@ -309,7 +345,7 @@
       tx.onabort=()=>el('Saved').textContent='Не удалось сохранить страницу';
     }catch{el('Saved').textContent='Сохранение недоступно';}
   }
-  async function restorePage(){
+  async function restorePage(afterLibrary=false){
     if(restored||!userKey())return;
     restored=true;
     try{
@@ -319,6 +355,11 @@
         read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(read.error);
       });
       if(!saved||request||busy||dirty||!saved.pages.has(saved.page))return;
+      if(saved.doc&&!docs.length&&!afterLibrary){
+        restored=false;
+        if(!loading)await restorePage(true);
+        return;
+      }
       const index=docs.findIndex(doc=>doc.id===saved.doc);
       if(index>=0){
         el('Doc').value=String(index);el('Doc').onchange();
@@ -327,7 +368,7 @@
       request=saved.request;pages=saved.pages;starts=saved.starts;
       el('Region').value=request.region;el('Sort').value=request.sort;el('Query').value=request.search;
       el('Geo').value=request.country;el('Exact').checked=request.exact;
-      el('Depth').value=saved.depth;el('Strict').checked=saved.strict;
+      el('Depth').value=saved.depth;
       await displayPage(saved.page,pages.get(saved.page),false,true);
     }catch{el('Saved').textContent='Не удалось открыть сохранённую страницу';}
   }
