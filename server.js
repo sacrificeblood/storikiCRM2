@@ -502,13 +502,24 @@ app.patch('/api/users/:id', requireRole('admin','buyer'), async (req,res)=>{
     const hasTelegram=has('telegramUsername');
     const telegramUsername=hasTelegram?normalizeTelegramUsername(req.body.telegramUsername):null;
     if(hasTelegram && req.body.telegramUsername && !telegramUsername) return res.status(400).json({error:'Telegram-ник: 5–32 символа, только латиница, цифры и _'});
-    if(row.role==='buyer' && requestedRole==='assistant'){
-      const canvasCount=await pool.query('SELECT count(*)::int AS n FROM crm_canvases WHERE owner_id=$1',[row.id]);
-      if(canvasCount.rows[0].n) return res.status(400).json({error:'Сначала перенесите или удалите CRM этого баера'});
-    }
-    await pool.query('UPDATE users SET active=COALESCE($2,active), permissions=COALESCE($3,permissions), workspace_id=$4, graph_x=COALESCE($5,graph_x),graph_y=COALESCE($6,graph_y),telegram_username=CASE WHEN $7::boolean THEN $8 ELSE telegram_username END, display_name=$9, email=$10, role=$11, password_hash=CASE WHEN $12<>\'\' THEN $13 ELSE password_hash END WHERE id=$1',[row.id,active,permissions?JSON.stringify(permissions):null,workspaceId,graphX,graphY,hasTelegram,telegramUsername||null,requestedName,requestedEmail,requestedRole,requestedPassword,requestedPassword?hashPassword(requestedPassword):'']);
-    if(requestedRole==='buyer') await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) VALUES ($1,$1,'Основная CRM') ON CONFLICT DO NOTHING`,[row.id]);
-    if(requestedRole==='assistant') await pool.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 ON CONFLICT DO NOTHING`,[row.id,workspaceId]);
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('UPDATE users SET active=COALESCE($2,active), permissions=COALESCE($3,permissions), workspace_id=$4, graph_x=COALESCE($5,graph_x),graph_y=COALESCE($6,graph_y),telegram_username=CASE WHEN $7::boolean THEN $8 ELSE telegram_username END, display_name=$9, email=$10, role=$11, password_hash=CASE WHEN $12<>\'\' THEN $13 ELSE password_hash END WHERE id=$1',[row.id,active,permissions?JSON.stringify(permissions):null,workspaceId,graphX,graphY,hasTelegram,telegramUsername||null,requestedName,requestedEmail,requestedRole,requestedPassword,requestedPassword?hashPassword(requestedPassword):'']);
+      if(requestedRole==='buyer') await client.query(`INSERT INTO crm_canvases (id,owner_id,name) VALUES ($1,$1,'Основная CRM') ON CONFLICT DO NOTHING`,[row.id]);
+      if(row.role==='buyer' && requestedRole==='assistant'){
+        await client.query('UPDATE crm_canvases SET owner_id=$2 WHERE owner_id=$1 AND deleted_at IS NULL',[row.id,workspaceId]);
+        await client.query("UPDATE users SET workspace_id=$2 WHERE workspace_id=$1 AND role='assistant' AND id<>$1",[row.id,workspaceId]);
+      }
+      if(requestedRole==='assistant' && row.workspace_id!==workspaceId){
+        await client.query('DELETE FROM canvas_access WHERE user_id=$1',[row.id]);
+      }
+      if(requestedRole==='assistant') await client.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 AND deleted_at IS NULL ON CONFLICT DO NOTHING`,[row.id,workspaceId]);
+      await client.query('COMMIT');
+    }catch(error){
+      await client.query('ROLLBACK');
+      throw error;
+    }finally{client.release();}
     res.json({ok:true});
   }catch(e){ res.status(500).json({error:'Не удалось обновить пользователя'}); }
 });
