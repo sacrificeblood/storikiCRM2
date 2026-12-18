@@ -6,7 +6,7 @@ const root=path.join(__dirname,'..');
 const publicDir=path.join(root,'public');
 const failures=[];
 
-for(const file of ['server.js','db.js','public/app.js','public/storage-shim.js']){
+for(const file of ['server.js','db.js','spy-page.js','tyver.js','public/spy.js','public/spy-worker.js','public/story-match.js','public/app.js','public/storage-shim.js']){
   const source=fs.readFileSync(path.join(root,file),'utf8');
   try{new vm.Script(source,{filename:file});}catch(error){failures.push(error.message);}
 }

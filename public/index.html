@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<script>if(location.hash==='#spy')location.replace('/spy.html');</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Деоланос · CRM</title>
@@ -1120,7 +1121,6 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=7">
 
-<link rel="stylesheet" href="/spy.css?v=6">
 </head>
 <body>
 <div id="app" class="crm-frame">
@@ -1130,7 +1130,6 @@
     <nav class="tabs crm-navigation" aria-label="Разделы CRM">
       <button class="tab-btn active" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
       <button class="tab-btn" data-view="database" id="tabDatabaseBtn">Data Base</button>
-      <button class="tab-btn" data-view="spy" id="tabSpyBtn">Spy</button>
       <button class="tab-btn" data-view="link-builder" id="tabLinkBuilderBtn">Ссылки и справочники</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
     </nav>
@@ -1539,39 +1538,6 @@
       </section>
     </div>
 
-    <section id="spyView" class="data-library module-page" hidden>
-      <div class="module-heading"><h2>Spy · Tyver</h2><span id="spyProfile"></span></div>
-      <div class="spy-card">
-        <details class="spy-reference"><summary>Выбрать образец из Data Base</summary>
-        <div class="spy-grid"><label>Пример из Data Base<select id="spyDoc"><option value="">Без примера</option></select></label>
-        <label>Вариация<select id="spyVariant" disabled></select></label></div>
-        <details id="spyExample" hidden><summary>Посмотреть пример</summary><p dir="auto"></p></details>
-        <div id="spyWords"></div><small id="spyLibrary" role="status"></small>
-        </details>
-        <form id="spyForm">
-          <div class="spy-grid">
-            <label>Регион<select id="spyRegion">
-              <option value="">Весь мир</option><option value="europe">Европа + Великобритания (UK)</option>
-              <option value="latam">Латинская Америка</option><option value="ca-nz-au">Канада + Новая Зеландия + Австралия</option>
-              <option value="ca">Канада</option><option value="nz">Новая Зеландия</option><option value="au">Австралия</option><option value="asia">Азия</option>
-            </select></label>
-            <label>Одна страна<input id="spyGeo" placeholder="Код, например NL" maxlength="2" pattern="[A-Za-z]{2}"></label>
-          </div>
-          <div class="spy-grid">
-            <label>Сортировка в Tyver<select id="spySort"><option value="creation_time">Сначала новые</option><option value="activity_days_amount">Дольше в открутке</option><option value="impressions_from">Больше показов</option></select></label>
-            <label>Пауза без результатов<select id="spyDepth"><option value="1" selected>После 1 страницы</option><option value="4">После 4 страниц</option><option value="12">После 12 страниц</option><option value="24">После 24 страниц</option></select></label>
-          </div>
-          <small>Каждая страница расходует запрос Tyver. После паузы прокрути вниз для продолжения.</small>
-          <div><label>Ключевые слова · необязательно<input id="spyQuery" maxlength="240" placeholder="Без ограничения по словам"></label>
-          </div>
-          <div class="spy-actions"><label><input type="checkbox" id="spyExact"> Точная фраза</label><button class="btn btn-fan" id="spySearch">Найти в Tyver</button></div>
-        </form>
-        <small>В Tyver отправляются только запрос и фильтры. Сравнение по фразам, суммам и эмодзи выполняется в браузере.</small>
-      </div>
-      <div class="spy-actions"><span role="status" id="spyStatus"></span><small>Гемблинг-истории · с кнопкой и без · от 1 000 символов</small></div>
-      <nav id="spyPages" hidden aria-label="Страницы Spy"><button class="btn btn-ghost" type="button" id="spyPrev">← Назад</button><div id="spyNumbers"></div><strong id="spyPage"></strong><button class="btn btn-ghost" type="button" id="spyNext">Далее →</button><small id="spySaved"></small></nav>
-      <div id="spyResults"></div><div id="spyMore" role="status" hidden></div><dialog class="crm-dialog" id="spyDetail" aria-label="Креатив и текст"></dialog>
-    </section>
     <section id="databaseView" class="data-library module-page" hidden>
       <div class="module-heading"><div><h2>Библиотека текстов команды</h2><p>Тексты юзеров и ассистентов доступны всем участникам CRM.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
       <div class="record-controls">
@@ -1607,9 +1573,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="story-match.js?v=3"></script>
-<script src="spy.js?v=11"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>

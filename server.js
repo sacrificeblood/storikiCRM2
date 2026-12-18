@@ -174,7 +174,7 @@ function readCookie(req, name){
 function unauthenticated(req,res,message){
   // Browser pages should land on the login form, while API clients still receive
   // a machine-readable 401 for their own recovery logic.
-  if(!req.path.startsWith('/api/')) return res.redirect('/login');
+  if(!req.originalUrl.startsWith('/api/')) return res.redirect(['/spy','/spy.html'].includes(req.path)?'/login?next=spy':'/login');
   return res.status(401).json({error:message});
 }
 const FEATURE_TYPES={
@@ -349,6 +349,32 @@ app.get('/api/time', (req, res) => {
 
 // Everything below this line is private workspace data.
 app.use('/api', requireAuth);
+// Spy never needs the active canvas or the CRM entity bundle.
+app.post('/api/spy/search',require('./tyver'));
+app.get('/api/spy/profile',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  try{
+    const texts=[];
+    if(hasEditAccess(req.user,'creativeTextDoc')){
+      const rows=await pool.query(`SELECT data->'variations' AS variants FROM entities
+        WHERE workspace_id=$1 AND type='creativeTextDoc'`,[privateWorkspaceFor(req)]);
+      for(const row of rows.rows){
+        for(const v of Array.isArray(row.variants)?row.variants:[]){
+          if(!v?.archivedAt&&typeof v?.content==='string'&&v.content.trim())texts.push(v.content);
+        }
+      }
+    }
+    const payload=JSON.stringify({id:req.user.id,texts});
+    res.vary('Accept-Encoding').type('json');
+    if(payload.length>2048&&req.acceptsEncodings('gzip')){
+      return require('node:zlib').gzip(payload,{level:3},(err,compressed)=>{
+        if(err)return res.send(payload);
+        res.set('Content-Encoding','gzip').send(compressed);
+      });
+    }
+    res.send(payload);
+  }catch{res.status(500).json({error:'Не удалось загрузить профиль Spy'});}
+});
 app.use('/api', async (req,res,next)=>{
   const requested=String(req.query.canvas||'');
   const canvasId=requested||workspaceFor(req);
@@ -664,8 +690,6 @@ app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
 });
 
 // The team library exposes document text only. Personal presets and links stay in their owner's workspace.
-app.post('/api/spy/search',require('./tyver'));
-
 app.get('/api/creative-text-library', async (req,res)=>{
   try{
     const result=await pool.query(`
@@ -1029,6 +1053,8 @@ app.get('/login.html', (req,res)=>res.sendFile(path.join(__dirname,'public','log
 // necessarily receives the client UI after login; the database, roles and rules live
 // on the server and cannot be extracted from that UI.
 app.use(requireAuth);
+app.get('/spy',(req,res)=>res.redirect('/spy.html'));
+app.get('/spy.html',require('./spy-page'));
 app.get('/people.html', (req,res,next)=>{
   if(req.user.role!=='admin') return res.redirect('/');
   res.setHeader('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -1036,11 +1062,6 @@ app.get('/people.html', (req,res,next)=>{
 });
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
-    if(filePath.endsWith('index.html')){
-      // Tyver returns signed URLs from multiple CDNs. Only allow image and media loads.
-      const policy=res.getHeader('Content-Security-Policy');
-      res.setHeader('Content-Security-Policy',policy.replace(/img-src [^;]+; media-src [^;]+;/,"img-src 'self' data: blob: https:; media-src 'self' https:;"));
-    }
     if (filePath.endsWith('index.html') || filePath.endsWith('app.js') || filePath.endsWith('storage-shim.js')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     }

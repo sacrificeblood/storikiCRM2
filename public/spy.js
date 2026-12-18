@@ -71,16 +71,12 @@
   el('Region').onchange=()=>{el('Geo').value='';clearResults();};
   el('Geo').oninput=()=>{if(el('Geo').value)el('Region').value='';};
   el('Form').oninput=clearResults;
-  window.openSpy=async(own=[])=>{
-    personal=own.flatMap(doc=>doc.variations.filter(v=>!v.archivedAt&&v.content?.trim()).map(v=>v.content));
-    if(!example.size)setReference(personal);
-    el('Profile').textContent='Мои тексты · '+personal.length;
-    queueNext();
+  async function loadLibrary(){
     if(loading)return;
-    if(personal.length)restorePage();
     if(docs.length&&Date.now()-libraryAt<120000)return;
     loading=true;
     try{
+      el('Library').textContent='Загружаю образцы…';
       const res=await fetch('/api/creative-text-library');
       if(!res.ok)throw Error();
       const data=await res.json();
@@ -98,7 +94,7 @@
       if(old&&(index<0||docs[index].variations[el('Variant').value]?.content!==previous?.content))el('Doc').onchange();
       el('Library').textContent='Пример влияет на сортировку. Чтобы ограничить поиск, выбери слова или введи их вручную.';
     }catch{el('Library').textContent='Data Base недоступна. Можно искать вручную.';}
-    finally{loading=false;await restorePage(true);}
+    finally{loading=false;}
   };
   function release(slot){
     const video=slot.querySelector('video');
@@ -322,7 +318,8 @@
   dialog.addEventListener('close',queueNext);
   document.addEventListener('visibilitychange',queueNext);
   let page=0,starts=[''],pages=new Map(),armed=false,restored=false,controller;
-  const userKey=()=>window.currentUser?.id;
+  let profileId;
+  const userKey=()=>profileId;
   let database;
   function snapshots(){
     if(!database)database=new Promise((resolve,reject)=>{
@@ -345,7 +342,7 @@
       tx.onabort=()=>el('Saved').textContent='Не удалось сохранить страницу';
     }catch{el('Saved').textContent='Сохранение недоступно';}
   }
-  async function restorePage(afterLibrary=false){
+  async function restorePage(){
     if(restored||!userKey())return;
     restored=true;
     try{
@@ -355,11 +352,8 @@
         read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(read.error);
       });
       if(!saved||request||busy||dirty||!saved.pages.has(saved.page))return;
-      if(saved.doc&&!docs.length&&!afterLibrary){
-        restored=false;
-        if(!loading)await restorePage(true);
-        return;
-      }
+      if(saved.doc&&!docs.length)await loadLibrary();
+      if(dirty||request)return;
       const index=docs.findIndex(doc=>doc.id===saved.doc);
       if(index>=0){
         el('Doc').value=String(index);el('Doc').onchange();
@@ -485,6 +479,24 @@
     }catch{if(current===request)progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}
     finally{busy=el('Search').disabled=false;}
   }
+  el('Theme').onclick=()=>{
+    const root=document.documentElement;
+    root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
+    try{localStorage.setItem('storiki-theme',root.dataset.theme);}catch{}
+  };
+  el('Reference').ontoggle=()=>{if(el('Reference').open)loadLibrary();};
+  async function start(){
+    const profile=await window.spyProfileRequest;
+    delete window.spyProfileRequest;
+    profileId=profile?.id;
+    personal=profile?.texts||[];
+    if(!example.size)setReference(personal);
+    el('Profile').textContent=profile?'Мои тексты · '+personal.length:'Профиль недоступен';
+    el('Search').disabled=false;
+    if(!personal.length&&!docs.length)await loadLibrary();
+    await restorePage();
+  }
+  start();
   el('Form').onsubmit=e=>{e.preventDefault();search(0);};
   el('Prev').onclick=()=>search(page-1);
   el('Next').onclick=()=>search(page+1);
