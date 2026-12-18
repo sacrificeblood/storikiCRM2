@@ -65,10 +65,12 @@ async function initSchema(){
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_username TEXT;`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_workspace ON users (workspace_id);`);
   await pool.query(`CREATE TABLE IF NOT EXISTS crm_canvases (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());`);
+  await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;`);
   await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS graph_x INTEGER;`);
   await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS graph_y INTEGER;`);
   await pool.query(`CREATE TABLE IF NOT EXISTS canvas_access (canvas_id TEXT NOT NULL REFERENCES crm_canvases(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(canvas_id,user_id));`);
   await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) SELECT id,id,'Основная CRM' FROM users WHERE role='buyer' ON CONFLICT DO NOTHING;`);
+  await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) SELECT 'main',id,'CRM админа' FROM users WHERE role='admin' ORDER BY created_at LIMIT 1 ON CONFLICT DO NOTHING;`);
   await pool.query(`
     INSERT INTO canvas_access (canvas_id,user_id)
     SELECT c.id,u.id
@@ -124,6 +126,69 @@ async function initSchema(){
     SELECT 'main', users.id FROM users, buyer
     WHERE users.role='assistant' AND users.active=true AND users.workspace_id=buyer.id
     ON CONFLICT DO NOTHING
+  `);
+  // Texts and link-builder presets used to belong to a shared canvas. Claim
+  // those legacy rows for the canvas owner before exposing per-login data.
+  // A namespaced physical ID also allows every login to have its own settings row.
+  await pool.query(`
+    INSERT INTO entities (id,type,data,workspace_id,created_at,updated_at)
+    SELECT 'private:'||c.owner_id||':'||e.type||':'||COALESCE(e.data->>'id',e.id),
+           e.type,e.data,'private:'||c.owner_id,e.created_at,e.updated_at
+    FROM entities e JOIN crm_canvases c ON c.id=e.workspace_id
+    WHERE e.type IN ('linkBuilder','creativeTextDoc')
+      AND NOT (e.type='linkBuilder' AND e.data->>'id'='__link_builder_settings__')
+    ON CONFLICT (id) DO NOTHING
+  `);
+  await pool.query(`
+    DELETE FROM entities e USING crm_canvases c
+    WHERE e.workspace_id=c.id AND e.type IN ('linkBuilder','creativeTextDoc')
+      AND NOT (e.type='linkBuilder' AND e.data->>'id'='__link_builder_settings__')
+  `);
+  const legacySettings=await pool.query(`SELECT e.id,e.data,c.owner_id
+    FROM entities e JOIN crm_canvases c ON c.id=e.workspace_id
+    WHERE e.type='linkBuilder' AND e.data->>'id'='__link_builder_settings__'
+    ORDER BY e.updated_at DESC`);
+  const settingsByOwner=new Map();
+  for(const row of legacySettings.rows){
+    if(!settingsByOwner.has(row.owner_id))settingsByOwner.set(row.owner_id,[]);
+    settingsByOwner.get(row.owner_id).push(row);
+  }
+  for(const [ownerId,rows] of settingsByOwner){
+    const privateId=`private:${ownerId}:linkBuilder:__link_builder_settings__`;
+    const existing=await pool.query('SELECT data FROM entities WHERE id=$1',[privateId]);
+    const source=[...(existing.rows[0]?[existing.rows[0].data]:[]),...rows.map(row=>row.data)];
+    const merged=structuredClone(source[0]);
+    merged.settings=merged.settings||{};
+    merged.settings.options=merged.settings.options||{};
+    for(const kind of ['domains','buyers','sub9','pixels','bundles']){
+      const seen=new Set(),values=[];
+      for(const item of source.flatMap(data=>data.settings?.options?.[kind]||[])){
+        const key=JSON.stringify(item).toLowerCase();
+        if(seen.has(key))continue;
+        seen.add(key);values.push(item);
+      }
+      merged.settings.options[kind]=values;
+    }
+    merged.settings.manualDubLinks=[...new Map(source.flatMap(data=>data.settings?.manualDubLinks||[]).map(item=>[item.id,item])).values()];
+    await pool.query(`INSERT INTO entities (id,type,data,workspace_id,updated_at)
+      VALUES ($1,'linkBuilder',$2,$3,now())
+      ON CONFLICT (id) DO UPDATE SET data=$2,updated_at=now()`,
+      [privateId,JSON.stringify(merged),'private:'+ownerId]);
+    await pool.query('DELETE FROM entities WHERE id=ANY($1)',[rows.map(row=>row.id)]);
+  }
+  await pool.query(`UPDATE short_domains d SET workspace_id='private:'||c.owner_id FROM crm_canvases c WHERE d.workspace_id=c.id`);
+  await pool.query(`UPDATE short_links l SET workspace_id='private:'||c.owner_id FROM crm_canvases c WHERE l.workspace_id=c.id`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS creative_text_archive (
+    id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at TIMESTAMPTZ
+  )`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_creative_text_archive_owner ON creative_text_archive (owner_id,created_at DESC)`);
+  await pool.query(`
+    INSERT INTO creative_text_archive (id,owner_id,data,created_at,updated_at)
+    SELECT e.id,substring(e.workspace_id from 9),e.data,e.created_at,e.updated_at
+    FROM entities e WHERE e.type='creativeTextDoc' AND e.workspace_id LIKE 'private:%'
+    ON CONFLICT (id) DO NOTHING
   `);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (

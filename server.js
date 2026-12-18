@@ -255,7 +255,12 @@ async function requireAuth(req,res,next){
 }
 function requireRole(...roles){ return (req,res,next)=>roles.includes(req.user.role)?next():res.status(403).json({error:'Недостаточно прав'}); }
 function workspaceFor(req){ return req.canvasId || (req.user.role==='admin' ? 'main' : req.user.workspaceId); }
+const PRIVATE_ENTITY_TYPES=new Set(['linkBuilder','creativeTextDoc']);
+function privateWorkspaceFor(req){ return 'private:'+req.user.id; }
+function entityWorkspaceFor(req,type){ return PRIVATE_ENTITY_TYPES.has(type)?privateWorkspaceFor(req):workspaceFor(req); }
+function entityIdFor(req,type,id){ return PRIVATE_ENTITY_TYPES.has(type)?`private:${req.user.id}:${type}:${id}`:id; }
 function canEditEntity(req, type, existing){
+  if(PRIVATE_ENTITY_TYPES.has(type)) return true;
   if(req.user.role==='admin') return true;
   if(req.user.role==='assistant') return hasEditAccess(req.user,type) && (type!=='task' || !!existing);
   return true;
@@ -348,11 +353,16 @@ app.get('/api/time', (req, res) => {
 // Everything below this line is private workspace data.
 app.use('/api', requireAuth);
 app.use('/api', async (req,res,next)=>{
-  const canvasId=String(req.query.canvas||'');
+  const requested=String(req.query.canvas||'');
+  const canvasId=requested||workspaceFor(req);
   if(!canvasId) return next();
   try{
-    const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[canvasId]);
-    if(!found.rows.length) return res.status(404).json({error:'CRM-полотно не найдено'});
+    const found=await pool.query('SELECT owner_id,deleted_at FROM crm_canvases WHERE id=$1',[canvasId]);
+    if(!requested){
+      if(found.rows[0]?.deleted_at) req.canvasId='unassigned:'+req.user.id;
+      return next();
+    }
+    if(!found.rows.length||found.rows[0].deleted_at) return res.status(404).json({error:'CRM-полотно не найдено'});
     if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id && found.rows[0].owner_id!==req.user.workspaceId && canvasId!==req.user.workspaceId){
       const access=await pool.query('SELECT 1 FROM canvas_access WHERE canvas_id=$1 AND user_id=$2',[canvasId,req.user.id]);
       if(!access.rows.length) return res.status(403).json({error:'Нет доступа к полотну'});
@@ -363,14 +373,14 @@ app.use('/api', async (req,res,next)=>{
 
 app.get('/api/canvases', async (req,res)=>{
   const sql=req.user.role==='admin'
-    ? `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id ORDER BY c.created_at`
-    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.owner_id=$1 OR c.owner_id=$2 OR c.id=$2 OR EXISTS(SELECT 1 FROM canvas_access a WHERE a.canvas_id=c.id AND a.user_id=$1) ORDER BY c.created_at`;
+    ? `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL ORDER BY c.created_at`
+    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL AND (c.owner_id=$1 OR c.owner_id=$2 OR c.id=$2 OR EXISTS(SELECT 1 FROM canvas_access a WHERE a.canvas_id=c.id AND a.user_id=$1)) ORDER BY c.created_at`;
   const result=await pool.query(sql,req.user.role==='admin'?[]:[req.user.id,req.user.workspaceId||'']); res.json({canvases:result.rows});
 });
 app.get('/api/canvas-graph', requireRole('admin'), async (req,res)=>{
   const [users,canvases,access]=await Promise.all([
     pool.query(`SELECT id,email,display_name,role,workspace_id,permissions,active,graph_x,graph_y,telegram_username FROM users ORDER BY created_at`),
-    pool.query(`SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id ORDER BY c.created_at`),
+    pool.query(`SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL ORDER BY c.created_at`),
     pool.query(`SELECT canvas_id,user_id FROM canvas_access`)
   ]);
   res.json({users:users.rows.map(publicUser).map((u,i)=>({...u,active:users.rows[i].active})),canvases:canvases.rows,access:access.rows});
@@ -384,7 +394,7 @@ app.post('/api/canvases', async (req,res)=>{
 });
 app.post('/api/canvases/:id/share', async (req,res)=>{
   if(req.user.role!=='admin') return res.status(403).json({error:'Управление CRM-полотнами доступно только администратору'});
-  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[req.params.id]); if(!found.rows.length) return res.status(404).json({error:'Полотно не найдено'});
+  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1 AND deleted_at IS NULL',[req.params.id]); if(!found.rows.length) return res.status(404).json({error:'Полотно не найдено'});
   if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id) return res.status(403).json({error:'Недостаточно прав'});
   const assistantId=String(req.body?.assistantId||'');
   const assistant=await pool.query(`SELECT id,workspace_id FROM users WHERE id=$1 AND role='assistant'`,[assistantId]);
@@ -394,14 +404,14 @@ app.post('/api/canvases/:id/share', async (req,res)=>{
 });
 app.delete('/api/canvases/:id/share/:userId', async (req,res)=>{
   if(req.user.role!=='admin') return res.status(403).json({error:'Управление CRM-полотнами доступно только администратору'});
-  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[req.params.id]);
+  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1 AND deleted_at IS NULL',[req.params.id]);
   if(!found.rows.length) return res.status(404).json({error:'Полотно не найдено'});
   if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id) return res.status(403).json({error:'Недостаточно прав'});
   await pool.query('DELETE FROM canvas_access WHERE canvas_id=$1 AND user_id=$2',[req.params.id,req.params.userId]); res.json({ok:true});
 });
 app.patch('/api/canvases/:id', async (req,res)=>{
   if(req.user.role!=='admin') return res.status(403).json({error:'Управление CRM-полотнами доступно только администратору'});
-  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[req.params.id]);
+  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1 AND deleted_at IS NULL',[req.params.id]);
   if(!found.rows.length) return res.status(404).json({error:'Полотно не найдено'});
   if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id) return res.status(403).json({error:'Недостаточно прав'});
   const ownerId=req.body?.ownerId?String(req.body.ownerId):null;
@@ -415,12 +425,9 @@ app.patch('/api/canvases/:id', async (req,res)=>{
 });
 app.delete('/api/canvases/:id', async (req,res)=>{
   if(req.user.role!=='admin') return res.status(403).json({error:'Управление CRM-полотнами доступно только администратору'});
-  const found=await pool.query('SELECT owner_id FROM crm_canvases WHERE id=$1',[req.params.id]);
-  if(!found.rows.length) return res.status(404).json({error:'Полотно не найдено'});
-  if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id) return res.status(403).json({error:'Недостаточно прав'});
-  if((await pool.query('SELECT count(*)::int AS n FROM crm_canvases WHERE owner_id=$1',[found.rows[0].owner_id])).rows[0].n<=1) return res.status(400).json({error:'Нельзя удалить единственное полотно баера'});
-  if((await pool.query('SELECT 1 FROM entities WHERE workspace_id=$1 LIMIT 1',[req.params.id])).rows.length) return res.status(409).json({error:'Сначала очистите данные этого CRM-полотна'});
-  await pool.query('DELETE FROM crm_canvases WHERE id=$1',[req.params.id]); res.json({ok:true});
+  const result=await pool.query('UPDATE crm_canvases SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL RETURNING id',[req.params.id]);
+  if(!result.rowCount) return res.status(404).json({error:'Полотно не найдено'});
+  res.json({ok:true});
 });
 
 app.get('/api/users', requireRole('admin'), async (req,res)=>{
@@ -602,7 +609,7 @@ app.post('/api/shortener/dub', async (req, res) => {
     if(domain && (typeof domain!=='string' || !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(domain)))return res.status(400).json({error:'Проверь домен Dub'});
     const referenceId=String(req.body.referenceId||'');
     if(referenceId && !/^[a-zA-Z0-9_-]{1,100}$/.test(referenceId))return res.status(400).json({error:'Некорректный ID ссылки'});
-    const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([workspaceFor(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
+    const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([privateWorkspaceFor(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
     let response=await dubRequest('links',{method:'POST',body:JSON.stringify({url:target.href,domain,externalId})});
     if(response.status===409)response=await dubRequest('links/info?externalId='+externalId);
     if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({error:'Dub вернул ошибку ' + response.status});
@@ -618,21 +625,38 @@ app.post('/api/shortener/dub', async (req, res) => {
 // document to overwrite, so two people editing different things (or the same person editing
 // quickly) can never clobber each other's work the way a single-blob save could.
 
-app.get('/api/shortener/domains',async(req,res)=>{try{const r=await pool.query('SELECT id,domain,created_at FROM short_domains WHERE workspace_id=$1 ORDER BY created_at DESC',[workspaceFor(req)]);res.json({domains:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить домены'});}});
-app.post('/api/shortener/domains',async(req,res)=>{try{let domain=String(req.body?.domain||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/$/,'');if(!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return res.status(400).json({error:'Укажи домен, например go.example.com'});const r=await pool.query('INSERT INTO short_domains(id,workspace_id,domain) VALUES($1,$2,$3) ON CONFLICT(domain) DO NOTHING RETURNING id,domain,created_at',[uid(),workspaceFor(req),domain]);if(!r.rowCount){const old=await pool.query('SELECT id,domain,workspace_id FROM short_domains WHERE domain=$1',[domain]);if(old.rows[0]?.workspace_id!==workspaceFor(req))return res.status(409).json({error:'Домен уже используется другим пространством'});return res.json({domain:old.rows[0]});}res.status(201).json({domain:r.rows[0]});}catch(e){res.status(500).json({error:'Не удалось добавить домен'});}});
-app.delete('/api/shortener/domains/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_domains WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,workspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Домен не найден'});res.json({ok:true});});
-app.get('/api/shortener/links',async(req,res)=>{try{const r=await pool.query('SELECT l.id,l.slug,l.target_url,l.click_count,l.created_at,d.domain FROM short_links l JOIN short_domains d ON d.id=l.domain_id WHERE l.workspace_id=$1 ORDER BY l.created_at DESC LIMIT 500',[workspaceFor(req)]);res.json({links:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить ссылки'});}});
-app.post('/api/shortener/links',async(req,res)=>{try{const target=String(req.body?.targetUrl||'').trim();let parsed;try{parsed=new URL(target);}catch(_){return res.status(400).json({error:'Вставь корректную ссылку'});}if(!['http:','https:'].includes(parsed.protocol)||target.length>8000)return res.status(400).json({error:'Нужна ссылка http или https до 8000 символов'});const domain=await pool.query('SELECT id,domain FROM short_domains WHERE id=$1 AND workspace_id=$2',[String(req.body?.domainId||''),workspaceFor(req)]);if(!domain.rowCount)return res.status(400).json({error:'Выбери подключённый домен'});const raw=String(req.body?.slug||'').trim().toLowerCase();if(raw&&!/^[a-z0-9][a-z0-9-]{0,47}$/.test(raw))return res.status(400).json({error:'Алиас: латиница, цифры и дефис, до 48 символов'});for(let i=0;i<(raw?1:8);i++){const slug=raw||crypto.randomBytes(4).toString('hex');try{const r=await pool.query('INSERT INTO short_links(id,workspace_id,domain_id,slug,target_url) VALUES($1,$2,$3,$4,$5) RETURNING id,slug,target_url,click_count,created_at',[uid(),workspaceFor(req),domain.rows[0].id,slug,target]);return res.status(201).json({link:{...r.rows[0],domain:domain.rows[0].domain}});}catch(e){if(e.code==='23505'&&raw)return res.status(409).json({error:'Алиас уже занят на этом домене'});if(e.code!=='23505')throw e;}}res.status(503).json({error:'Не найден свободный короткий код'});}catch(e){console.error('shorten failed',e);res.status(500).json({error:'Не удалось создать ссылку'});}});
-app.delete('/api/shortener/links/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_links WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,workspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Ссылка не найдена'});res.json({ok:true});});
+app.get('/api/shortener/domains',async(req,res)=>{try{const r=await pool.query('SELECT id,domain,created_at FROM short_domains WHERE workspace_id=$1 ORDER BY created_at DESC',[privateWorkspaceFor(req)]);res.json({domains:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить домены'});}});
+app.post('/api/shortener/domains',async(req,res)=>{try{let domain=String(req.body?.domain||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/$/,'');if(!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return res.status(400).json({error:'Укажи домен, например go.example.com'});const r=await pool.query('INSERT INTO short_domains(id,workspace_id,domain) VALUES($1,$2,$3) ON CONFLICT(domain) DO NOTHING RETURNING id,domain,created_at',[uid(),privateWorkspaceFor(req),domain]);if(!r.rowCount){const old=await pool.query('SELECT id,domain,workspace_id FROM short_domains WHERE domain=$1',[domain]);if(old.rows[0]?.workspace_id!==privateWorkspaceFor(req))return res.status(409).json({error:'Домен уже используется другим пространством'});return res.json({domain:old.rows[0]});}res.status(201).json({domain:r.rows[0]});}catch(e){res.status(500).json({error:'Не удалось добавить домен'});}});
+app.delete('/api/shortener/domains/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_domains WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,privateWorkspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Домен не найден'});res.json({ok:true});});
+app.get('/api/shortener/links',async(req,res)=>{try{const r=await pool.query('SELECT l.id,l.slug,l.target_url,l.click_count,l.created_at,d.domain FROM short_links l JOIN short_domains d ON d.id=l.domain_id WHERE l.workspace_id=$1 ORDER BY l.created_at DESC LIMIT 500',[privateWorkspaceFor(req)]);res.json({links:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить ссылки'});}});
+app.post('/api/shortener/links',async(req,res)=>{try{const target=String(req.body?.targetUrl||'').trim();let parsed;try{parsed=new URL(target);}catch(_){return res.status(400).json({error:'Вставь корректную ссылку'});}if(!['http:','https:'].includes(parsed.protocol)||target.length>8000)return res.status(400).json({error:'Нужна ссылка http или https до 8000 символов'});const domain=await pool.query('SELECT id,domain FROM short_domains WHERE id=$1 AND workspace_id=$2',[String(req.body?.domainId||''),privateWorkspaceFor(req)]);if(!domain.rowCount)return res.status(400).json({error:'Выбери подключённый домен'});const raw=String(req.body?.slug||'').trim().toLowerCase();if(raw&&!/^[a-z0-9][a-z0-9-]{0,47}$/.test(raw))return res.status(400).json({error:'Алиас: латиница, цифры и дефис, до 48 символов'});for(let i=0;i<(raw?1:8);i++){const slug=raw||crypto.randomBytes(4).toString('hex');try{const r=await pool.query('INSERT INTO short_links(id,workspace_id,domain_id,slug,target_url) VALUES($1,$2,$3,$4,$5) RETURNING id,slug,target_url,click_count,created_at',[uid(),privateWorkspaceFor(req),domain.rows[0].id,slug,target]);return res.status(201).json({link:{...r.rows[0],domain:domain.rows[0].domain}});}catch(e){if(e.code==='23505'&&raw)return res.status(409).json({error:'Алиас уже занят на этом домене'});if(e.code!=='23505')throw e;}}res.status(503).json({error:'Не найден свободный короткий код'});}catch(e){console.error('shorten failed',e);res.status(500).json({error:'Не удалось создать ссылку'});}});
+app.delete('/api/shortener/links/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_links WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,privateWorkspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Ссылка не найдена'});res.json({ok:true});});
 
 app.get('/api/entities', async (req, res) => {
   try{
-    const result = await pool.query('SELECT id, type, data, updated_at FROM entities WHERE workspace_id=$1',[workspaceFor(req)]);
+    const result = await pool.query(`SELECT id,type,data,updated_at FROM entities
+      WHERE (workspace_id=$1 AND type NOT IN ('linkBuilder','creativeTextDoc'))
+         OR (workspace_id=$2 AND type IN ('linkBuilder','creativeTextDoc'))`,
+      [workspaceFor(req),privateWorkspaceFor(req)]);
     res.json({ entities: result.rows });
   }catch(e){
     console.error(e);
     res.status(500).json({ error: 'DB error: ' + e.message });
   }
+});
+
+app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
+  try{
+    const result=await pool.query(`SELECT a.data,a.created_at,a.deleted_at,u.display_name AS author,u.email
+      FROM creative_text_archive a LEFT JOIN users u ON a.owner_id=u.id
+      ORDER BY a.created_at DESC`);
+    res.json({documents:result.rows.map(row=>({
+      title:row.data?.title||'Без названия',
+      createdAt:row.data?.createdAt||row.created_at,
+      variations:row.data?.variations||[],
+      author:row.author,email:row.email,deletedAt:row.deleted_at
+    }))});
+  }catch(error){console.error('creative text archive failed',error);res.status(500).json({error:'Не удалось загрузить архив текстов'});}
 });
 
 // Starts a five-minute repeat timer for a daily task. The timestamp is stored
@@ -668,15 +692,16 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     let data = normalizeEntityPayload(req.body);
     if(typeof data !== 'object' || data === null) return res.status(400).json({ error: 'body must be a JSON object' });
 
-    const workspaceId=workspaceFor(req);
+    const workspaceId=entityWorkspaceFor(req,type);
     // Some installations still have rows from an early migration where the
     // physical primary key was stored as "type:realId".  The browser has always
     // addressed those records by realId, so resolve that legacy key here rather
     // than inserting a duplicate and later failing to delete the old row.
-    const legacyId=`${type}:${id}`;
+    const physicalId=entityIdFor(req,type,id);
+    const legacyId=PRIVATE_ENTITY_TYPES.has(type)?physicalId:`${type}:${id}`;
     const existingResult=await pool.query(
       'SELECT id,type,data,workspace_id FROM entities WHERE id=$1 OR id=$2 LIMIT 1',
-      [id, legacyId]
+      [physicalId, legacyId]
     );
     const existing=existingResult.rows[0];
     if(existing && existing.type!==type) return res.status(400).json({error:'Тип записи нельзя изменить'});
@@ -754,12 +779,17 @@ app.put('/api/entities/:type/:id', async (req, res) => {
       }
     }
 
-    const storageId=existing?.id || id;
+    const storageId=existing?.id || physicalId;
     await pool.query(
       `INSERT INTO entities (id, type, data, workspace_id, updated_at) VALUES ($1,$2,$3,$4, now())
        ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, workspace_id=$4, updated_at=now()`,
       [storageId, type, JSON.stringify(data), workspaceId]
     );
+    if(type==='creativeTextDoc')await pool.query(`
+      INSERT INTO creative_text_archive (id,owner_id,data,updated_at)
+      VALUES ($1,$2,$3,now())
+      ON CONFLICT (id) DO UPDATE SET data=$3,updated_at=now(),deleted_at=NULL`,
+      [storageId,req.user.id,JSON.stringify(data)]);
 
     if(notifyMsg) await sendTaskTelegramOnce(id, notifyEventKey, notifyMsg);
     logActivity(req.user, `${existing ? 'Изменил' : 'Создал'}: ${type}`, workspaceId);
@@ -777,11 +807,12 @@ function escapeHtmlTg(s){
 app.delete('/api/entities/:type/:id', async (req, res) => {
   try{
     const { type, id } = req.params;
-    const workspaceId=workspaceFor(req);
-    const legacyId=`${type}:${id}`;
+    const workspaceId=entityWorkspaceFor(req,type);
+    const physicalId=entityIdFor(req,type,id);
+    const legacyId=PRIVATE_ENTITY_TYPES.has(type)?physicalId:`${type}:${id}`;
     const found=await pool.query(
       'SELECT id,type,data,workspace_id FROM entities WHERE id=$1 OR id=$2 LIMIT 1',
-      [id,legacyId]
+      [physicalId,legacyId]
     );
     if(!found.rows.length) return res.status(404).json({error:'Не найдено'});
     if(found.rows[0].type!==type) return res.status(400).json({error:'Неверный тип записи'});
@@ -793,6 +824,7 @@ app.delete('/api/entities/:type/:id', async (req, res) => {
         notifyMsg = `🗑️ <b>Задача удалена:</b> ${escapeHtmlTg((existing.rows[0].data||{}).title || id)}`;
       }
     }
+    if(type==='creativeTextDoc')await pool.query('UPDATE creative_text_archive SET deleted_at=now() WHERE id=$1 AND owner_id=$2',[found.rows[0].id,req.user.id]);
     await pool.query('DELETE FROM entities WHERE id=$1 AND workspace_id=$2', [found.rows[0].id,workspaceId]);
     if(notifyMsg) await sendTaskTelegramOnce(id, 'deleted', notifyMsg);
     logActivity(req.user, `Удалил: ${type}`, workspaceId);
@@ -814,11 +846,18 @@ app.post('/api/entities/bulk', async (req, res) => {
     await client.query('BEGIN');
     for(const item of items){
       if(!item || !item.id || !item.type) continue;
+      const rawKey=String(item.data?.id||item.id);
+      const key=rawKey.startsWith(item.type+':')?rawKey.slice(item.type.length+1):rawKey;
+      const privateType=PRIVATE_ENTITY_TYPES.has(item.type);
       await client.query(
-        `INSERT INTO entities (id, type, data, workspace_id, updated_at) VALUES ($1,$2,$3,'main', now())
-         ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, workspace_id='main', updated_at=now()`,
-        [item.id, item.type, JSON.stringify(item.data || {})]
+        `INSERT INTO entities (id, type, data, workspace_id, updated_at) VALUES ($1,$2,$3,$4,now())
+         ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, workspace_id=$4, updated_at=now()`,
+        [privateType?entityIdFor(req,item.type,key):item.id,item.type,JSON.stringify(item.data||{}),privateType?privateWorkspaceFor(req):'main']
       );
+      if(item.type==='creativeTextDoc')await client.query(`
+        INSERT INTO creative_text_archive (id,owner_id,data,updated_at) VALUES ($1,$2,$3,now())
+        ON CONFLICT (id) DO UPDATE SET data=$3,updated_at=now(),deleted_at=NULL`,
+        [entityIdFor(req,item.type,key),req.user.id,JSON.stringify(item.data||{})]);
     }
     await client.query('COMMIT');
     logActivity(req.user, 'Импортировал ' + items.length + ' записей', 'main');

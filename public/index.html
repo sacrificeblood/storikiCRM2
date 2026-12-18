@@ -1099,6 +1099,18 @@
 .story-editor-scroll textarea.creative-text-body{min-height:16rem!important}
 #storyReview{padding:1rem}#storyReview label,#storyPreview{display:block;width:100%;box-sizing:border-box}
 .story-audit{overflow:auto;margin:.75rem 0}.story-audit td{vertical-align:top;overflow-wrap:anywhere;min-width:5em}
+.story-builder,#storyReview,.story-archive{margin-top:16px;padding:18px;border:1px solid #343941;border-radius:12px;background:#121417;color:#f0f1f3}
+.story-builder h3,#storyReview h3,.story-archive h3{margin:0 0 14px;font-size:16px}
+.story-builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.story-builder-grid label{display:grid;gap:6px;min-width:0;color:#c0c4cb;font-size:11px;font-weight:700}
+.story-builder-grid input,.story-builder-grid select,#storyReview select,#storyReview textarea{width:100%;min-width:0;box-sizing:border-box;padding:9px 11px;border:1px solid #454b54;border-radius:8px;background:#0e1013;color:#f0f1f3}
+.story-archive-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.story-archive details{margin-top:10px;padding:12px;border:1px solid #343941;border-radius:9px}
+.story-archive summary{cursor:pointer;font-weight:700}
+.story-archive pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7d9de}
+#openCreativeTextArchiveBtn[hidden],#creativeTextArchive[hidden],#storyBuilder[hidden],#storyReview[hidden]{display:none!important}
+#linkBuilderView .lb-template-card{display:none!important}
+@media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1107,7 +1119,7 @@
     <h1><img src="data:image/png;base64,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" alt="Story Devils" style="width:28px;height:28px;border-radius:6px;vertical-align:middle;margin-right:2px;">Story Devils <span style="font-size:11px; color:var(--text-dim); font-weight:400;">build 30</span></h1>
     <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Свернуть меню" aria-label="Свернуть меню">‹</button>
     <div class="tabs">
-      <button class="tab-btn active" data-view="link-builder" id="tabLinkBuilderBtn">Билдер линков</button>
+      <button class="tab-btn active" data-view="link-builder" id="tabLinkBuilderBtn">Ссылки и справочники</button>
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
       <button class="tab-btn" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
       </div>
@@ -1406,7 +1418,7 @@
 
     <div id="linkBuilderView" style="display:none;">
       <div class="link-builder-shell">
-        <div class="link-builder-head"><div><span class="lb-eyebrow">LINK WORKSPACE</span><h2>Билдер линков</h2><p>Одна форма — сразу готовые ссылки для всех GEO.</p></div></div>
+        <div class="link-builder-head"><div><span class="lb-eyebrow">МОИ НАСТРОЙКИ</span><h2>Ссылки и справочники</h2><p>Создавай ссылки внутри вариации в «Тексты крео». Здесь находятся твои домены, баеры, sub9, пиксели и готовые ссылки.</p></div></div>
 <div class="shortener-tabs" role="tablist"><button id="linkBuilderModeBtn" class="active" role="tab" type="button">Билдер ссылок</button><button id="shortenerModeBtn" role="tab" type="button">Шортилка</button></div><div id="linkBuilderMainPanel">
         <details class="lb-dictionary-card" id="lbDictionaryPanel">
           <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Байер · Sub9 · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
@@ -1477,14 +1489,24 @@
 
     <div id="creativeTextsView" style="display:none;">
       <section id="creativeTextLibrary" class="creative-text-library">
-        <div class="creative-text-library-head"><div><h2>Файлы с текстами</h2><p>Создай файл, чтобы хранить вариации текста для крео.</p></div></div>
+        <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p>Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
         <div class="creative-text-create-file"><input id="newCreativeTextDocName" placeholder="Название нового файла, например BG"><button class="btn btn-fan" id="addCreativeTextDocBtn" type="button">+ Создать файл</button></div>
         <div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
         <div id="creativeTextDocList" class="creative-text-doc-list"></div>
+        <section id="creativeTextArchive" class="story-archive" hidden><div class="story-archive-head"><h3>Архив текстов всех пользователей</h3><button class="btn btn-ghost" id="closeCreativeTextArchiveBtn" type="button">Закрыть</button></div><div id="creativeTextArchiveList"></div></section>
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
         <div class="creative-text-main-head"><div><button class="creative-text-back" id="backToCreativeTextLibraryBtn" type="button">← Все файлы</button><input id="creativeTextDocTitle" class="creative-text-doc-title" aria-label="Название файла" placeholder="Название файла"><p>Файлы и вариации хранятся в базе автоматически.</p></div><div class="creative-text-head-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Вариация</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button><button class="btn btn-danger" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button></div></div>
         <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><div id="creativeTextEditor" class="creative-text-editor"></div>
+          <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
+            <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
+            <label>GEO через запятую<input id="storyBuilderGeos" placeholder="NL, BG"></label>
+            <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
+            <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
+            <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7228"></label><datalist id="storyBuilderSub9Options"></datalist>
+            <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" placeholder="необязательно"></label><datalist id="storyBuilderPixels"></datalist>
+            <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
+          </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки</button><p id="storyBuilderMessage" role="status"></p></section>
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
           <div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
           <button type="button" class="btn btn-ghost" id="insertStoryLink">Вставить {{link}}</button>
@@ -1514,7 +1536,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>

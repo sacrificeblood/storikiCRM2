@@ -106,7 +106,7 @@
       const stored=localStorage.getItem('minon-active-canvas');
       const explicitKey=`minon-explicit-canvas:${user.id}`;
       const explicitCanvas=localStorage.getItem(explicitKey);
-      const defaultCanvas=user.role==='admin'&&available.some(x=>x.id==='main')?'main':(available[0]?.id||user.workspaceId);
+      const defaultCanvas=user.role==='admin'&&available.some(x=>x.id==='main')?'main':(available[0]?.id||'');
       window.activeWorkspace=explicitCanvas&&available.some(x=>x.id===explicitCanvas)?explicitCanvas:(stored&&available.some(x=>x.id===stored)?stored:defaultCanvas);
       localStorage.setItem('minon-active-canvas',window.activeWorkspace);
       if(user.role==='admin'||available.length>1){
