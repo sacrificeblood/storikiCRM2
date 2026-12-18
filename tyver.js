@@ -1,3 +1,9 @@
+const regions=new Map([
+  ['',[]],['europe',['EUROPE','GB']],['asia',['ASIA']],
+  ['latam','AR BO BR CL CO CR CU DO EC SV GT HT HN MX NI PA PY PE PR UY VE GF GP MQ'.split(' ')],
+  ['ca-nz-au',['CA','NZ','AU']],['ca',['CA']],['nz',['NZ']],['au',['AU']]
+]);
+const sorts=new Set(['creation_time','activity_days_amount','impressions_from']);
 function mediaUrl(raw){
   if(!raw)return '';
   try{
@@ -30,18 +36,22 @@ function longStory(body){
 module.exports=async function searchTyver(req,res){
   res.set('Cache-Control','no-store');
   const key=process.env.TYVER_API_KEY?.trim();
-  const {search='',country='',cursor='',exact=false}=req.body||{};
+  const {search='',country='',region='',sort='creation_time',cursor='',exact=false}=req.body||{};
   const fail=(status,error)=>res.status(status).json({error});
   if(typeof key!=='string'||!/^tyv_[!-~]{1,500}$/.test(key))return fail(503,'Tyver не подключён. Проверь TYVER_API_KEY в Railway.');
+  if(!regions.has(region)||!sorts.has(sort))return fail(400,'Выбери регион и сортировку из списка.');
   if(typeof search!=='string'||search.length>240||
     typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
     typeof cursor!=='string'||cursor.length>4096)return fail(400,'Проверь запрос и двухбуквенный код страны.');
   const url=new URL('https://api.tyver.io/public/v1/creatives/');
   url.searchParams.set('ai_category','GAMBLING');
+  url.searchParams.append('ai_category','UNCATEGORIZED_GAMBLING');
+  if(sort!=='creation_time')url.searchParams.set('sort',sort);
   const query=exact?search.replaceAll('"','').trim():search.trim();
   if(query.length===1)return fail(400,'Введи минимум два символа или оставь запрос пустым.');
   if(query)url.searchParams.set('search',exact?'"'+query+'"':query);
-  if(country)url.searchParams.set('countries',country);
+  const countries=country?[country==='UK'?'GB':country]:regions.get(region);
+  for(const code of countries)url.searchParams.append('countries',code);
   if(cursor)url.searchParams.set('cursor',cursor);
   try{
     const response=await fetch(url,{headers:{'X-Tyver-Authorization':key},redirect:'error',signal:AbortSignal.timeout(20000)});

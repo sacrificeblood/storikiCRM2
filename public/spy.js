@@ -44,6 +44,8 @@
     selectVariant();
   };
   el('Variant').onchange=selectVariant;
+  el('Region').onchange=()=>{el('Geo').value='';clearResults();};
+  el('Geo').oninput=()=>{if(el('Geo').value)el('Region').value='';};
   el('Form').oninput=clearResults;
   window.openSpy=async()=>{
     queueNext();
@@ -166,9 +168,8 @@
         cards.push({ad:{...ad,bodies:undefined},text,score,common:common.slice(0,8),count:common.length});
       }
     }
-    cards.sort((a,b)=>b.score-a.score||b.text.length-a.text.length);
+    if(example.size)cards.sort((a,b)=>b.score-a.score);
     for(const story of cards){
-
       const slot=document.createElement('div');
       slot.story=story;slot.className=story.ad.media?.tall?'spy-slot tall':'spy-slot';
       list.append(slot);windowed.observe(slot);
@@ -184,7 +185,7 @@
     }
     view.scrollTop=top-before+list.getBoundingClientRect().height;
     emptyPages=cards.length?0:emptyPages+1;
-    paused=emptyPages>=4;
+    paused=emptyPages>=Number(el('Depth').value);
     el('Status').textContent='Подходящих текстов: '+matched+' · Проверено объявлений: '+scanned+
       (matched>list.childElementCount?' · В ленте последние '+list.childElementCount:'')+
       (!cards.length&&!paused?(cursor?' · Ищем дальше…':' · Конец выдачи.'):'');
@@ -203,7 +204,7 @@
   }
   el('View').addEventListener('scroll',queueNext,{passive:true});
   function resume(){
-    if(paused&&emptyPages>=4){paused=false;emptyPages=0;queueNext();}
+    if(paused&&emptyPages>=Number(el('Depth').value)){paused=false;emptyPages=0;queueNext();}
   }
   el('View').addEventListener('wheel',event=>{if(event.deltaY>0)resume();},{passive:true});
   el('View').addEventListener('touchmove',resume,{passive:true});
@@ -213,7 +214,7 @@
     if(busy)return;
     if(!more){
       clearResults();
-      request={search:el('Query').value.trim(),country:el('Geo').value.trim().toUpperCase(),exact:el('Exact').checked};
+      request={region:el('Region').value,sort:el('Sort').value,search:el('Query').value.trim(),country:el('Geo').value.trim().toUpperCase(),exact:el('Exact').checked};
     }
     const current=request;
     if(!current)return;

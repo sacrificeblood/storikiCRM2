@@ -11,7 +11,7 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   t.mock.method(global,'fetch',async(url,opts)=>{
     called=true;
     assert.equal(url.origin+url.pathname,'https://api.tyver.io/public/v1/creatives/');
-    assert.deepEqual(Object.fromEntries(url.searchParams),{ai_category:'GAMBLING',search:'"test story"',countries:'NL',cursor:'abc'});
+    assert.deepEqual(Object.fromEntries(url.searchParams),{ai_category:'UNCATEGORIZED_GAMBLING',search:'"test story"',countries:'NL',cursor:'abc'});
     assert.equal(opts.headers['X-Tyver-Authorization'],key);
     return {ok:true,json:async()=>({data:{items:[
       {provider_id:'123',media:[{content_type:'video/mp4',url:'https://cdn.tyver.io/test.mp4',compressed_video_image_preview_url:'https://cdn.tyver.io/poster.jpg'}],cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
@@ -39,7 +39,7 @@ test('Spy omits search for blank queries, preserving GEO and pagination',async t
   process.env.TYVER_API_KEY='tyv_mock';
   const requests=[];
   t.mock.method(global,'fetch',async url=>{
-    assert.equal(url.searchParams.get('ai_category'),'GAMBLING');
+    assert.deepEqual(url.searchParams.getAll('ai_category'),['GAMBLING','UNCATEGORIZED_GAMBLING']);
     url.searchParams.delete('ai_category');
     requests.push(Object.fromEntries(url.searchParams));
     return {ok:true,json:async()=>({data:{items:[]}})};
@@ -47,4 +47,25 @@ test('Spy omits search for blank queries, preserving GEO and pagination',async t
   const res={set(){},json(){},status(code){assert.fail(String(code));}};
   for(const body of [{},{search:''},{search:'  ',exact:true,country:'NL',cursor:'next'}])await search({body},res);
   assert.deepEqual(requests,[{},{},{countries:'NL',cursor:'next'}]);
+});
+test('Spy sends region codes, normalizes UK and preserves cursor and sorting',async t=>{
+  const old=process.env.TYVER_API_KEY;
+  t.after(()=>{if(old===undefined)delete process.env.TYVER_API_KEY;else process.env.TYVER_API_KEY=old;});
+  process.env.TYVER_API_KEY='tyv_mock';
+  const queries=[];
+  t.mock.method(global,'fetch',async url=>{
+    queries.push(url.searchParams);
+    return {ok:true,json:async()=>({data:{items:[]}})};
+  });
+  const res={set(){},json(){},status(code){assert.fail(String(code));}};
+  for(const region of ['europe','asia','ca-nz-au','latam','au','ca','nz']){
+    await search({body:{region,cursor:'next',sort:'activity_days_amount'}},res);
+  }
+  await search({body:{country:'UK'}},res);
+  const codes=queries.map(q=>q.getAll('countries'));
+  assert.deepEqual(codes.slice(0,3),[['EUROPE','GB'],['ASIA'],['CA','NZ','AU']]);
+  assert.ok(['BR','MX','AR'].every(c=>codes[3].includes(c)));
+  assert.deepEqual(codes.slice(4),[['AU'],['CA'],['NZ'],['GB']]);
+  assert.equal(queries[0].get('cursor'),'next');
+  assert.equal(queries[0].get('sort'),'activity_days_amount');
 });

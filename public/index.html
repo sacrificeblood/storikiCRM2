@@ -1547,8 +1547,21 @@
         <details id="spyExample" hidden><summary>Посмотреть пример</summary><p dir="auto"></p></details>
         <div id="spyWords"></div><small id="spyLibrary" role="status"></small>
         <form id="spyForm">
-          <div class="spy-grid"><label>Ключевые слова · необязательно<input id="spyQuery" maxlength="240" placeholder="Без ограничения по словам"></label>
-          <label>Страна · необязательно<input id="spyGeo" placeholder="NL" maxlength="2" pattern="[A-Za-z]{2}"></label></div>
+          <div class="spy-grid">
+            <label>Регион<select id="spyRegion">
+              <option value="">Весь мир</option><option value="europe">Европа + Великобритания (UK)</option>
+              <option value="latam">Латинская Америка</option><option value="ca-nz-au">Канада + Новая Зеландия + Австралия</option>
+              <option value="ca">Канада</option><option value="nz">Новая Зеландия</option><option value="au">Австралия</option><option value="asia">Азия</option>
+            </select></label>
+            <label>Одна страна<input id="spyGeo" placeholder="Код, например NL" maxlength="2" pattern="[A-Za-z]{2}"></label>
+          </div>
+          <div class="spy-grid">
+            <label>Сортировка в Tyver<select id="spySort"><option value="creation_time">Сначала новые</option><option value="activity_days_amount">Дольше в открутке</option><option value="impressions_from">Больше показов</option></select></label>
+            <label>Пауза без результатов<select id="spyDepth"><option value="4">После 4 страниц</option><option value="12" selected>После 12 страниц</option><option value="24">После 24 страниц</option></select></label>
+          </div>
+          <small>Каждая страница расходует запрос Tyver. После паузы прокрути вниз для продолжения.</small>
+          <div><label>Ключевые слова · необязательно<input id="spyQuery" maxlength="240" placeholder="Без ограничения по словам"></label>
+          </div>
           <div class="spy-actions"><label><input type="checkbox" id="spyExact"> Точная фраза</label><button class="btn btn-fan" id="spySearch">Найти в Tyver</button></div>
         </form>
         <small>В Tyver отправляются только запрос и фильтры. Сходство считаем в браузере по общим словам с примером.</small>
@@ -1591,8 +1604,8 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="spy.js?v=5"></script>
-<script src="app.js?v=49"></script>
+<script src="spy.js?v=6"></script>
+<script src="app.js?v=50"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>

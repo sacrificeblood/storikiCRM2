@@ -4885,6 +4885,7 @@
     select.replaceChildren(new Option('Без привязки',''));
     for(const doc of state.creativeTextDocs||[]){
       for(const variation of doc.variations||[]){
+        if(isDefaultText(variation))continue;
         select.add(new Option(doc.title+' / '+variation.title,JSON.stringify([doc.id,variation.id])));
       }
     }
@@ -5081,9 +5082,25 @@
   }
   function textDocById(id){ return (state.creativeTextDocs||[]).find(doc=>doc.id===id); }
   function activeTextDoc(){ return textDocById(activeTextDocId) || (state.creativeTextDocs||[])[0] || null; }
+  function isDefaultText(item){
+    return !!item&&(item.isDefault===true||String(item.title||'').trim().toLowerCase()==='default');
+  }
+  function ensureDefaultText(doc){
+    const items=doc.variations||(doc.variations=[]);
+    let item=items.find(v=>isDefaultText(v)&&!v.archivedAt);
+    if(!item){
+      item={id:uid(),title:'Default',content:'',updatedAt:Date.now()};
+      items.unshift(item);
+    }else if(items[0]!==item){
+      items.splice(items.indexOf(item),1);
+      items.unshift(item);
+    }
+    item.isDefault=true;
+    item.parentId='';
+  }
   function activeTextVariation(doc){ return doc && (doc.variations||[]).find(item=>item.id===activeTextVariationId) || (doc&&doc.variations||[]).find(item=>!item.archivedAt) || null; }
   function variationTreeHtml(items,parentId='',depth=0){
-    return items.filter(item=>String(item.parentId||'')===parentId).map(item=>`<div class="creative-text-tree-node" style="--tree-depth:${depth}"><button class="creative-text-variation ${item.id===activeTextVariationId?'active':''}" data-text-variation-id="${item.id}" type="button"><span class="creative-text-tree-icon">▤</span>${escapeHtml(item.title||'Вариация')}</button><button class="creative-text-variation-delete" data-text-action="delete-variation" data-text-variation-id="${item.id}" type="button" title="Удалить вариацию">×</button></div>${variationTreeHtml(items,item.id,depth+1)}`).join('');
+    return items.filter(item=>String(item.parentId||'')===parentId).map(item=>`<div class="creative-text-tree-node" style="--tree-depth:${depth}"><button class="creative-text-variation ${item.id===activeTextVariationId?'active':''}" data-text-variation-id="${item.id}" type="button"><span class="creative-text-tree-icon">▤</span>${escapeHtml(item.title||'Вариация')}</button><button ${isDefaultText(item)?'hidden disabled':''} class="creative-text-variation-delete" data-text-action="delete-variation" data-text-variation-id="${item.id}" type="button" title="Удалить вариацию">×</button></div>${variationTreeHtml(items,item.id,depth+1)}`).join('');
   }
   function renderCreativeTexts(){
     const docs=state.creativeTextDocs||[];
@@ -5092,6 +5109,7 @@
     const filteredDocs=docs.filter(item=>!dateFilter||textDocDateKey(item.createdAt)===dateFilter).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
     const doc=activeTextDoc();
     if(doc) activeTextDocId=doc.id;
+    if(doc&&creativeTextMode==='editor')ensureDefaultText(doc);
     const variation=activeTextVariation(doc);
     if(variation) activeTextVariationId=variation.id;
     const docTitle=document.getElementById('creativeTextDocTitle');
@@ -5099,7 +5117,7 @@
     docTitle.disabled=!doc;
     document.getElementById('deleteCreativeTextDocBtn').disabled=!doc;
     document.getElementById('addCreativeTextVariationBtn').disabled=!doc;
-    document.getElementById('addCreativeTextChildBtn').disabled=!variation;
+    document.getElementById('addCreativeTextChildBtn').disabled=!variation||isDefaultText(variation);
     document.getElementById('creativeTextLibrary').style.display=creativeTextMode==='library'?'block':'none';
     document.getElementById('creativeTextWorkspace').style.display=creativeTextMode==='editor'&&doc?'block':'none';
     document.getElementById('creativeTextDocList').innerHTML=filteredDocs.length
@@ -5127,20 +5145,20 @@
       document.getElementById('creativeTextVariationList').appendChild(archive);
     }
     const archiveToggle=document.getElementById('archiveStoryVariation');
-    archiveToggle.disabled=!variation;
+    archiveToggle.disabled=!variation||isDefaultText(variation);
     archiveToggle.textContent=variation?.archivedAt?'Вернуть из архива':'В архив';
     document.getElementById('openStoryLinks').disabled=!variation;
     document.getElementById('pullStoryLink').disabled=!variation;
     const editor=document.getElementById('creativeTextEditor');
     renderStoryBuilder();
-    editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="Вставь сюда текст для крео…">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">Сохраняется автоматически в базе</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
+    editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" ${isDefaultText(variation)?'readonly':''} value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="${isDefaultText(variation)?'Вставь оригинал на своём языке. Ссылки здесь не создаются.':'Вставь сюда текст для крео…'}">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">${isDefaultText(variation)?'Оригинал · без ссылок · ':''}Сохраняется автоматически в базе</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
   }
   function addNamedVariations(doc,input){
     const seen=new Set(doc.variations.map(item=>item.title.trim().toLowerCase()));
     const added=[];
     for(const value of input.split(/[,;\n]+/)){
       const title=value.trim(),key=title.toLowerCase();
-      if(!title||seen.has(key))continue;
+      if(!title||key==='default'||seen.has(key))continue;
       seen.add(key);
       added.push({id:uid(),title,content:'',updatedAt:Date.now()});
     }
@@ -5162,12 +5180,10 @@
     const input=document.getElementById('newCreativeTextDocName');
     const title=input.value.trim();
     if(!title){ showToast('Сначала дай название файлу'); input.focus(); return; }
-    const doc={id:uid(),title,createdAt:Date.now(),variations:[{id:uid(),title:'Вариация 1',content:'',updatedAt:Date.now()}]};
+    const doc={id:uid(),title,createdAt:Date.now(),variations:[]};
+    ensureDefaultText(doc);
     const names=document.getElementById('initialVariations');
-    if(names.value.trim()){
-      const draft={variations:[]};
-      if(addNamedVariations(draft,names.value).length)doc.variations=draft.variations;
-    }
+    addNamedVariations(doc,names.value);
     names.value='';
     state.creativeTextDocs.push(doc); activeTextDocId=doc.id; activeTextVariationId=doc.variations[0].id; creativeTextMode='editor'; input.value=''; saveState(true); renderCreativeTexts();
   }
@@ -5201,7 +5217,7 @@
     const doc=activeTextDoc(); if(!doc) return;
     if(btn.dataset.textAction==='delete-variation'){
       const item=(doc.variations||[]).find(entry=>entry.id===btn.dataset.textVariationId);
-      if(!item || !confirm(`Удалить «${item.title||'Вариация'}»?`)) return;
+      if(!item || isDefaultText(item) || !confirm(`Удалить «${item.title||'Вариация'}»?`)) return;
       const removeIds=new Set([item.id]);
       let changed=true;
       while(changed){ changed=false; doc.variations.forEach(entry=>{ if(removeIds.has(entry.parentId) && !removeIds.has(entry.id)){ removeIds.add(entry.id); changed=true; } }); }
@@ -5212,8 +5228,11 @@
   document.getElementById('creativeTextEditor').addEventListener('input',event=>{
     const field=event.target.dataset.textEdit; if(!field) return;
     const item=activeTextVariation(activeTextDoc()); if(!item) return;
+    if(field==='title'&&(isDefaultText(item)||event.target.value.trim().toLowerCase()==='default')){
+      event.target.value=item.title;showToast('Default зарезервирован для оригинала');return;
+    }
     item[field]=event.target.value; item.updatedAt=Date.now();
-    if(field==='content'&&storyMacro().test(item.content)){
+    if(field==='content'&&!isDefaultText(item)&&storyMacro().test(item.content)){
       const doc=activeTextDoc(),link=storyIndex(doc).get(storyGeo(item.title));
       if(link?.url)applyStoryUrl(doc,item,link.url);
     }
@@ -5296,7 +5315,7 @@
     panel.hidden=creativeTextMode!=='editor'||!variation||(window.currentUser?.role!=='admin'&&window.currentUser?.permissions?.creatives===false);
     if(panel.hidden)return;
     const ref=JSON.stringify([doc.id,variation.id]);
-    document.getElementById('storyBuilderGeos').value=doc.variations.filter(item=>!item.archivedAt).map(item=>item.title).join(', ');
+    document.getElementById('storyBuilderGeos').value=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt).map(item=>item.title).join(', ');
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     const reset=panel.dataset.story!==ref;
     if(reset){
@@ -5331,7 +5350,7 @@
     if(!doc||!variation)return;
     const field=id=>document.getElementById(id).value.trim();
     const name=field('storyBuilderName');
-    const variants=doc.variations.filter(item=>!item.archivedAt&&item.title.trim());
+    const variants=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt&&item.title.trim());
     const existing=storyIndex(doc),pending=[],jobs=[];
     let reused=0,changed=false;
     for(const geo of new Set(variants.map(item=>storyGeo(item.title)))){
@@ -5344,7 +5363,7 @@
     }
     if(changed)saveState(true);
     if(!pending.length&&!jobs.length){
-      message.textContent=reused?'Уже есть ссылок: '+reused+'. Дубли не созданы.':'Нет активных GEO.';
+      message.textContent=reused?'Уже есть ссылок: '+reused+'. Дубли не созданы.':'Добавь вариации GEO. Default хранит оригинал без ссылок.';
       return;
     }
     if(pending.length){
@@ -5425,6 +5444,7 @@
   }
   function storyMacro(){return /\{\{[ \t]*link[ \t]*\}\}/gi;}
   function applyStoryUrl(doc,item,url){
+    if(isDefaultText(item))return false;
     const before=item.content||'';
     const after=before.replace(storyMacro(),()=>url);
     if(before===after)return false;
@@ -5476,6 +5496,7 @@
   document.getElementById('archiveStoryVariation').addEventListener('click',()=>{
     const variation=activeTextVariation(activeTextDoc());
     if(!variation)return;
+    if(isDefaultText(variation))return;
     variation.archivedAt=variation.archivedAt?null:Date.now();
     if(variation.archivedAt)activeTextVariationId=null;
     saveState(true);renderCreativeTexts();
@@ -5494,7 +5515,7 @@
     let updated=0,withoutMacro=0;
     const missing=new Set();
     for(const item of doc.variations){
-      if(item.archivedAt)continue;
+      if(item.archivedAt||isDefaultText(item))continue;
       if(!storyMacro().test(item.content||'')){withoutMacro++;continue;}
       const geo=storyGeo(item.title);
       const candidates=fallback.get(geo);
