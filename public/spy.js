@@ -374,7 +374,33 @@
   }
   let dirty=false;
   const ranked=new WeakMap();
-  let renderId=0;
+  let renderId=0,showingNearby=false;
+  async function nearbyStories(number,token){
+    const neighbors=[...pages.keys()].filter(n=>n!==number).sort((a,b)=>Math.abs(a-number)-Math.abs(b-number));
+    for(const n of neighbors){
+      const data=pages.get(n);
+      const source=reference;
+      const cached=ranked.get(data);
+      const result=cached?.reference===source?cached.result:await rankPage(data.items);
+      if(token!==renderId||!request||source!==reference)return;
+      ranked.set(data,{reference:source,result});
+      if(!result.cards.length)continue;
+      showingNearby=true;
+      const list=el('Results');
+      const notice=button('На странице '+number+' совпадений нет. Ниже — сохранённые истории со страницы '+n+' · Перейти →',()=>search(n));
+      notice.style.whiteSpace='normal';
+      el('Status').replaceChildren(notice);
+      for(const row of result.cards.slice(0,12)){
+        const ad=data.items[row.index];
+        const slot=document.createElement('div');
+        slot.story={...row,ad:{...ad,bodies:undefined},text:ad.bodies[row.variant].trim()};
+        slot.className=ad.media?.tall?'spy-slot tall':'spy-slot';
+        list.append(slot);windowed.observe(slot);
+      }
+      el('More').textContent=cursor?'Прокрути вниз для продолжения поиска.':'Конец выдачи.';
+      return;
+    }
+  }
   async function displayPage(number,data,append,restore=false){
     const current=request,token=++renderId;
     let ranking=ranked.get(data);
@@ -385,7 +411,8 @@
       ranking={reference:source,result};
       ranked.set(data,ranking);
     }
-    if(!append){
+    if(!append||showingNearby){
+      showingNearby=false;
       windowed.disconnect();
       for(const slot of el('Results').children)release(slot);
       el('Results').replaceChildren();
@@ -411,7 +438,9 @@
     }
     el('Prev').disabled=page===1;el('Next').disabled=!cursor;
     el('Saved').textContent=restore?'Восстановлено без запроса к Tyver':'';
-    if(!append&&!el('View').hidden)el('Pages').scrollIntoView({block:'start'});
+    if(!append&&!el('View').hidden)el('Status').scrollIntoView({block:'start'});
+    if(!matched&&(restore||paused||!cursor))await nearbyStories(number,token);
+    if(token!==renderId||current!==request)return;
     if(!restore){
       savePage();
       if(emptyPages>0&&!paused&&cursor){armed=true;queueNext();}
