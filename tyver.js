@@ -5,27 +5,27 @@ const regions=new Map([
 ]);
 const sorts=new Set(['creation_time','activity_days_amount','impressions_from']);
 function mediaUrl(raw){
-  if(!raw)return '';
+  if(typeof raw!=='string'||!raw)return '';
   try{
-    const url=new URL(raw);
-    if(url.protocol==='https:'&&!url.username&&!url.password&&
-      /(^|\.)(tyver\.io|amazonaws\.com|cloudfront\.net)$/.test(url.hostname))return url.href;
+    const url=new URL(raw.startsWith('//')?'https:'+raw:raw);
+    if(url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&
+      url.hostname.includes('.')&&!/^(?:[\d.]+|.*\.(?:local|internal|localhost))$/.test(url.hostname))return url.href;
   }catch{}
   return '';
 }
 function preview(items){
-  for(const item of items||[]){
+  const slides=[];
+  for(const item of (Array.isArray(items)?items:[])){
+    if(!item)continue;
     const tall=item.dimensions?.height>item.dimensions?.width*1.25;
-    const video=mediaUrl(item.compressed_video_image_preview_url)||mediaUrl(item.video_image_preview_url);
     const url=mediaUrl(item.url);
-    if(video||/^video/i.test(item.content_type)){
-      if(video||url)return {poster:video,video:url,tall,duration:item.duration};
-    }else{
-      const poster=mediaUrl(item.compressed_image_url)||url;
-      if(poster)return {poster,tall};
-    }
+    const video=/^video/i.test(item.content_type)||/\.(mp4|webm|mov)(?:\?|$)/i.test(url)||item.video_image_preview_url||item.compressed_video_image_preview_url;
+    const sources=[item.compressed_video_image_preview_url,item.video_image_preview_url,item.compressed_image_url,!video&&url].map(mediaUrl).filter(Boolean);
+    const posters=[...new Set(sources)];
+    if(posters.length||video&&url)slides.push({poster:posters[0]||'',posters,video:video?url:'',tall,duration:item.duration});
+    if(slides.length===10)break;
   }
-  return null;
+  return slides.length?{...slides[0],slides}:null;
 }
 function hasButton(ad){
   return typeof ad.cta==='string'&&ad.cta.trim()&&!/^no[ _-]*button$/i.test(ad.cta.trim());
@@ -62,7 +62,9 @@ module.exports=async function searchTyver(req,res){
     const {data}=await response.json();
     if(!Array.isArray(data?.items))return fail(502,'Неизвестный формат ответа Tyver.');
     res.json({cursor:data.cursor||'',scanned:data.items.length,items:data.items.filter(hasButton).map(ad=>({
-      cta:ad.cta.trim(),media:preview(ad.media),
+      cta:ad.cta.trim(),media:preview(ad.media?.length?ad.media:ad.media_data),
+      days:ad.activity_days_amount,impressions:ad.impressions,
+      gambling:(ad.verticals||[]).includes('GAMBLING'),
       id:String(ad.provider_id),page:ad.provider_page_name,countries:ad.countries||[],
       bodies:(ad.bodies||[]).filter(longStory),
       active:ad.is_active,date:ad.last_active_date

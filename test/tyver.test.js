@@ -14,7 +14,7 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
     assert.deepEqual(Object.fromEntries(url.searchParams),{ai_category:'UNCATEGORIZED_GAMBLING',search:'"test story"',countries:'NL',cursor:'abc'});
     assert.equal(opts.headers['X-Tyver-Authorization'],key);
     return {ok:true,json:async()=>({data:{items:[
-      {provider_id:'123',media:[{content_type:'video/mp4',url:'https://cdn.tyver.io/test.mp4',compressed_video_image_preview_url:'https://cdn.tyver.io/poster.jpg'}],cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
+      {provider_id:'123',media:[{content_type:'video/mp4',url:'https://cdn.tyver.io/test.mp4',compressed_video_image_preview_url:'https://cdn.tyver.io/poster.jpg'},{compressed_image_url:'https://example.org/photo.webp',url:'https://example.org/photo.jpg'},{url:'javascript:void(0)'}],cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
       ...['No Button','NO_BUTTON',null,' ','Shop Now'].map(cta=>({cta,bodies:[cta==='Shop Now'?story.slice(1):story]}))
     ]}})};
   });
@@ -27,7 +27,9 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   await search({body:{key:'tyv_ignored',search:'test story',country:'NL',cursor:'abc',exact:true,example:'private'}},res);
   assert.equal(called,true);
   assert.equal(data.items.length,1);
-  assert.deepEqual(data.items[0].media,{tall:false,duration:undefined,poster:'https://cdn.tyver.io/poster.jpg',video:'https://cdn.tyver.io/test.mp4'});
+  assert.equal(data.items[0].media.poster,'https://cdn.tyver.io/poster.jpg');
+  assert.equal(data.items[0].media.video,'https://cdn.tyver.io/test.mp4');
+  assert.deepEqual(data.items[0].media.slides[1].posters,['https://example.org/photo.webp','https://example.org/photo.jpg']);
   assert.equal(data.scanned,6);
   assert.deepEqual(data.items[0].bodies,[story]);
   assert.equal(data.items[0].target_url,undefined);

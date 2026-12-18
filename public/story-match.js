@@ -1,0 +1,49 @@
+(function(root){
+  const currency=/(?:\p{Sc}|\b(?:usd|eur|gbp|pln|ron|cad|aud|nzd|mxn|brl|inr|php|pkr|bdt|rupiah|rupees?|reais|pesos?|euros?|dollars?|lei|złoty\p{L}*)\b|zł|евро|рубл|грив|доллар|деньг|money|pieniądz|dinero|dinheiro|Geld)/iu;
+  const sum=/(?:\p{Sc}\s*\d|\d[\d.,\s]*\s*(?:\p{Sc}|zł|euro|usd|gbp|eur|руб|pln|pesos|lei|rupee)|\d{1,3}[ ,.\u00a0]\d{3}(?!\d)|\d{4,7}(?!\d))/iu;
+  const game=/casino|casinò|kasyn|kasino|สล็อต|カジノ|카지노|казино|казиното|спин[ыаов]|джекпот|слот[ыаов]|рулетк|jackpot|\bslots?\b|\bspins?\b|aposta|tragamonedas|ruleta|roulette|roleta|plinko|aviator|chicken road|🎰|🎲|🃏|کازینو|ক্যাসিনো|जैकपॉट/iu;
+  const payout=/withdraw|cash.?out|winnings|\bwon\b|выигр|вывел|выплат|wygra|wypłac|auszahl|gewonn|gagné|ganhei|gané|saquei|câștig|vincita|vinto|výhr|nyert|uitbet|gewonnen|جیت|জিত|जीत/iu;
+  function features(raw){
+    const text=raw.normalize('NFKC').toLowerCase().replace(/https?:\/\/\S+|\{\{.*?\}\}|\S+@\S+/gu,' ');
+    const tokens=(text.match(/[\p{L}\p{M}]{2,}/gu)||[]).slice(0,1000);
+    const phrases=new Set();
+    for(let i=2;i<tokens.length;i++){
+      const phrase=tokens.slice(i-2,i+1).join(' ');
+      if(phrase.length>=15)phrases.add(phrase);
+    }
+    const emoji=new Map();
+    for(const e of text.match(/\p{Extended_Pictographic}/gu)||[])emoji.set(e,(emoji.get(e)||0)+1);
+    const amounts=new Set((text.match(/\d{1,3}(?:[ ,.\u00a0]\d{3})+|\d{3,8}/gu)||[]).map(n=>n.replace(/\D/g,'')));
+    return {phrases,amounts,emoji,money:currency.test(text),sum:sum.test(text),game:game.test(text),payout:payout.test(text)};
+  }
+  function profile(texts){
+    const phrases=new Set(),emoji=new Map();
+    const amounts=new Set();
+    let count=0;
+    for(const text of new Set(texts)){
+      if(!text?.trim())continue;
+      const f=features(text);count++;
+      if(f.money)for(const amount of f.amounts)amounts.add(amount);
+      for(const phrase of f.phrases)if(phrases.size<60000)phrases.add(phrase);
+      for(const [e,n] of f.emoji)emoji.set(e,(emoji.get(e)||0)+n);
+    }
+    return {count,phrases,emoji,amounts};
+  }
+  function match(text,base,ad){
+    const f=features(text),reasons=[];
+    let shared=0;
+    for(const p of f.phrases)if(base.phrases.has(p))shared++;
+    const common=[...f.emoji.keys()].filter(e=>base.emoji.has(e));
+    const repeat=common.some(e=>base.emoji.get(e)>1||f.emoji.get(e)>1);
+    const category=ad.gambling===true;
+    const points=(ok,n,label)=>{if(ok)reasons.push(label);return ok?n:0;};
+    const score=points(f.game,4,'игра')+points(f.payout,2,'выигрыш или вывод')+
+      points(category,1,'категория Tyver')+points(f.money,2,'деньги')+points(f.sum,1,'сумма')+
+      points(f.money&&[...f.amounts].some(a=>base.amounts.has(a)),2,'совпала сумма')+
+      points(common.length,repeat?2:1,(repeat?'повторяются ':'совпали ')+common.slice(0,5).join(' '))+
+      points(shared,Math.min(6,shared*2),'совпадений фраз: '+shared);
+    const relevant=(f.game||f.payout||(category&&shared>=2))&&score>=6;
+    return {score,reasons,relevant};
+  }
+  root.storyMatch={profile,match};
+})(globalThis);

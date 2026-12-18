@@ -1036,6 +1036,11 @@ app.get('/people.html', (req,res,next)=>{
 });
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
+    if(filePath.endsWith('index.html')){
+      // Tyver returns signed URLs from multiple CDNs. Only allow image and media loads.
+      const policy=res.getHeader('Content-Security-Policy');
+      res.setHeader('Content-Security-Policy',policy.replace(/img-src [^;]+; media-src [^;]+;/,"img-src 'self' data: blob: https:; media-src 'self' https:;"));
+    }
     if (filePath.endsWith('index.html') || filePath.endsWith('app.js') || filePath.endsWith('storage-shim.js')) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     }

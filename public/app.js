@@ -5634,7 +5634,7 @@
     currentView='spy';
     hideAllViews();setActiveTab('tabSpyBtn');
     document.getElementById('spyView').hidden=false;
-    window.openSpy();
+    window.openSpy(state.creativeTextDocs||[]);
   });
   document.getElementById('tabDatabaseBtn').addEventListener('click',()=>{
     currentView='database';

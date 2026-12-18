@@ -10,6 +10,7 @@
     for(const word of words(text))map.set(word,(map.get(word)||0)+1);
     return map;
   }
+  let personal=storyMatch.profile([]),reference=personal;
   let docs=[],example=new Map(),matched=0,cursor='',request=null,loading=false,busy=false,scanned=0;
   function button(label,action){
     const b=document.createElement('button');
@@ -19,6 +20,7 @@
     const variant=docs[el('Doc').value]?.variations[el('Variant').value];
     const body=variant?.content||'';
     example=frequencies(body);
+    reference=body?storyMatch.profile([body]):personal;
     el('Example').hidden=!body;
     el('Example').querySelector('p').textContent=body;
     el('Words').replaceChildren();
@@ -35,7 +37,7 @@
     clearTimeout(timer);emptyPages=0;paused=false;
     windowed.disconnect();
     for(const slot of el('Results').children)release(slot);
-    scanned=matched=0;request=null;cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
+    noMedia=filtered=scanned=matched=0;request=null;cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
   }
   el('Doc').onchange=()=>{
     const variants=docs[el('Doc').value]?.variations||[];
@@ -47,7 +49,10 @@
   el('Region').onchange=()=>{el('Geo').value='';clearResults();};
   el('Geo').oninput=()=>{if(el('Geo').value)el('Region').value='';};
   el('Form').oninput=clearResults;
-  window.openSpy=async()=>{
+  window.openSpy=async(own=[])=>{
+    personal=storyMatch.profile(own.flatMap(doc=>doc.variations.filter(v=>!v.archivedAt).map(v=>v.content)));
+    if(!example.size)reference=personal;
+    el('Profile').textContent='Мои тексты · '+personal.count;
     queueNext();
     if(loading)return;
     loading=true;
@@ -58,7 +63,12 @@
       const old=docs[el('Doc').value];
       const previous=old?.variations[el('Variant').value];
       docs=data.documents;
-      el('Doc').replaceChildren(new Option('Без примера',''),...docs.map((d,i)=>new Option(d.title+' · '+d.author,String(i))));
+      if(!personal.count){
+        personal=storyMatch.profile(docs.filter(doc=>!doc.archived).flatMap(doc=>doc.variations.filter(v=>!v.archived).map(v=>v.content)));
+        if(!example.size)reference=personal;
+        el('Profile').textContent='Data Base · '+personal.count;
+      }
+      el('Doc').replaceChildren(new Option('Автоматически',''),...docs.map((d,i)=>new Option(d.title+' · '+d.author,String(i))));
       const index=docs.findIndex(d=>d.id===old?.id);
       if(index>=0)el('Doc').value=String(index);
       if(old&&(index<0||docs[index].variations[el('Variant').value]?.content!==previous?.content))el('Doc').onchange();
@@ -69,6 +79,7 @@
   function release(slot){
     const video=slot.querySelector('video');
     if(video){video.pause();video.removeAttribute('src');video.load();}
+    for(const image of slot.querySelectorAll('img')){image.onerror=null;image.removeAttribute('src');}
     slot.replaceChildren();
   }
   const windowed=new IntersectionObserver(entries=>{
@@ -94,7 +105,7 @@
     }
     return nav;
   }
-  function showStory({ad,text,count,common}){
+  function showStory({ad,text,count,common,reasons}){
     const top=sourceLinks(ad);
     top.append(button('Закрыть',()=>dialog.close()));
     const title=document.createElement('strong');
@@ -105,49 +116,71 @@
       catch{copy.textContent='Выдели текст вручную';}
     });
     dialog.replaceChildren(top,title);
-    if(ad.media?.video){
-      const video=document.createElement('video');
-      video.controls=true;video.playsInline=true;video.preload='metadata';
-      if(ad.media.poster)video.poster=ad.media.poster;
-      video.src=ad.media.video;dialog.append(video);
-    }else if(ad.media?.poster){
-      const image=new Image();image.src=ad.media.poster;image.alt='Креатив';dialog.append(image);
+    if(ad.media){
+      const viewer=document.createElement('div');viewer.className='spy-viewer';
+      dialog.append(viewer);mountMedia(viewer,ad,true);
     }
+    const explanation=document.createElement('small');
+    explanation.textContent=reasons.join(' · ');dialog.append(explanation);
     if(example.size){
       const why=document.createElement('small');
       why.textContent='Общих слов: '+count+' · '+common.join(', ');dialog.append(why);
     }
     dialog.append(copy,body);dialog.showModal();dialog.scrollTop=0;
   }
+  function mountMedia(container,ad,detail=false){
+    const slides=ad.media?.slides?.length?ad.media.slides:[ad.media];
+    let i=0,revision=0;
+    const stage=document.createElement('div');stage.className='spy-stage';
+    const label=document.createElement('span');label.className='spy-label';
+    container.append(stage,label);
+    function paint(attempt=0){
+      const generation=++revision;
+      release(stage);stage.classList.remove('spy-unavailable');
+      const media=slides[i],urls=[...(media?.posters||[media?.poster].filter(Boolean))];
+      const seconds=Math.round(media?.duration||0);
+      label.textContent=[slides.length>1?(i+1)+'/'+slides.length:'',media?.video?(seconds?'▶ '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'▶ Видео'):''].filter(Boolean).join(' · ');
+      label.hidden=!label.textContent;
+      function failed(){
+        if(generation!==revision||!container.isConnected)return;
+        if(attempt+1<slides.length){i=(i+1)%slides.length;paint(attempt+1);return;}
+        stage.textContent='Медиа недоступно';
+        stage.classList.add('spy-unavailable');
+      }
+      function next(){
+        if(generation!==revision)return;
+        if(urls.length){
+          const image=new Image();image.alt='Креатив';image.referrerPolicy='no-referrer';image.decoding='async';
+          image.onerror=()=>{image.remove();if(container.isConnected)next();};
+          image.src=urls.shift();stage.append(image);return;
+        }
+        if(media?.video&&!detail)return play(false);
+        failed();
+      }
+      function play(controls){
+        const video=document.createElement('video');
+        video.muted=!controls;video.playsInline=true;video.controls=controls;
+        video.preload=controls?'metadata':'auto';
+        video.onerror=()=>{if(video.hasAttribute('src')){video.remove();if(controls)next();else failed();}};
+        video.src=media.video+(controls?'':'#t=0.1');stage.append(video);
+      }
+      if(detail&&media?.video)play(true);else next();
+    }
+    if(detail&&slides.length>1){
+      const change=delta=>{i=(i+delta+slides.length)%slides.length;paint();};
+      container.append(button('← Назад',()=>change(-1)),button('Далее →',()=>change(1)));
+    }
+    paint();
+  }
   function makeCard(story){
-    const {ad,text}=story,media=ad.media;
+    const {ad}=story;
     const tile=document.createElement('article');
     const open=button('',()=>showStory(story));
     open.className='spy-photo';
     open.setAttribute('aria-label','Открыть креатив · '+(ad.page||ad.id));
-    const fallback=()=>{
-      const label=document.createElement('span');label.className='spy-no-image';
-      label.textContent=text.slice(0,110)+'…';open.prepend(label);
-    };
-    const firstFrame=()=>{
-      if(!media?.video)return fallback();
-      const video=document.createElement('video');
-      video.muted=true;video.playsInline=true;video.preload='metadata';
-      video.onerror=()=>{if(video.hasAttribute('src')){video.remove();fallback();}};
-      video.src=media.video+'#t=0.1';open.prepend(video);
-    };
-    if(media?.poster){
-      const image=new Image();image.alt='';image.referrerPolicy='no-referrer';image.decoding='async';
-      image.onerror=()=>{image.remove();if(open.isConnected)firstFrame();};
-      image.src=media.poster;open.append(image);
-    }else firstFrame();
-    if(media?.video){
-      const badge=document.createElement('span'),seconds=Math.round(media.duration||0);
-      badge.textContent=seconds?'▶ '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'▶ Видео';
-      open.append(badge);
-    }
+    mountMedia(open,ad);
     const geo=document.createElement('strong');
-    geo.textContent=ad.countries.slice(0,3).join(' · ')||ad.page||'Текст';
+    geo.textContent=[ad.countries.slice(0,2).join(' '),ad.days?ad.days+' дн.':'',ad.impressions?'◉ '+Number(ad.impressions).toLocaleString('ru'):''].filter(Boolean).join(' · ')||'Текст';
     open.append(geo);
     tile.append(open,sourceLinks(ad));
     return tile;
@@ -157,18 +190,21 @@
     const seen=new Set(Array.from(list.children,slot=>slot.story.ad.id+":"+slot.story.text));
     const cards=[];
     for(const ad of results){
+      if(!ad.media){noMedia++;continue;}
       for(const body of ad.bodies){
         const text=body.trim();
         const key=ad.id+':'+text;
         if(Array.from(text).length<1000||seen.has(key))continue;
         seen.add(key);
+        const match=storyMatch.match(text,reference,ad);
+        if(el('Strict').checked&&!match.relevant){filtered++;continue;}
         const dict=example.size?frequencies(text):new Map();
         const common=[...dict.keys()].filter(w=>example.has(w));
-        const score=common.length/Math.sqrt((example.size||1)*(dict.size||1));
-        cards.push({ad:{...ad,bodies:undefined},text,score,common:common.slice(0,8),count:common.length});
+        const score=match.score+10*common.length/Math.sqrt((example.size||1)*(dict.size||1));
+        cards.push({reasons:match.reasons,ad:{...ad,bodies:undefined},text,score,common:common.slice(0,8),count:common.length});
       }
     }
-    if(example.size)cards.sort((a,b)=>b.score-a.score);
+    cards.sort((a,b)=>b.score-a.score);
     for(const story of cards){
       const slot=document.createElement('div');
       slot.story=story;slot.className=story.ad.media?.tall?'spy-slot tall':'spy-slot';
@@ -187,12 +223,14 @@
     emptyPages=cards.length?0:emptyPages+1;
     paused=emptyPages>=Number(el('Depth').value);
     el('Status').textContent='Подходящих текстов: '+matched+' · Проверено объявлений: '+scanned+
+      (filtered?' · Отсеяно по тексту: '+filtered:'')+(noMedia?' · Без медиа: '+noMedia:'')+
       (matched>list.childElementCount?' · В ленте последние '+list.childElementCount:'')+
       (!cards.length&&!paused?(cursor?' · Ищем дальше…':' · Конец выдачи.'):'');
     el('More').hidden=!cursor;
     el('More').textContent=paused?'Нет новых историй. Прокрути вниз для продолжения.':'';
     queueNext();
   }
+  let noMedia=0,filtered=0;
   let timer,emptyPages=0,paused=false;
   function queueNext(){
     clearTimeout(timer);
