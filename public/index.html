@@ -1112,7 +1112,7 @@
 .story-archive summary{cursor:pointer;font-weight:700}
 .story-archive pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ui-text)}
 #openCreativeTextArchiveBtn[hidden],#creativeTextArchive[hidden],#storyBuilder[hidden],#storyReview[hidden]{display:none!important}
-#linkBuilderView .lb-template-card{display:none!important}
+
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="/workspace.css?v=3">
@@ -1443,9 +1443,9 @@
           </div>
         </details>
         <section class="lb-template-card">
-          <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
+          <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Создать крео и ссылки</h3><p>Укажи нейминг и GEO. Готовые ссылки можно подтянуть в текст позже.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
-            <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
+            <label class="lb-template-variation">Нейминг крео<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
             <label>Сторик и вариация<select id="lbStory"></select></label>
             <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
             <button type="button" class="btn btn-ghost" data-refresh-dub>Обновить домены Dub</button>
@@ -1531,7 +1531,7 @@
             <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
           </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки для файла</button><p id="storyBuilderMessage" role="status"></p></section>
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
-          <label>{{link}}<input id="storyMacroUrl" readonly></label><div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
+          <label>{{link}}<input id="storyMacroUrl" readonly></label><label>Ссылка из справочника <select id="storySavedLink"></select></label><button class="btn btn-ghost" id="attachStorySavedLink" type="button">Подтянуть выбранную</button><div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
           <button type="button" class="btn btn-ghost" id="insertStoryLink">Подтянуть {{link}}</button>
           <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></dialog></article></div>
       </section>
@@ -1572,7 +1572,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=1"></script>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>
