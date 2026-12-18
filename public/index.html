@@ -1514,7 +1514,7 @@
             <nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav>
           </aside>
           <article class="document-paper">
-            <div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть {{link}}</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
+            <div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть {{link}}</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
             <div id="creativeTextEditor" class="document-editor"></div>
             <dialog id="variationDialog" class="crm-dialog">
               <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
@@ -1533,10 +1533,7 @@
             <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
             <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
           </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки для файла</button><p id="storyBuilderMessage" role="status"></p></section>
-          <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
-          <label>{{link}}<input id="storyMacroUrl" readonly></label><label>Ссылка из справочника <select id="storySavedLink"></select></label><button class="btn btn-ghost" id="attachStorySavedLink" type="button">Подтянуть выбранную</button><div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
-          <button type="button" class="btn btn-ghost" id="insertStoryLink">Подтянуть {{link}}</button>
-          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></dialog></article></div>
+          </dialog></article></div>
       </section>
     </div>
 
@@ -1575,7 +1572,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>
