@@ -1107,7 +1107,8 @@
 .story-builder,#storyReview,.story-archive{margin-top:16px;padding:18px;border:1px solid var(--ui-border);border-radius:12px;background:var(--ui-panel);color:var(--ui-text)}
 .story-builder h3,#storyReview h3,.story-archive h3{margin:0 0 14px;font-size:16px}
 .story-builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
-.story-builder-grid label{display:grid;gap:6px;min-width:0;color:var(--ui-muted);font-size:11px;font-weight:700}
+#storyBuilder .story-builder-grid label:nth-of-type(3){grid-column:1/-1}
+.story-builder-grid label{display:grid;align-content:start;gap:6px;min-width:0;color:var(--ui-muted);font-size:11px;font-weight:700}
 .story-builder-grid input,.story-builder-grid select,#storyReview select,#storyReview textarea{width:100%;min-width:0;box-sizing:border-box;padding:9px 11px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-bg);color:var(--ui-text)}
 .story-archive-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .story-archive details{margin-top:10px;padding:12px;border:1px solid var(--ui-border);border-radius:9px}
@@ -1525,11 +1526,11 @@
           <dialog id="storyLinksDrawer"><div class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></div><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
-            <label>GEO<input id="storyBuilderGeos" readonly></label>
-            <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
-            <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
+            <label>GEO из вариаций<input id="storyBuilderGeos" readonly></label>
+            <label>Баер · заполняет sub9 и пиксель<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7228"></label><datalist id="storyBuilderSub9Options"></datalist>
-            <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Основной пиксель баера"></label><datalist id="storyBuilderPixels"></datalist>
+            <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Выбери или введи ID" aria-describedby="storyPixelHint"><span id="storyPixelHint" aria-live="polite"></span></label><datalist id="storyBuilderPixels"></datalist>
+            <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
             <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
           </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки для файла</button><p id="storyBuilderMessage" role="status"></p></section>
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
@@ -1574,7 +1575,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>
