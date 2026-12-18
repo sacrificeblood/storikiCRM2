@@ -1500,13 +1500,13 @@
         <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><div id="creativeTextEditor" class="creative-text-editor"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
-            <label>GEO через запятую<input id="storyBuilderGeos" placeholder="NL, BG"></label>
+            <label>GEO<input id="storyBuilderGeos" placeholder="NL или NL, BG"></label>
             <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
             <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7228"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" placeholder="необязательно"></label><datalist id="storyBuilderPixels"></datalist>
             <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
-          </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки</button><p id="storyBuilderMessage" role="status"></p></section>
+          </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать массово</button> <button class="btn btn-ghost" id="createSingleStoryLinkBtn" type="button">Создать одну</button><p id="storyBuilderMessage" role="status"></p></section>
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
           <div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
           <button type="button" class="btn btn-ghost" id="insertStoryLink">Вставить {{link}}</button>
@@ -1536,7 +1536,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>

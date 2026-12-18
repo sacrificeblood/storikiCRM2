@@ -5277,11 +5277,16 @@
     const pixel=buyerPixel(event.target.value);
     if(pixel)document.getElementById('storyBuilderPixel').value=pixel;
   });
-  document.getElementById('createStoryLinksBtn').addEventListener('click',async()=>{
+  async function createStoryLinks(single){
     const doc=activeTextDoc(),variation=activeTextVariation(doc),message=document.getElementById('storyBuilderMessage');
     if(!doc||!variation)return;
     const field=id=>document.getElementById(id).value.trim();
-    const name=field('storyBuilderName'),geos=[...new Set(field('storyBuilderGeos').split(/[,;\s]+/).map(value=>value.toUpperCase()).filter(Boolean))];
+    const name=field('storyBuilderName'),requestedGeos=[...new Set(field('storyBuilderGeos').split(/[,;\s]+/).map(value=>value.toUpperCase()).filter(Boolean))];
+    if(single&&requestedGeos.length!==1){message.textContent='Для одной ссылки укажи один GEO.';return;}
+    const existing=new Set(linksForStory(doc,variation).filter(item=>item.target||item.url).map(item=>String(item.geo||'').trim().toUpperCase()));
+    const geos=single?requestedGeos:requestedGeos.filter(geo=>!existing.has(geo));
+    const skipped=requestedGeos.length-geos.length;
+    if(skipped&&!geos.length){message.textContent='Уже есть ссылки для всех указанных GEO. Пропущено: '+skipped+'.';return;}
     const values={domain:field('storyBuilderDomain'),buyer:field('storyBuilderBuyer'),sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(field('storyBuilderBuyer'))};
     if(!name||!geos.length||!values.domain||!values.buyer||!values.sub9){message.textContent='Заполни нейминг, GEO, домен, баера и sub9.';return;}
     const creative={id:uid(),code:newLinkBuilderCode(),name,story:JSON.stringify([doc.id,variation.id]),dubDomain:field('storyBuilderDubDomain'),rows:geos.map(geo=>makeLinkRow(geo,values)),updatedAt:Date.now()};
@@ -5295,16 +5300,19 @@
     message.textContent='Создано ссылок: '+geos.length+'. Сокращаю через Dub…';
     renderStoryReview();
     const button=document.getElementById('createStoryLinksBtn');
-    button.disabled=true;
+    const singleButton=document.getElementById('createSingleStoryLinkBtn');
+    button.disabled=singleButton.disabled=true;
     try{
       for(const row of creative.rows)await shortenCreativeRow(creative,row);
       if(activeTextVariation(activeTextDoc())?.id===variation.id){
         const ready=getLinkCreative(creative.id)?.rows.filter(row=>row.dubUrl).length||0;
-        message.textContent='Сокращено через Dub: '+ready+' из '+geos.length+'.';
+        message.textContent='Сокращено через Dub: '+ready+' из '+geos.length+'. Уже были: '+skipped+'.';
         document.getElementById('storyBuilderGeos').value='';
       }
-    }finally{button.disabled=false;}
-  });
+    }finally{button.disabled=singleButton.disabled=false;}
+  }
+  document.getElementById('createStoryLinksBtn').addEventListener('click',()=>createStoryLinks(false));
+  document.getElementById('createSingleStoryLinkBtn').addEventListener('click',()=>createStoryLinks(true));
   function linksForStory(doc,variation){
     const ref=JSON.stringify([doc.id,variation.id]);
     const builders=state.linkBuilders||[];
