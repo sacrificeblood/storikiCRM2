@@ -116,10 +116,15 @@
         select.addEventListener('change',()=>{localStorage.setItem('minon-active-canvas',select.value);localStorage.setItem(explicitKey,select.value);location.reload();});
       }
       document.body.dataset.role=user.role;
+      if(user.role!=='admin'){
+        for(const [id,feature] of Object.entries({tabCreativeTextsBtn:'creativeTexts',tabLinkBuilderBtn:'creatives',tabNotesBtn:'notes'})){
+          if(user.permissions?.[feature]===false) document.getElementById(id).style.display='none';
+        }
+      }
       if(user.role==='admin') document.getElementById('peopleBtn').style.display='inline-flex';
       if(user.role==='buyer') document.getElementById('activityBtn').style.display='inline-flex';
       if(user.role!=='admin'){ document.getElementById('trashBtn').style.display='none'; document.getElementById('backupsBtn').style.display='none'; document.getElementById('peopleBtn').style.display='none'; }
-      if(user.role==='assistant') document.getElementById('addTaskBtn').style.display='none';
+      if(user.role!=='admin'&&user.permissions?.tasks===false) document.getElementById('addTaskBtn').style.display='none';
       document.getElementById('peopleBtn').addEventListener('click',()=>location.href='/people.html');
       document.getElementById('activityBtn').addEventListener('click',()=>location.href='/activity.html');
       document.getElementById('logoutBtn').addEventListener('click',async()=>{

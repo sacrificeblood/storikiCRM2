@@ -238,7 +238,7 @@ async function isTelegramRecipientForCanvas(canvasId,userId){
   return !!result.rowCount;
 }
 function publicUser(row){ return { id:row.id, email:row.email, name:row.display_name, role:row.role, workspaceId:row.workspace_id, permissions:row.permissions||{}, graphX:row.graph_x, graphY:row.graph_y, telegramUsername:row.telegram_username||'' }; }
-function hasEditAccess(user,type){ return user.role!=='assistant' || !!user.permissions?.[featureForType(type)]; }
+function hasEditAccess(user,type){ return user.role==='admin' || user.permissions?.[featureForType(type)]!==false; }
 async function requireAuth(req,res,next){
   try{
     const token=readCookie(req,SESSION_COOKIE);
@@ -260,10 +260,7 @@ function privateWorkspaceFor(req){ return 'private:'+req.user.id; }
 function entityWorkspaceFor(req,type){ return PRIVATE_ENTITY_TYPES.has(type)?privateWorkspaceFor(req):workspaceFor(req); }
 function entityIdFor(req,type,id){ return PRIVATE_ENTITY_TYPES.has(type)?`private:${req.user.id}:${type}:${id}`:id; }
 function canEditEntity(req, type, existing){
-  if(PRIVATE_ENTITY_TYPES.has(type)) return true;
-  if(req.user.role==='admin') return true;
-  if(req.user.role==='assistant') return hasEditAccess(req.user,type) && (type!=='task' || !!existing);
-  return true;
+  return hasEditAccess(req.user,type);
 }
 function isDailyTaskCompletion(user, type, existing, nextData){
   return user.role==='assistant' && type==='task' && !!existing?.data?.dailyReminder && nextData?.column==='done';
@@ -455,7 +452,7 @@ app.post('/api/users', requireRole('admin'), async (req,res)=>{
       const buyer=await pool.query(`SELECT id FROM users WHERE id=$1 AND role='buyer' AND active=true`,[workspaceId]);
       if(!buyer.rows.length) return res.status(400).json({error:'Выберите активного баера для ассистента'});
     }
-    const permissions=requestedRole==='assistant' && req.body?.permissions && typeof req.body.permissions==='object' ? req.body.permissions : {};
+    const permissions=requestedRole!=='admin' && req.body?.permissions && typeof req.body.permissions==='object' ? req.body.permissions : {};
     await pool.query(
       'INSERT INTO users (id,email,display_name,role,workspace_id,permissions,password_hash,telegram_username) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [id,email,displayName,requestedRole,workspaceId,JSON.stringify(permissions),hashPassword(password),telegramUsername||null]
@@ -490,7 +487,7 @@ app.patch('/api/users/:id', requireRole('admin','buyer'), async (req,res)=>{
     if(!['admin','buyer','assistant'].includes(requestedRole)) return res.status(400).json({error:'Недопустимая роль'});
     if(!requestedName || !/^\S+@\S+\.\S+$/.test(requestedEmail)) return res.status(400).json({error:'Укажите имя и корректный email'});
     if(requestedPassword && requestedPassword.length<8) return res.status(400).json({error:'Новый пароль должен быть не короче 8 символов'});
-    if(permissions && requestedRole!=='assistant') return res.status(400).json({error:'Права модулей назначаются только ассистенту'});
+    if(permissions && requestedRole==='admin') return res.status(400).json({error:'Права администратора нельзя ограничить здесь'});
     if(row.role==='admin' && requestedRole!=='admin') return res.status(400).json({error:'Роль администратора нельзя изменить'});
     if(requestedRole==='buyer') workspaceId=row.id;
     if(requestedRole==='assistant'){
@@ -578,6 +575,10 @@ function dubRequest(path, options={}) {
     headers:{Authorization:'Bearer '+process.env.DUB_API_KEY,'Content-Type':'application/json'}
   });
 }
+app.use('/api/shortener',(req,res,next)=>{
+  if(!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
+  next();
+});
 app.get('/api/shortener/dub/domains', async (req,res)=>{
   if (!canEditEntity(req,'linkBuilder')) return res.sendStatus(403);
   if (!process.env.DUB_API_KEY) return res.status(503).json({error:'Укажи DUB_API_KEY в Railway'});
@@ -649,7 +650,7 @@ app.get('/api/entities', async (req, res) => {
       WHERE (workspace_id=$1 AND type NOT IN ('linkBuilder','creativeTextDoc'))
          OR (workspace_id=$2 AND type IN ('linkBuilder','creativeTextDoc'))`,
       [workspaceFor(req),privateWorkspaceFor(req)]);
-    res.json({ entities: result.rows });
+    res.json({ entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
   }catch(e){
     console.error(e);
     res.status(500).json({ error: 'DB error: ' + e.message });
@@ -717,14 +718,14 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     const existing=existingResult.rows[0];
     if(existing && existing.type!==type) return res.status(400).json({error:'Тип записи нельзя изменить'});
     if(existing && existing.workspace_id!==workspaceId) return res.status(403).json({error:'Нет доступа к этому пространству'});
-    const assistantDailyCompletion=isDailyTaskCompletion(req.user,type,existing,data);
+    const assistantDailyCompletion=hasEditAccess(req.user,type)&&isDailyTaskCompletion(req.user,type,existing,data);
     if(!canEditEntity(req,type,existing) && !assistantDailyCompletion) return res.status(403).json({error:'Недостаточно прав для изменения'});
     if(type==='note' && data.reminderRecipientId && !await isTelegramRecipientForCanvas(workspaceId,String(data.reminderRecipientId))){
       return res.status(400).json({error:'Этот получатель Telegram не связан с текущим CRM-полотном'});
     }
     if(type==='task' && req.user.role!=='admin'){
       if(!existing){
-        if(req.user.role!=='buyer') return res.status(403).json({error:'Создавать задачи может администратор или баер'});
+
         // Buyers create regular delegated tasks. Scheduled daily reminders remain
         // an administrator-managed workflow.
         data={
@@ -827,7 +828,7 @@ app.delete('/api/entities/:type/:id', async (req, res) => {
     );
     if(!found.rows.length) return res.status(404).json({error:'Не найдено'});
     if(found.rows[0].type!==type) return res.status(400).json({error:'Неверный тип записи'});
-    if(found.rows[0].workspace_id!==workspaceId || !canEditEntity(req,type,found.rows[0]) || type==='task' && req.user.role!=='admin') return res.status(403).json({error:'Недостаточно прав для удаления'});
+    if(found.rows[0].workspace_id!==workspaceId || !canEditEntity(req,type,found.rows[0])) return res.status(403).json({error:'Недостаточно прав для удаления'});
     let notifyMsg = null;
     if(type === 'task'){
       const existing = await pool.query('SELECT data FROM entities WHERE id=$1 AND workspace_id=$2', [id,workspaceId]);
@@ -897,7 +898,7 @@ app.post('/api/trash', async (req, res) => {
   try{
     const { id, type, data, label } = req.body || {};
     if(!id || !type) return res.status(400).json({ error: 'id and type required' });
-    if(!canEditEntity(req,type,{}) || type==='task' && req.user.role!=='admin') return res.status(403).json({error:'Недостаточно прав'});
+    if(!canEditEntity(req,type,{})) return res.status(403).json({error:'Недостаточно прав'});
     await pool.query(
       `INSERT INTO trash (id, type, data, label, workspace_id, deleted_at) VALUES ($1,$2,$3,$4,$5, now())
        ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, label=$4, workspace_id=$5, deleted_at=now()`,
@@ -934,7 +935,7 @@ app.post('/api/trash/:id/restore', async (req, res) => {
       return res.status(404).json({ error: 'trash entry not found' });
     }
     const { id, type, data, workspace_id } = found.rows[0];
-    if(!canEditEntity(req,type,{}) || type==='task' && req.user.role!=='admin'){
+    if(!canEditEntity(req,type,{})){
       await client.query('ROLLBACK'); return res.status(403).json({error:'Недостаточно прав'});
     }
     await client.query(
@@ -987,8 +988,11 @@ app.get('/api/activity', async (req, res) => {
     const result=req.user.role==='admin'
       ? await pool.query('SELECT user_email, action, created_at FROM activity_log ORDER BY created_at DESC LIMIT 100')
       : await pool.query(`SELECT user_email, action, created_at FROM activity_log
-          WHERE workspace_id IN (SELECT id FROM crm_canvases WHERE owner_id=$1)
-            AND user_email<>$2 ORDER BY created_at DESC LIMIT 100`,[req.user.id,req.user.email]);
+          WHERE EXISTS (
+            SELECT 1 FROM users u WHERE u.email=activity_log.user_email AND u.role='assistant'
+              AND ((u.workspace_id=$1 AND activity_log.workspace_id='private:'||u.id)
+                OR activity_log.workspace_id IN (SELECT id FROM crm_canvases WHERE owner_id=$1))
+          ) ORDER BY created_at DESC LIMIT 100`,[req.user.id]);
     res.json({ entries: result.rows });
   }catch(e){
     res.status(500).json({ error: 'DB error: ' + e.message });

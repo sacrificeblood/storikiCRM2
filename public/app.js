@@ -665,10 +665,17 @@
 
     loadingBox.style.display='none';
     hideAllViews();
-    currentView='creative-texts';
+    const permissions=window.currentUser?.role==='admin'?{}:window.currentUser?.permissions||{};
     creativeTextMode='library';
-    setActiveTab('tabCreativeTextsBtn');
-    document.getElementById('creativeTextsView').style.display='flex';
+    if(permissions.creativeTexts!==false){
+      currentView='creative-texts';
+      setActiveTab('tabCreativeTextsBtn');
+      document.getElementById('creativeTextsView').style.display='flex';
+    }else if(permissions.creatives!==false){
+      switchToLinkBuilderView();
+    }else if(permissions.notes!==false){
+      switchToNotesView();
+    }
     setupTableDelegation();
     setupFanpageTableDelegation();
     setupAccsDelegation();
@@ -3942,7 +3949,7 @@
   function tasksData(){ ensureReportsShape(); return state.reports.tasks; }
   function canEditExistingTasks(){
     const user=window.currentUser;
-    return !user || user.role==='admin' || user.role==='buyer' || (user.role==='assistant' && !!user.permissions?.tasks);
+    return !user || user.role==='admin' || user.permissions?.tasks!==false;
   }
 
   let serverClockOffset = 0;
@@ -4271,7 +4278,7 @@
       if(card && canEditExistingTasks()){ openTaskEditor(card.dataset.taskId); }
     }));
   }
-  document.getElementById('addTaskBtn').addEventListener('click', safe(()=>{ if(!window.currentUser || ['admin','buyer'].includes(window.currentUser.role)) openTaskEditor(null); }));
+  document.getElementById('addTaskBtn').addEventListener('click', safe(()=>{ if(window.currentUser?.role==='admin'||window.currentUser?.permissions?.tasks!==false) openTaskEditor(null); }));
   document.getElementById('taskSearchInput').addEventListener('input', ()=>{ if(currentView==='tasks') renderTasksView(); });
   document.getElementById('taskViewFilter').addEventListener('change', ()=>{ if(currentView==='tasks') renderTasksView(); });
   syncServerClock().catch(()=>{});
@@ -5249,8 +5256,8 @@
   // ---------- SHORTENER ----------
   function renderStoryBuilder(){
     const panel=document.getElementById('storyBuilder'),doc=activeTextDoc(),variation=activeTextVariation(doc);
-    panel.hidden=creativeTextMode!=='editor'||!variation;
-    if(!variation)return;
+    panel.hidden=creativeTextMode!=='editor'||!variation||(window.currentUser?.role!=='admin'&&window.currentUser?.permissions?.creatives===false);
+    if(panel.hidden)return;
     const ref=JSON.stringify([doc.id,variation.id]);
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     if(panel.dataset.story!==ref){
