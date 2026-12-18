@@ -14,3 +14,13 @@
 #spyView summary{cursor:pointer;white-space:pre-line;line-height:1.6}
 #spyView #spyResults summary{color:var(--ui-text);font-size:15px}
 @media(max-width:640px){#spyView .spy-grid{grid-template-columns:minmax(0,1fr)}}
+#spyResults .spy-slot{box-sizing:border-box;padding-bottom:14px;overflow-anchor:auto}
+#spyResults .spy-slot .spy-card{margin:0}
+#spyResults .spy-media{position:relative;display:grid;place-items:center;background:var(--ui-bg);height:clamp(200px,32vh,340px);overflow:hidden;border-radius:8px}
+#spyResults .spy-media :is(img,video){position:absolute;width:100%;height:100%;object-fit:contain}
+#spyResults .spy-media button{position:relative;background:#18181b!important;color:#fafafa!important}
+@media(min-width:960px){
+  #spyResults .spy-card:has(.spy-media){grid-template-columns:minmax(200px,30%) minmax(0,1fr);align-content:start}
+  #spyResults .spy-media{grid-column:1;grid-row:1/5}
+  #spyResults .spy-card:has(.spy-media)>:not(.spy-media){grid-column:2}
+}

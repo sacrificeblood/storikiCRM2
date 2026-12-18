@@ -5213,7 +5213,7 @@
     const field=event.target.dataset.textEdit; if(!field) return;
     const item=activeTextVariation(activeTextDoc()); if(!item) return;
     item[field]=event.target.value; item.updatedAt=Date.now();
-    if(field==='content'&&item.content.includes('{{link}}')){
+    if(field==='content'&&storyMacro().test(item.content)){
       const doc=activeTextDoc(),link=storyIndex(doc).get(storyGeo(item.title));
       if(link?.url)applyStoryUrl(doc,item,link.url);
     }
@@ -5423,10 +5423,10 @@
     if(savedIds.size)for(const item of savedStoryLinks())if(savedIds.has(item.id))add(item);
     return index;
   }
-  function applyStoryUrl(doc,item,url,append=false){
+  function storyMacro(){return /\{\{[ \t]*link[ \t]*\}\}/gi;}
+  function applyStoryUrl(doc,item,url){
     const before=item.content||'';
-    let after=before.replaceAll('{{link}}',()=>url);
-    if(append&&!before.includes('{{link}}')&&!before.includes(url))after=before+(before?'\n':'')+url;
+    const after=before.replace(storyMacro(),()=>url);
     if(before===after)return false;
     item.content=after;
     item.updatedAt=Date.now();
@@ -5435,7 +5435,7 @@
       if(area){
         const pos=area.selectionStart,scroll=area.scrollTop;
         area.value=after;
-        const caret=before.slice(0,pos).replaceAll('{{link}}',()=>url).length;
+        const caret=before.slice(0,pos).replace(storyMacro(),()=>url).length;
         area.setSelectionRange(caret,caret);
         area.scrollTop=scroll;
       }
@@ -5480,18 +5480,36 @@
     if(variation.archivedAt)activeTextVariationId=null;
     saveState(true);renderCreativeTexts();
   });
-  document.getElementById('pullStoryLink').addEventListener('click',()=>{
-    const doc=activeTextDoc(),item=activeTextVariation(doc);
-    if(!item)return;
-    const geo=storyGeo(item.title);
-    const link=storyIndex(doc).get(geo);
-    const matches=link ? [link] : savedStoryLinks().filter(x=>storyGeo(x.geo)===geo&&storyGeo(x.creativeName)===storyGeo(doc.title));
-    if(matches.length!==1||!matches[0].url)return showToast('Нет однозначной готовой ссылки для '+geo);
-    item.savedLinkId=matches[0].id;
-    applyStoryUrl(doc,item,matches[0].url,true);
-    saveState(true);
-    showToast('Ссылка для '+geo+' подставлена');
-  });
+  function pullStoryLinks(){
+    const doc=activeTextDoc();
+    if(!doc)return;
+    const index=storyIndex(doc);
+    const fallback=new Map();
+    for(const link of savedStoryLinks()){
+      if(storyGeo(link.creativeName)!==storyGeo(doc.title))continue;
+      const geo=storyGeo(link.geo);
+      if(!fallback.has(geo))fallback.set(geo,new Map());
+      fallback.get(geo).set(link.url,link);
+    }
+    let updated=0,withoutMacro=0;
+    const missing=new Set();
+    for(const item of doc.variations){
+      if(item.archivedAt)continue;
+      if(!storyMacro().test(item.content||'')){withoutMacro++;continue;}
+      const geo=storyGeo(item.title);
+      const candidates=fallback.get(geo);
+      const link=index.get(geo) || (candidates?.size===1&&candidates.values().next().value);
+      if(!geo||!link?.url){missing.add(geo||'без GEO');continue;}
+      if(applyStoryUrl(doc,item,link.url)){
+        item.savedLinkId=link.id;
+        updated++;
+      }
+    }
+    if(updated)saveState(true);
+    showToast('Обновлено текстов: '+updated+' · Без метки: '+withoutMacro+
+      (missing.size?' · Нет однозначной ссылки: '+[...missing].join(', '):''));
+  }
+  document.getElementById('pullStoryLink').addEventListener('click',pullStoryLinks);
   document.getElementById('copyStory').addEventListener('click',()=>{
     const content=activeTextVariation(activeTextDoc())?.content;
     if(content)copyBuilderText(content,'Текст');

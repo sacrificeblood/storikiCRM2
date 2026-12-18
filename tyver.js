@@ -1,3 +1,25 @@
+function mediaUrl(raw){
+  if(!raw)return '';
+  try{
+    const url=new URL(raw);
+    if(url.protocol==='https:'&&!url.username&&!url.password&&
+      /(^|\.)(tyver\.io|amazonaws\.com|cloudfront\.net)$/.test(url.hostname))return url.href;
+  }catch{}
+  return '';
+}
+function preview(items){
+  for(const item of items||[]){
+    const video=mediaUrl(item.compressed_video_image_preview_url)||mediaUrl(item.video_image_preview_url);
+    const url=mediaUrl(item.url);
+    if(video||/^video/i.test(item.content_type)){
+      if(video||url)return {poster:video,video:url};
+    }else{
+      const poster=mediaUrl(item.compressed_image_url)||url;
+      if(poster)return {poster};
+    }
+  }
+  return null;
+}
 function hasButton(ad){
   return typeof ad.cta==='string'&&ad.cta.trim()&&!/^no[ _-]*button$/i.test(ad.cta.trim());
 }
@@ -14,6 +36,7 @@ module.exports=async function searchTyver(req,res){
     typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
     typeof cursor!=='string'||cursor.length>4096)return fail(400,'Проверь запрос и двухбуквенный код страны.');
   const url=new URL('https://api.tyver.io/public/v1/creatives/');
+  url.searchParams.set('ai_category','GAMBLING');
   const query=exact?search.replaceAll('"','').trim():search.trim();
   if(query.length===1)return fail(400,'Введи минимум два символа или оставь запрос пустым.');
   if(query)url.searchParams.set('search',exact?'"'+query+'"':query);
@@ -28,7 +51,7 @@ module.exports=async function searchTyver(req,res){
     const {data}=await response.json();
     if(!Array.isArray(data?.items))return fail(502,'Неизвестный формат ответа Tyver.');
     res.json({cursor:data.cursor||'',scanned:data.items.length,items:data.items.filter(hasButton).map(ad=>({
-      cta:ad.cta.trim(),
+      cta:ad.cta.trim(),media:preview(ad.media),
       id:String(ad.provider_id),page:ad.provider_page_name,countries:ad.countries||[],
       bodies:(ad.bodies||[]).filter(longStory),
       active:ad.is_active,date:ad.last_active_date

@@ -11,10 +11,10 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   t.mock.method(global,'fetch',async(url,opts)=>{
     called=true;
     assert.equal(url.origin+url.pathname,'https://api.tyver.io/public/v1/creatives/');
-    assert.deepEqual(Object.fromEntries(url.searchParams),{search:'"test story"',countries:'NL',cursor:'abc'});
+    assert.deepEqual(Object.fromEntries(url.searchParams),{ai_category:'GAMBLING',search:'"test story"',countries:'NL',cursor:'abc'});
     assert.equal(opts.headers['X-Tyver-Authorization'],key);
     return {ok:true,json:async()=>({data:{items:[
-      {provider_id:'123',cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
+      {provider_id:'123',media:[{content_type:'video/mp4',url:'https://cdn.tyver.io/test.mp4',compressed_video_image_preview_url:'https://cdn.tyver.io/poster.jpg'}],cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
       ...['No Button','NO_BUTTON',null,' ','Shop Now'].map(cta=>({cta,bodies:[cta==='Shop Now'?story.slice(1):story]}))
     ]}})};
   });
@@ -27,6 +27,7 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   await search({body:{key:'tyv_ignored',search:'test story',country:'NL',cursor:'abc',exact:true,example:'private'}},res);
   assert.equal(called,true);
   assert.equal(data.items.length,1);
+  assert.deepEqual(data.items[0].media,{poster:'https://cdn.tyver.io/poster.jpg',video:'https://cdn.tyver.io/test.mp4'});
   assert.equal(data.scanned,6);
   assert.deepEqual(data.items[0].bodies,[story]);
   assert.equal(data.items[0].target_url,undefined);
@@ -38,6 +39,8 @@ test('Spy omits search for blank queries, preserving GEO and pagination',async t
   process.env.TYVER_API_KEY='tyv_mock';
   const requests=[];
   t.mock.method(global,'fetch',async url=>{
+    assert.equal(url.searchParams.get('ai_category'),'GAMBLING');
+    url.searchParams.delete('ai_category');
     requests.push(Object.fromEntries(url.searchParams));
     return {ok:true,json:async()=>({data:{items:[]}})};
   });
