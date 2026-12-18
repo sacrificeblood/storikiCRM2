@@ -167,3 +167,18 @@ table.record-table tbody tr:hover td{background:var(--ui-hover)}
 #creativeTextEditor .creative-text-title{align-self:flex-start;width:min(100%,240px);min-height:32px!important;font-size:14px!important;padding:5px 8px!important;border:1px solid var(--ui-border)!important;border-radius:6px!important}
 #creativeTextEditor .creative-text-body{flex:1 1 auto!important;min-height:12rem!important;height:auto!important}
 #namedVariations{min-height:54px;max-height:150px;resize:vertical}
+
+/* Lanos Club identity and workspace navigation */
+.crm-brand-mark{display:inline-grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:8px;border:1px solid var(--ui-border);background:var(--ui-hover);color:var(--ui-text);font:700 11px/1 Inter,system-ui,sans-serif}
+body.sidebar-collapsed #app .crm-brand .crm-brand-mark{display:inline-grid}
+#app .crm-navigation .tab-btn{display:flex!important;align-items:center;gap:9px;min-height:36px;padding:0 9px!important;text-align:left;white-space:nowrap;font-size:13px!important;overflow:hidden;color:var(--ui-muted)!important}
+#app .crm-navigation .tab-btn.active{background:var(--ui-hover)!important;color:var(--ui-text)!important;font-weight:700!important}
+#app .crm-navigation .tab-btn::after{display:none!important}
+#app .crm-navigation .tab-btn::before{position:static!important;display:inline-grid!important;place-items:center;flex:0 0 20px;width:20px;height:20px;color:inherit;background:none!important}
+#app .crm-navigation #tabCreativeTextsBtn::before{content:"≡"!important}
+#app .crm-navigation #tabDatabaseBtn::before{content:"▤"!important}
+#app .crm-navigation #tabLinkBuilderBtn::before{content:"↗"!important}
+#app .crm-navigation #tabNotesBtn::before{content:"◇"!important}
+body.sidebar-collapsed #app .crm-navigation .tab-btn{font-size:0!important;padding:0 10px!important}
+body.sidebar-collapsed #app .crm-navigation .tab-btn::before{font-size:16px}
+#databaseView .record-controls :is(input,select){min-height:36px!important;background:var(--ui-bg)!important;border:1px solid var(--ui-border)!important;color:var(--ui-text)!important;border-radius:7px!important;box-shadow:none!important}

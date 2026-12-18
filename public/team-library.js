@@ -3,7 +3,7 @@
   const search=get('databaseSearch'),role=get('databaseRole'),sort=get('databaseSort');
   const rows=get('databaseRows'),status=get('databaseStatus'),reader=get('databaseDocument');
   const prev=get('databasePrev'),next=get('databaseNext');
-  const roles={buyer:'Баер',assistant:'Ассистент'};
+  const roles={buyer:'Юзер',assistant:'Ассистент'};
   const pageSize=15;
   let documents=[],page=0,loading=false;
   function node(tag,value,className){
