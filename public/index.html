@@ -1540,14 +1540,14 @@
     </div>
 
     <section id="spyView" class="data-library module-page" hidden>
-      <div class="module-heading"><div><h2>Spy · Tyver</h2><p>Найди похожие истории по словам или точной фразе.</p></div></div>
+      <div class="module-heading"><div><h2>Spy · Tyver</h2><p>Ищи истории по GEO, ключевым словам или без ограничений по запросу.</p></div></div>
       <div class="spy-card">
         <div class="spy-grid"><label>Пример из Data Base<select id="spyDoc"><option value="">Без примера</option></select></label>
         <label>Вариация<select id="spyVariant" disabled></select></label></div>
         <details id="spyExample" hidden><summary>Посмотреть пример</summary><p dir="auto"></p></details>
         <div id="spyWords"></div><small id="spyLibrary" role="status"></small>
         <form id="spyForm">
-          <div class="spy-grid"><label>Ключевые слова<input id="spyQuery" required minlength="2" maxlength="240" placeholder="Например, первый выигрыш"></label>
+          <div class="spy-grid"><label>Ключевые слова · необязательно<input id="spyQuery" maxlength="240" placeholder="Без ограничения по словам"></label>
           <label>Страна · необязательно<input id="spyGeo" placeholder="NL" maxlength="2" pattern="[A-Za-z]{2}"></label></div>
           <div class="spy-actions"><label><input type="checkbox" id="spyExact"> Точная фраза</label><button class="btn btn-fan" id="spySearch">Найти в Tyver</button></div>
         </form>
@@ -1591,7 +1591,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="spy.js?v=2"></script>
+<script src="spy.js?v=3"></script>
 <script src="app.js?v=48"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>

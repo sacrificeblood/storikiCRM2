@@ -32,3 +32,16 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   assert.equal(data.items[0].target_url,undefined);
   assert.equal(JSON.stringify(data).includes(key),false);
 });
+test('Spy omits search for blank queries, preserving GEO and pagination',async t=>{
+  const old=process.env.TYVER_API_KEY;
+  t.after(()=>{if(old===undefined)delete process.env.TYVER_API_KEY;else process.env.TYVER_API_KEY=old;});
+  process.env.TYVER_API_KEY='tyv_mock';
+  const requests=[];
+  t.mock.method(global,'fetch',async url=>{
+    requests.push(Object.fromEntries(url.searchParams));
+    return {ok:true,json:async()=>({data:{items:[]}})};
+  });
+  const res={set(){},json(){},status(code){assert.fail(String(code));}};
+  for(const body of [{},{search:''},{search:'  ',exact:true,country:'NL',cursor:'next'}])await search({body},res);
+  assert.deepEqual(requests,[{},{},{countries:'NL',cursor:'next'}]);
+});

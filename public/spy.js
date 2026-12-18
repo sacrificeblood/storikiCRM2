@@ -23,7 +23,7 @@
     el('Example').querySelector('p').textContent=body;
     el('Words').replaceChildren();
     const terms=[...example].sort((a,b)=>b[1]-a[1]||b[0].length-a[0].length).slice(0,12).map(([term])=>term);
-    el('Query').value=terms.slice(0,3).join(' ');
+    el('Query').value='';
     for(const term of terms)el('Words').append(button(term,()=>{
       const input=el('Query'),tokens=input.value.trim().split(/\s+/).filter(Boolean);
       input.value=(tokens.includes(term)?tokens.filter(t=>t!==term):tokens.concat(term)).join(' ');
@@ -56,7 +56,7 @@
       const index=docs.findIndex(d=>d.id===old?.id);
       if(index>=0)el('Doc').value=String(index);
       if(old&&(index<0||docs[index].variations[el('Variant').value]?.content!==previous?.content))el('Doc').onchange();
-      el('Library').textContent='Выбери пример или введи запрос вручную. Нажатие на слово добавляет или убирает его из запроса.';
+      el('Library').textContent='Пример влияет на сортировку. Чтобы ограничить поиск, выбери слова или введи их вручную.';
     }catch{el('Library').textContent='Data Base недоступна. Можно искать вручную.';}
     finally{loading=false;}
   };
