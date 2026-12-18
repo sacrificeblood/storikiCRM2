@@ -1,6 +1,6 @@
 (function(){
   const get=id=>document.getElementById(id);
-  const search=get('databaseSearch'),role=get('databaseRole'),sort=get('databaseSort');
+  const search=get('databaseSearch'),author=get('databaseAuthor'),sort=get('databaseSort');
   const rows=get('databaseRows'),status=get('databaseStatus'),reader=get('databaseDocument');
   const prev=get('databasePrev'),next=get('databaseNext');
   const roles={buyer:'Юзер',assistant:'Ассистент'};
@@ -35,7 +35,7 @@
   }
   function render(){
     const query=search.value.trim().toLocaleLowerCase();
-    const filtered=documents.filter(doc=>(!role.value||doc.role===role.value)&&(!query||doc.search.includes(query)));
+    const filtered=documents.filter(doc=>(!author.value||doc.authorId===author.value)&&(!query||doc.search.includes(query)));
     if(sort.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
     const count=Math.max(1,Math.ceil(filtered.length/pageSize));
     page=Math.min(page,count-1);
@@ -70,6 +70,11 @@
       documents=data.documents.map(doc=>({
         ...doc,search:[doc.title,doc.author,...doc.variations.flatMap(item=>[item.title,item.content])].join(' ').toLocaleLowerCase()
       }));
+      const selected=author.value;
+      const authors=[...new Map(documents.map(doc=>[doc.authorId,doc.author])).entries()]
+        .sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+      author.replaceChildren(new Option('Все юзеры',''),...authors.map(([id,name])=>new Option(name,id)));
+      author.value=authors.some(([id])=>id===selected)?selected:'';
       render();
     }catch(error){status.textContent=error.message;}
     finally{loading=false;refresh.disabled=false;}
@@ -77,6 +82,6 @@
   get('refreshDatabase').onclick=window.refreshTeamDatabase;
   prev.onclick=()=>{page--;render();};
   next.onclick=()=>{page++;render();};
-  for(const field of [search,role,sort])field.addEventListener('input',()=>{page=0;render();});
+  for(const field of [search,author,sort])field.addEventListener('input',()=>{page=0;render();});
   render();
 })();

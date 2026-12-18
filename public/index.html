@@ -1541,7 +1541,7 @@
       <div class="module-heading"><div><h2>Библиотека текстов команды</h2><p>Тексты юзеров и ассистентов доступны всем участникам CRM.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
       <div class="record-controls">
         <label>Поиск<input id="databaseSearch" type="search" placeholder="Файл, автор или текст"></label>
-        <label>Роль<select id="databaseRole"><option value="">Все</option><option value="buyer">Юзеры</option><option value="assistant">Ассистенты</option></select></label>
+        <label>Юзер<select id="databaseAuthor"><option value="">Все юзеры</option></select></label>
         <label>Сортировка<select id="databaseSort"><option value="date">Сначала новые</option><option value="title">По названию</option></select></label>
       </div>
       <p id="databaseStatus" role="status"></p>
@@ -1571,7 +1571,7 @@
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
-<script src="team-library.js?v=2"></script>
+<script src="team-library.js?v=3"></script>
 <script src="app.js?v=44"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>

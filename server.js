@@ -667,14 +667,14 @@ app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
 app.get('/api/creative-text-library', async (req,res)=>{
   try{
     const result=await pool.query(`
-      SELECT a.id,a.data,a.created_at,a.deleted_at,u.display_name AS author,u.role
+      SELECT a.id,a.owner_id,a.data,a.created_at,a.deleted_at,u.display_name AS author,u.role
       FROM creative_text_archive a JOIN users u ON a.owner_id=u.id
       WHERE u.role IN ('buyer','assistant')
       ORDER BY a.created_at DESC,a.id
     `);
     res.json({documents:result.rows.map(row=>({
       id:row.id,title:row.data?.title||'Без названия',
-      author:row.author,role:row.role,createdAt:row.data?.createdAt||row.created_at,
+      authorId:row.owner_id,author:row.author,role:row.role,createdAt:row.data?.createdAt||row.created_at,
       archived:!!row.deleted_at,
       variations:(Array.isArray(row.data?.variations)?row.data.variations:[]).map(item=>({
         title:item.title||'Вариация',content:item.content||'',archived:!!item.archivedAt
