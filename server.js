@@ -608,14 +608,6 @@ app.post('/api/shortener/dub', async (req, res) => {
   } catch {
     return res.status(400).json({error:'Проверь адрес назначения'});
   }
-  // Keep the macros in the destination. Also pass them on the short URL so
-  // Meta can expand them before Dub forwards the click.
-  const macros = [];
-  for (const [name, value] of [...target.searchParams]) {
-    if (/^sub[2-5]$/.test(name) && /^\{\{[a-z.]+\}\}$/.test(value)) {
-      macros.push(name + '=' + value);
-    }
-  }
   try {
     const domain=req.body.domain || process.env.DUB_DOMAIN || undefined;
     if(domain && (typeof domain!=='string' || !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(domain)))return res.status(400).json({error:'Проверь домен Dub'});
@@ -628,7 +620,7 @@ app.post('/api/shortener/dub', async (req, res) => {
     const {shortLink} = await response.json();
     const short = new URL(shortLink);
     if (short.protocol !== 'https:') throw new Error();
-    return res.json({shortUrl:short.href + (macros.length ? (short.search ? '&' : '?') + macros.join('&') : '')});
+    return res.json({shortUrl:short.origin+short.pathname});
   } catch {
     return res.status(502).json({error:'Не удалось получить ссылку от Dub'});
   }

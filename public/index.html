@@ -945,37 +945,37 @@
 
 
   /* Link presets dictionary */
-  #linkBuilderView .lb-dictionary-card{border:1px solid #2c3036;border-radius:16px;background:#121417;box-shadow:0 4px 18px rgba(0,0,0,.18);overflow:hidden}
-  #linkBuilderView .lb-dictionary-summary{display:flex;align-items:center;gap:14px;padding:15px 18px;list-style:none;cursor:pointer}
-  #linkBuilderView .lb-dictionary-summary::-webkit-details-marker{display:none}
-  #linkBuilderView .lb-dictionary-summary>span:first-child{display:grid;gap:3px;flex:1}
-  #linkBuilderView .lb-dictionary-summary strong{color:#c0c4cb;font-size:13px}
-  #linkBuilderView .lb-dictionary-summary small{color:#7e8a9b;font-size:10px}
-  #linkBuilderView .lb-dictionary-count{color:#c0c4cb;font-size:10px;font-weight:700}
-  #linkBuilderView .lb-dictionary-content{padding:0 18px 17px;border-top:1px solid #3c424a}
-  #linkBuilderView .lb-dictionary-tabs{display:flex;gap:6px;padding:13px 0 12px}
-  #linkBuilderView .lb-dictionary-tabs button{min-height:32px;padding:6px 11px;border:1px solid #454b54;border-radius:9px;background:#17191d;color:#c0c4cb;font:650 11px/16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
-  #linkBuilderView .lb-dictionary-tabs button:hover{background:#17191d;color:#c0c4cb;border-color:#3c424a}
-  #linkBuilderView .lb-dictionary-tabs button.active{background:#17191d;color:#c0c4cb;border-color:#3c424a}
-  #linkBuilderView .lb-dictionary-add{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.2fr) auto;align-items:end;gap:10px}
-  #linkBuilderView .lb-dictionary-add>div{display:grid;gap:5px}
-  #linkBuilderView .lb-dictionary-add label{color:#c0c4cb;font-size:9px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
-  #linkBuilderView .lb-dictionary-single{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
-  #linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea{width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3;font:500 11px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;resize:vertical}
-  #linkBuilderView .lb-dictionary-add input::placeholder,#linkBuilderView .lb-dictionary-add textarea::placeholder{color:#8490a1}
-  #linkBuilderView .lb-dictionary-add input:focus,#linkBuilderView .lb-dictionary-add textarea:focus{outline:none;border-color:#5758df;box-shadow:0 0 0 3px rgba(87,88,223,.14)}
-  #linkBuilderView .lb-dictionary-add .btn{min-height:36px;padding:7px 11px!important;white-space:nowrap}
-  #linkBuilderView .lb-dictionary-hint{margin:10px 0;color:#7c8798;font-size:10px;line-height:1.45}
-  #linkBuilderView .lb-dictionary-list{display:grid;gap:6px;max-height:260px;overflow:auto;padding-right:3px}
-  #linkBuilderView .lb-dictionary-item{display:grid;grid-template-columns:minmax(140px,1fr) auto auto auto;align-items:center;gap:7px;padding:7px;border:1px solid #3c424a;border-radius:10px;background:#17191d}
-  #linkBuilderView .lb-dictionary-item input{min-width:0;height:32px!important;min-height:32px!important;padding:6px 9px!important;background:#0e1013!important;color:#f0f1f3!important;border:1px solid #454b54!important;border-radius:8px!important;font:500 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif!important}
-  #linkBuilderView .lb-dictionary-item input:focus{outline:none!important;border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.12)!important}
-  #linkBuilderView .lb-dictionary-item .btn{min-height:30px!important;padding:5px 9px!important;font-size:10px!important}
-  #linkBuilderView .lb-dictionary-empty{padding:15px;border:1px dashed #3c424a;border-radius:10px;color:#7c8798;background:#17191d;font-size:11px;text-align:center}
-  @media(max-width:760px){#linkBuilderView .lb-dictionary-add{grid-template-columns:1fr}#linkBuilderView .lb-dictionary-bulk-btn{width:100%}#linkBuilderView .lb-dictionary-item{grid-template-columns:minmax(0,1fr) auto auto}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:3}}
-  @media(max-width:480px){#linkBuilderView .lb-dictionary-content{padding:0 12px 13px}#linkBuilderView .lb-dictionary-tabs{overflow:auto}#linkBuilderView .lb-dictionary-tabs button{white-space:nowrap}#linkBuilderView .lb-dictionary-item{grid-template-columns:1fr 1fr}#linkBuilderView .lb-dictionary-item input{grid-column:span 2}#linkBuilderView .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:auto}}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-card{border:1px solid #2c3036;border-radius:16px;background:#121417;box-shadow:0 4px 18px rgba(0,0,0,.18);overflow:hidden}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary{display:flex;align-items:center;gap:14px;padding:15px 18px;list-style:none;cursor:pointer}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary::-webkit-details-marker{display:none}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary>span:first-child{display:grid;gap:3px;flex:1}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary strong{color:#c0c4cb;font-size:13px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary small{color:#7e8a9b;font-size:10px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-count{color:#c0c4cb;font-size:10px;font-weight:700}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-content{padding:0 18px 17px;border-top:1px solid #3c424a}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs{display:flex;gap:6px;padding:13px 0 12px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button{min-height:32px;padding:6px 11px;border:1px solid #454b54;border-radius:9px;background:#17191d;color:#c0c4cb;font:650 11px/16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button:hover{background:#17191d;color:#c0c4cb;border-color:#3c424a}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button.active{background:#17191d;color:#c0c4cb;border-color:#3c424a}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.2fr) auto;align-items:end;gap:10px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add>div{display:grid;gap:5px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add label{color:#c0c4cb;font-size:9px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-single{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea{width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3;font:500 11px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;resize:vertical}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input::placeholder,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea::placeholder{color:#8490a1}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input:focus,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea:focus{outline:none;border-color:#5758df;box-shadow:0 0 0 3px rgba(87,88,223,.14)}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add .btn{min-height:36px;padding:7px 11px!important;white-space:nowrap}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-hint{margin:10px 0;color:#7c8798;font-size:10px;line-height:1.45}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-list{display:grid;gap:6px;max-height:260px;overflow:auto;padding-right:3px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item{display:grid;grid-template-columns:minmax(140px,1fr) auto auto auto;align-items:center;gap:7px;padding:7px;border:1px solid #3c424a;border-radius:10px;background:#17191d}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item input{min-width:0;height:32px!important;min-height:32px!important;padding:6px 9px!important;background:#0e1013!important;color:#f0f1f3!important;border:1px solid #454b54!important;border-radius:8px!important;font:500 11px/1.3 Inter,ui-sans-serif,system-ui,sans-serif!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item input:focus{outline:none!important;border-color:#5758df!important;box-shadow:0 0 0 3px rgba(87,88,223,.12)!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item .btn{min-height:30px!important;padding:5px 9px!important;font-size:10px!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-empty{padding:15px;border:1px dashed #3c424a;border-radius:10px;color:#7c8798;background:#17191d;font-size:11px;text-align:center}
+  @media(max-width:760px){:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add{grid-template-columns:1fr}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-bulk-btn{width:100%}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item{grid-template-columns:minmax(0,1fr) auto auto}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:3}}
+  @media(max-width:480px){:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-content{padding:0 12px 13px}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs{overflow:auto}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button{white-space:nowrap}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item{grid-template-columns:1fr 1fr}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item input{grid-column:span 2}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item [data-dictionary-action="delete"]{grid-column:auto}}
 
-  #linkBuilderView input,#linkBuilderView textarea,#linkBuilderView select,#linkBuilderView .lb-creative input,#linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea{background-color:#0e1013!important;color:#f0f1f3!important;color-scheme:dark!important;caret-color:#f0f1f3!important}
+  #linkBuilderView input,#linkBuilderView textarea,#linkBuilderView select,#linkBuilderView .lb-creative input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea{background-color:#0e1013!important;color:#f0f1f3!important;color-scheme:dark!important;caret-color:#f0f1f3!important}
   #linkBuilderView input::placeholder,#linkBuilderView textarea::placeholder{color:#737f91!important;opacity:1!important}
   #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill,#linkBuilderView input:-webkit-autofill:hover,#linkBuilderView textarea:-webkit-autofill:hover,#linkBuilderView select:-webkit-autofill:hover,#linkBuilderView input:-webkit-autofill:focus,#linkBuilderView textarea:-webkit-autofill:focus,#linkBuilderView select:-webkit-autofill:focus{-webkit-text-fill-color:#f0f1f3!important;-webkit-box-shadow:0 0 0 1000px #0e1013 inset!important;box-shadow:0 0 0 1000px #0e1013 inset!important;color-scheme:dark!important}
   #linkBuilderView input:-moz-autofill,#linkBuilderView textarea:-moz-autofill,#linkBuilderView select:-moz-autofill{box-shadow:0 0 0 1000px #0e1013 inset!important;-moz-text-fill-color:#f0f1f3!important}
@@ -1021,19 +1021,19 @@
   .toolbar #workspaceSwitcher,.toolbar #workspaceSwitcher option{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important}
   .toolbar #logoutBtn{background:rgba(173,39,62,.2)!important;border-color:rgba(239,113,133,.45)!important;color:#ffb6c2!important}
   #linkBuilderView,#metaReportView,.creative-text-library,.creative-text-main{background:var(--background)!important}
-  #linkBuilderView .lb-template-card,#linkBuilderView .lb-creative,#linkBuilderView .lb-dictionary-card{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-sm)!important}
+  #linkBuilderView .lb-template-card,#linkBuilderView .lb-creative,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-card{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-sm)!important}
   #linkBuilderView .lb-template-heading,#linkBuilderView .lb-template-footer,#linkBuilderView .lb-creative-tools{background:var(--surface-raised)!important;border-color:var(--border)!important}
   #linkBuilderView .lb-template-heading p,#linkBuilderView .lb-template-footer>span,#linkBuilderView .lb-results-heading>span{color:var(--text-muted)!important}
   #linkBuilderView .lb-template-grid>label,#linkBuilderView .lb-creative-tools label,#linkBuilderView .lb-details-grid label{color:var(--text-secondary)!important}
-  #linkBuilderView .lb-template-grid input,#linkBuilderView .lb-template-choice select,#linkBuilderView .lb-table input,#linkBuilderView .lb-creative-tools input,#linkBuilderView .lb-details-grid input,#linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea,#linkBuilderView .lb-dictionary-item input{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important;color-scheme:dark!important}
+  #linkBuilderView .lb-template-grid input,#linkBuilderView .lb-template-choice select,#linkBuilderView .lb-table input,#linkBuilderView .lb-creative-tools input,#linkBuilderView .lb-details-grid input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item input{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important;color-scheme:dark!important}
   #linkBuilderView .lb-table th{background:#0d1d14!important;color:var(--text-secondary)!important;border-color:var(--border)!important}
   #linkBuilderView .lb-table td{background:var(--surface)!important;border-color:rgba(45,90,64,.45)!important}
   #linkBuilderView .lb-table tbody tr:hover td{background:var(--surface-hover)!important}
   #linkBuilderView .lb-summary-main strong,#linkBuilderView .lb-url{color:var(--text-primary)!important}
   #linkBuilderView .lb-summary-main code,#linkBuilderView .lb-link-preview,#linkBuilderView .lb-row-details summary{color:var(--text-secondary)!important;background:transparent!important;border-color:var(--border)!important}
-  #linkBuilderView .lb-url,#linkBuilderView .lb-dictionary-empty,#linkBuilderView .lb-dictionary-item{background:#07130d!important;border-color:var(--border)!important;color:var(--text-secondary)!important}
-  #linkBuilderView .lb-dictionary-tabs button{background:var(--surface-raised)!important;border-color:var(--border-strong)!important;color:var(--text-secondary)!important}
-  #linkBuilderView .lb-dictionary-tabs button.active{background:rgba(43,200,108,.15)!important;border-color:rgba(43,200,108,.42)!important;color:#aaf1c5!important}
+  #linkBuilderView .lb-url,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-empty,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item{background:#07130d!important;border-color:var(--border)!important;color:var(--text-secondary)!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button{background:var(--surface-raised)!important;border-color:var(--border-strong)!important;color:var(--text-secondary)!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button.active{background:rgba(43,200,108,.15)!important;border-color:rgba(43,200,108,.42)!important;color:#aaf1c5!important}
   #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill{-webkit-text-fill-color:var(--text-primary)!important;-webkit-box-shadow:0 0 0 1000px #07130d inset!important;box-shadow:0 0 0 1000px #07130d inset!important}
   .shortener-tabs{background:#07130d!important;border-color:var(--border)!important}.shortener-tabs button{color:var(--text-secondary)!important}.shortener-tabs button.active{background:var(--surface-hover)!important;color:var(--text-primary)!important;box-shadow:none!important}.shortener-card,.shortener-result,.shortener-list{background:var(--surface)!important;border-color:var(--border)!important}.shortener-grid label,.shortener-add-domain>label{color:var(--text-secondary)!important}.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{background:#07130d!important;color:var(--text-primary)!important;border-color:var(--border-strong)!important}.shortener-row{border-color:var(--border)!important}.shortener-row a{color:#8feab0!important}.shortener-row small,.shortener-help,.shortener-grid small,.shortener-add-domain small{color:var(--text-muted)!important}
 
@@ -1042,33 +1042,33 @@
   body{background:var(--background)!important}header,.app-topbar{background:rgba(14,16,19,.96)!important}
   .btn-fan,#linkBuilderView .btn-fan{background:#b7bcc4!important;border-color:#b7bcc4!important;color:#111216!important;box-shadow:0 4px 14px rgba(0,0,0,.26)!important}
   .btn-fan:hover,#linkBuilderView .btn-fan:hover{background:#17191d!important;border-color:#d8dbe0!important}
-  .tab-btn.active,.sheet-tab.active,#linkBuilderView .lb-dictionary-tabs button.active{background:rgba(174,180,189,.16)!important;border-color:#616871!important;color:#f0f1f3!important}
-  input,textarea,select,.toolbar #workspaceSwitcher,#linkBuilderView .lb-template-grid input,#linkBuilderView .lb-template-choice select,#linkBuilderView .lb-table input,#linkBuilderView .lb-creative-tools input,#linkBuilderView .lb-details-grid input,#linkBuilderView .lb-dictionary-add input,#linkBuilderView .lb-dictionary-add textarea,#linkBuilderView .lb-dictionary-item input,.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{background:#0e1013!important;border-color:#3c424a!important;color:#f0f1f3!important;color-scheme:dark!important}
+  .tab-btn.active,.sheet-tab.active,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button.active{background:rgba(174,180,189,.16)!important;border-color:#616871!important;color:#f0f1f3!important}
+  input,textarea,select,.toolbar #workspaceSwitcher,#linkBuilderView .lb-template-grid input,#linkBuilderView .lb-template-choice select,#linkBuilderView .lb-table input,#linkBuilderView .lb-creative-tools input,#linkBuilderView .lb-details-grid input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add input,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-add textarea,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item input,.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{background:#0e1013!important;border-color:#3c424a!important;color:#f0f1f3!important;color-scheme:dark!important}
   input::placeholder,textarea::placeholder{color:#838a95!important}
   input:focus,textarea:focus,select:focus{border-color:#aeb4bd!important;box-shadow:0 0 0 3px rgba(174,180,189,.16)!important}
   select option{background:#17191d!important;color:#f0f1f3!important}
   .btn-ghost,.btn-plain,.btn-cre,.btn-layer,#linkBuilderView .btn-ghost{background:#1a1d21!important;color:#d1d4d9!important;border-color:#3c424a!important}
   .btn-ghost:hover,.btn-plain:hover,.btn-cre:hover,.btn-layer:hover,#linkBuilderView .btn-ghost:hover{background:#262a2f!important;color:#fff!important;border-color:#6b727c!important}
-  table,table.report-table,.filters-card,.dash-card,.unique-panel,.creative-text-editor,.meta-report-card,.meta-report-result,.link-builder-card,.link-creative-card,#linkBuilderView .lb-template-card,#linkBuilderView .lb-creative,#linkBuilderView .lb-dictionary-card,.shortener-card,.shortener-result,.shortener-list{background:#121417!important;border-color:#2c3036!important}
+  table,table.report-table,.filters-card,.dash-card,.unique-panel,.creative-text-editor,.meta-report-card,.meta-report-result,.link-builder-card,.link-creative-card,#linkBuilderView .lb-template-card,#linkBuilderView .lb-creative,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-card,.shortener-card,.shortener-result,.shortener-list{background:#121417!important;border-color:#2c3036!important}
   thead,thead tr,#linkBuilderView .lb-table th{background:#1a1d21!important}td,#linkBuilderView .lb-table td{background:#121417!important;border-color:#292d33!important}tbody tr:hover,tbody tr:hover td,#linkBuilderView .lb-table tbody tr:hover td{background:#1a1d21!important}
   #linkBuilderView .lb-template-heading,#linkBuilderView .lb-template-footer,#linkBuilderView .lb-creative-tools{background:#17191d!important;border-color:#2c3036!important}
-  #linkBuilderView .lb-url,#linkBuilderView .lb-dictionary-empty,#linkBuilderView .lb-dictionary-item{background:#0e1013!important;border-color:#2c3036!important}
-  #linkBuilderView .lb-dictionary-tabs button,.shortener-tabs{background:#17191d!important;border-color:#3c424a!important;color:#c0c4cb!important}
+  #linkBuilderView .lb-url,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-empty,:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item{background:#0e1013!important;border-color:#2c3036!important}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button,.shortener-tabs{background:#17191d!important;border-color:#3c424a!important;color:#c0c4cb!important}
   .shortener-tabs button.active{background:#262a2f!important;color:#f0f1f3!important}.shortener-row a{color:#d6d9de!important}
   #linkBuilderView input:-webkit-autofill,#linkBuilderView textarea:-webkit-autofill,#linkBuilderView select:-webkit-autofill{-webkit-text-fill-color:#f0f1f3!important;-webkit-box-shadow:0 0 0 1000px #0e1013 inset!important;box-shadow:0 0 0 1000px #0e1013 inset!important}
   /* Catch legacy inline surfaces and overlays that do not use the shared variables. */
   #app [style*="background:#fff"],#app [style*="background: #fff"],#app [style*="background:white"],#app [style*="background: white"],#app [style*="background-color:#fff"],#app [style*="background-color: #fff"]{background:#121417!important;color:var(--text-primary)!important;border-color:var(--border)!important}
   #app .modal,#app .overlay,#app .filters-card,#app .empty-state,#app .loading,#app .toast,#app .notes-topbar,#app .report-sheets-bar,#app .section-tabs{background:#121417!important;border-color:#2c3036!important;color:var(--text-primary)!important}
   #app .modal input,#app .modal textarea,#app .modal select,#app .filter-field input,#app .filter-field select{background:#0e1013!important;color:#f0f1f3!important;border-color:#3c424a!important}
-  #linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(4,minmax(0,1fr)) auto auto}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item--buyer{grid-template-columns:repeat(4,minmax(0,1fr)) auto auto}
   #linkBuilderView .lb-template-assistant{grid-column:span 3}#linkBuilderView .lb-template-assistant input{max-width:420px}
   @media(max-width:860px){#linkBuilderView .lb-template-assistant{grid-column:span 2}}
-  @media(max-width:1100px){#linkBuilderView .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}#linkBuilderView .lb-dictionary-item--buyer input{grid-column:auto}}
-  @media(max-width:760px){#linkBuilderView .lb-dictionary-item--buyer input{grid-column:1/-1}}
+  @media(max-width:1100px){:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item--buyer{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item--buyer input{grid-column:auto}}
+  @media(max-width:760px){:is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-item--buyer input{grid-column:1/-1}}
   @media(max-width:560px){#linkBuilderView .lb-template-assistant{grid-column:span 1}}
-  #linkBuilderView .lb-dictionary-search{display:grid;gap:5px;margin:12px 0;color:#c0c4cb;font-size:11px;font-weight:700}
-  #linkBuilderView .lb-dictionary-search input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3}
-  #linkBuilderView .lb-dictionary-list{max-height:min(62vh,620px);overflow-y:auto;scrollbar-width:auto;scrollbar-color:#616871 #17191d}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-search{display:grid;gap:5px;margin:12px 0;color:#c0c4cb;font-size:11px;font-weight:700}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-search input{width:100%;min-height:38px;padding:8px 10px;border:1px solid #454b54;border-radius:9px;background:#0e1013;color:#f0f1f3}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-list{max-height:min(62vh,620px);overflow-y:auto;scrollbar-width:auto;scrollbar-color:#616871 #17191d}
   #linkBuilderView .lb-template-card{overflow:visible!important}
   #linkBuilderView .lb-domain-field{display:grid;gap:6px;min-width:0;color:#c0c4cb;font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
   #linkBuilderView .lb-domain-combobox{position:relative;display:flex;min-width:0}
@@ -1094,9 +1094,12 @@
   @media(max-width:560px){#linkBuilderArchive .lb-archive-item{align-items:flex-start;flex-direction:column}}
 </style>
 <style>
+#storyLinksDrawer{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:min(640px,100vw);max-width:100vw;box-sizing:border-box;background:#121417;color:#f0f1f3;border:1px solid #343941;padding:16px;overflow:auto}
+#storyLinksDrawer::backdrop{background:#0008}
+.story-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .story-editor-scroll{min-height:0;min-width:0;overflow:auto}
 .creative-text-document-layout .story-editor-scroll .creative-text-editor{height:auto!important}
-.story-editor-scroll textarea.creative-text-body{min-height:16rem!important}
+.story-editor-scroll textarea.creative-text-body{min-height:clamp(18rem,54dvh,45rem)!important}
 #storyReview{padding:1rem}#storyReview label,#storyPreview{display:block;width:100%;box-sizing:border-box}
 .story-audit{overflow:auto;margin:.75rem 0}.story-audit td{vertical-align:top;overflow-wrap:anywhere;min-width:5em}
 .story-builder,#storyReview,.story-archive{margin-top:16px;padding:18px;border:1px solid #343941;border-radius:12px;background:#121417;color:#f0f1f3}
@@ -1497,20 +1500,21 @@
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
         <div class="creative-text-main-head"><div><button class="creative-text-back" id="backToCreativeTextLibraryBtn" type="button">← Все файлы</button><input id="creativeTextDocTitle" class="creative-text-doc-title" aria-label="Название файла" placeholder="Название файла"><p>Файлы и вариации хранятся в базе автоматически.</p></div><div class="creative-text-head-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Вариация</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button><button class="btn btn-danger" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button></div></div>
-        <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><div id="creativeTextEditor" class="creative-text-editor"></div>
+        <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть {{link}}</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div><div id="creativeTextEditor" class="creative-text-editor"></div>
+          <dialog id="storyLinksDrawer"><header class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></header><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
-            <label>GEO<input id="storyBuilderGeos" placeholder="NL или NL, BG"></label>
+            <label>GEO<input id="storyBuilderGeos" readonly></label>
             <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
             <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7228"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" placeholder="необязательно"></label><datalist id="storyBuilderPixels"></datalist>
             <label>Домен Dub<select id="storyBuilderDubDomain"></select></label>
-          </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать массово</button> <button class="btn btn-ghost" id="createSingleStoryLinkBtn" type="button">Создать одну</button><p id="storyBuilderMessage" role="status"></p></section>
+          </div><button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылку</button><p id="storyBuilderMessage" role="status"></p></section>
           <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
-          <div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
-          <button type="button" class="btn btn-ghost" id="insertStoryLink">Вставить {{link}}</button>
-          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></div></div>
+          <label>{{link}}<input id="storyMacroUrl" readonly></label><div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
+          <button type="button" class="btn btn-ghost" id="insertStoryLink">Подтянуть {{link}}</button>
+          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></dialog></div></div>
       </section>
     </div>
 
@@ -1536,7 +1540,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
