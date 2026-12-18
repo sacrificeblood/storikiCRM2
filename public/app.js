@@ -5648,19 +5648,5 @@
     showErrorBanner((e.reason && e.reason.message) ? e.reason.message : String(e.reason));
   });
 
-  function applyMinonBrand(){
-    const heading = document.querySelector('header h1');
-    if(!heading) return;
-    const icon = heading.querySelector('img');
-    if(!icon) return;
-    icon.alt = 'Minon';
-    icon.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#91ffb8"/><stop offset=".48" stop-color="#2eea72"/><stop offset="1" stop-color="#0b7436"/></linearGradient><filter id="s" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="64" height="64" rx="12" fill="#020806"/><g fill="url(#g)" filter="url(#s)"><path d="M7 18 29 34 10 28Z"/><path d="M57 18 35 34 54 28Z"/></g><path d="M11 21 27 33 13 27Z" fill="#b8ffce" opacity=".24"/><path d="M53 21 37 33 51 27Z" fill="#b8ffce" opacity=".24"/></svg>');
-    document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(link=>{link.href=icon.src;});
-    const brand = document.createElement('span');
-    brand.className = 'minon-brand-lockup';
-    brand.innerHTML = '<strong>MINON</strong><small>TRAFFIC SYSTEM</small>';
-    heading.replaceChildren(icon, brand);
-  }
-  applyMinonBrand();
   window.__startBoard = loadState;
 })();
