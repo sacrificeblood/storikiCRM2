@@ -3,22 +3,32 @@ const assert=require('node:assert/strict');
 const search=require('../tyver');
 test('Tyver forwards only the selected phrase and filters and returns ad copy',async t=>{
   const key='tyv_mock';
+  const old=process.env.TYVER_API_KEY;
+  t.after(()=>{if(old===undefined)delete process.env.TYVER_API_KEY;else process.env.TYVER_API_KEY=old;});
+  delete process.env.TYVER_API_KEY;
+  const story='я'.repeat(1000);
   let called=false;
   t.mock.method(global,'fetch',async(url,opts)=>{
     called=true;
     assert.equal(url.origin+url.pathname,'https://api.tyver.io/public/v1/creatives/');
     assert.deepEqual(Object.fromEntries(url.searchParams),{search:'"test story"',countries:'NL',cursor:'abc'});
     assert.equal(opts.headers['X-Tyver-Authorization'],key);
-    return {ok:true,json:async()=>({data:{items:[{provider_id:'123',bodies:['sample'],target_url:'unused'}],total:1}})};
+    return {ok:true,json:async()=>({data:{items:[
+      {provider_id:'123',cta:'Learn More',bodies:[story,'🎉'.repeat(999)],target_url:'unused'},
+      ...['No Button','NO_BUTTON',null,' ','Shop Now'].map(cta=>({cta,bodies:[cta==='Shop Now'?story.slice(1):story]}))
+    ]}})};
   });
   let data;
   const res={set(){},json(value){data=value;},status(code){this.code=code;return this;}};
-  await search({body:{search:'test story'}},res);
-  assert.equal(res.code,400);
+  await search({body:{key,search:'test story'}},res);
+  assert.equal(res.code,503);
+  process.env.TYVER_API_KEY=key;
   assert.equal(called,false);
-  await search({body:{key,search:'test story',country:'NL',cursor:'abc',exact:true,example:'private'}},res);
+  await search({body:{key:'tyv_ignored',search:'test story',country:'NL',cursor:'abc',exact:true,example:'private'}},res);
   assert.equal(called,true);
-  assert.deepEqual(data.items[0].bodies,['sample']);
+  assert.equal(data.items.length,1);
+  assert.equal(data.scanned,6);
+  assert.deepEqual(data.items[0].bodies,[story]);
   assert.equal(data.items[0].target_url,undefined);
   assert.equal(JSON.stringify(data).includes(key),false);
 });

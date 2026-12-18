@@ -1,9 +1,15 @@
-// Personal keys are forwarded only to Tyver, never stored in the workspace.
+function hasButton(ad){
+  return typeof ad.cta==='string'&&ad.cta.trim()&&!/^no[ _-]*button$/i.test(ad.cta.trim());
+}
+function longStory(body){
+  return typeof body==='string'&&Array.from(body.trim()).length>=1000;
+}
 module.exports=async function searchTyver(req,res){
   res.set('Cache-Control','no-store');
-  const {key,search,country='',cursor='',exact=false}=req.body||{};
+  const key=process.env.TYVER_API_KEY?.trim();
+  const {search,country='',cursor='',exact=false}=req.body||{};
   const fail=(status,error)=>res.status(status).json({error});
-  if(typeof key!=='string'||!/^tyv_[!-~]{1,500}$/.test(key))return fail(400,'Вставь личный API-ключ Tyver (tyv_…).');
+  if(typeof key!=='string'||!/^tyv_[!-~]{1,500}$/.test(key))return fail(503,'Tyver не подключён. Проверь TYVER_API_KEY в Railway.');
   if(typeof search!=='string'||search.trim().length<2||search.length>240||
     typeof country!=='string'||!/^([A-Z]{2})?$/.test(country)||
     typeof cursor!=='string'||cursor.length>4096)return fail(400,'Проверь запрос и двухбуквенный код страны.');
@@ -19,10 +25,11 @@ module.exports=async function searchTyver(req,res){
     }
     const {data}=await response.json();
     if(!Array.isArray(data?.items))return fail(502,'Неизвестный формат ответа Tyver.');
-    res.json({cursor:data.cursor||'',total:data.total,items:data.items.map(ad=>({
+    res.json({cursor:data.cursor||'',scanned:data.items.length,items:data.items.filter(hasButton).map(ad=>({
+      cta:ad.cta.trim(),
       id:String(ad.provider_id),page:ad.provider_page_name,countries:ad.countries||[],
-      bodies:(ad.bodies||[]).filter(body=>typeof body==='string'&&body.trim()),
+      bodies:(ad.bodies||[]).filter(longStory),
       active:ad.is_active,date:ad.last_active_date
-    }))});
+    })).filter(ad=>ad.bodies.length)});
   }catch{return fail(502,'Нет ответа от Tyver. Попробуй ещё раз.');}
 };

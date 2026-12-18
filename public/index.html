@@ -1542,10 +1542,6 @@
     <section id="spyView" class="data-library module-page" hidden>
       <div class="module-heading"><div><h2>Spy · Tyver</h2><p>Найди похожие истории по словам или точной фразе.</p></div></div>
       <div class="spy-card">
-        <label>Личный API-ключ Tyver<input id="spyKey" type="password" placeholder="tyv_…" autocomplete="off" maxlength="504"></label>
-        <small><a href="https://app.tyver.io/account?tab=api" target="_blank" rel="noopener noreferrer">Получить ключ в Tyver ↗</a> · Хранится только до обновления страницы.</small>
-      </div>
-      <div class="spy-card">
         <div class="spy-grid"><label>Пример из Data Base<select id="spyDoc"><option value="">Без примера</option></select></label>
         <label>Вариация<select id="spyVariant" disabled></select></label></div>
         <details id="spyExample" hidden><summary>Посмотреть пример</summary><p dir="auto"></p></details>
@@ -1557,7 +1553,7 @@
         </form>
         <small>В Tyver отправляются только запрос и фильтры. Сходство считаем в браузере по общим словам с примером.</small>
       </div>
-      <div class="spy-actions"><span role="status" id="spyStatus"></span><label>От символов<input type="number" id="spyMin" value="300" min="0" step="50"></label></div>
+      <div class="spy-actions"><span role="status" id="spyStatus"></span><small>Только с кнопкой · от 1 000 символов</small></div>
       <div id="spyResults"></div><button type="button" id="spyMore" class="btn btn-ghost" hidden>Загрузить ещё</button>
     </section>
     <section id="databaseView" class="data-library module-page" hidden>
@@ -1595,7 +1591,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="spy.js?v=1"></script>
+<script src="spy.js?v=2"></script>
 <script src="app.js?v=48"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>

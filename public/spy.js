@@ -10,7 +10,7 @@
     for(const word of words(text))map.set(word,(map.get(word)||0)+1);
     return map;
   }
-  let docs=[],example=new Map(),results=[],cursor='',request=null,loading=false,busy=false,total=0;
+  let docs=[],example=new Map(),results=[],cursor='',request=null,loading=false,busy=false,scanned=0;
   function button(label,action){
     const b=document.createElement('button');
     b.className='btn btn-ghost';b.type='button';b.textContent=label;b.onclick=action;return b;
@@ -32,7 +32,7 @@
     clearResults();
   }
   function clearResults(){
-    request=null;results=[];cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
+    scanned=0;request=null;results=[];cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
   }
   el('Doc').onchange=()=>{
     const variants=docs[el('Doc').value]?.variations||[];
@@ -42,7 +42,6 @@
   };
   el('Variant').onchange=selectVariant;
   el('Form').oninput=clearResults;
-  el('Key').oninput=clearResults;
   window.openSpy=async()=>{
     if(loading)return;
     loading=true;
@@ -68,7 +67,7 @@
     for(const ad of results){
       for(const body of ad.bodies){
         const text=body.trim();
-        if(text.length<Number(el('Min').value)||seen.has(text))continue;
+        if(Array.from(text).length<1000||seen.has(text))continue;
         seen.add(text);
         const dict=frequencies(text);
         const common=[...dict.keys()].filter(w=>example.has(w));
@@ -80,7 +79,7 @@
     for(const {ad,text,common} of cards){
       const card=document.createElement('article');card.className='spy-card';
       const title=document.createElement('strong');
-      title.textContent=[ad.page||'Tyver',ad.countries.join(', '),ad.date?.slice(0,10),text.length+' симв.'].filter(Boolean).join(' · ');
+      title.textContent=[ad.page||'Tyver',ad.countries.join(', '),ad.date?.slice(0,10),ad.cta,Array.from(text).length+' симв.'].filter(Boolean).join(' · ');
       const details=document.createElement('details'),summary=document.createElement('summary'),full=document.createElement('p');
       summary.dir=full.dir='auto';
       summary.textContent=text.length>220?text.slice(0,220)+'…':text;
@@ -107,15 +106,12 @@
       }
       card.append(actions);list.append(card);
     }
-    el('Status').textContent='Текстов: '+cards.length+' · Объявлений загружено: '+results.length+' из '+(total??results.length)+
-      (!cards.length&&results.length?' · Уменьши длину текста или загрузи ещё.':'');
+    el('Status').textContent='Подходящих текстов: '+cards.length+' · Проверено объявлений: '+scanned+
+      (!cards.length?(cursor?' · Загрузи ещё объявления.':' · Попробуй другой запрос.'):'');
     el('More').hidden=!cursor;
   }
-  el('Min').oninput=()=>{if(request&&!busy)render();};
   async function search(more){
     if(busy)return;
-    const key=el('Key').value.trim();
-    if(!key){el('Status').textContent='Добавь API-ключ Tyver.';el('Key').focus();return;}
     if(!more){
       clearResults();
       request={search:el('Query').value.trim(),country:el('Geo').value.trim().toUpperCase(),exact:el('Exact').checked};
@@ -125,11 +121,11 @@
     busy=el('Search').disabled=el('More').disabled=true;
     el('Status').textContent='Поиск в Tyver…';
     try{
-      const response=await fetch('/api/spy/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,key,cursor})});
+      const response=await fetch('/api/spy/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,cursor})});
       const data=await response.json();
       if(current!==request)return;
       if(!response.ok){el('Status').textContent=data.error||'Ошибка поиска';return;}
-      results.push(...data.items);cursor=data.cursor;total=data.total;render();
+      results.push(...data.items);cursor=data.cursor;scanned+=data.scanned;render();
     }catch{if(current===request)el('Status').textContent='Не удалось загрузить объявления. Повтори поиск.';}
     finally{busy=el('Search').disabled=el('More').disabled=false;}
   }
