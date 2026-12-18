@@ -48,12 +48,14 @@ test('Spy omits search for blank queries, preserving GEO and pagination',async t
   });
   const res={set(){},json(){},status(code){assert.fail(String(code));}};
   for(const body of [{},{search:''},{search:'  ',exact:true,country:'NL',cursor:'next'}])await search({body},res);
-  assert.deepEqual(requests,[{},{},{countries:'NL',cursor:'next'}]);
+  assert.deepEqual(requests,[{},{countries:'NL',cursor:'next'}]);
 });
 test('Spy sends region codes, normalizes UK and preserves cursor and sorting',async t=>{
   const old=process.env.TYVER_API_KEY;
   t.after(()=>{if(old===undefined)delete process.env.TYVER_API_KEY;else process.env.TYVER_API_KEY=old;});
   process.env.TYVER_API_KEY='tyv_mock';
+  let clock=Date.now()+11000;
+  t.mock.method(Date,'now',()=>clock+=11000);
   const queries=[];
   t.mock.method(global,'fetch',async url=>{
     queries.push(url.searchParams);
@@ -70,4 +72,33 @@ test('Spy sends region codes, normalizes UK and preserves cursor and sorting',as
   assert.deepEqual(codes.slice(4),[['AU'],['CA'],['NZ'],['GB']]);
   assert.equal(queries[0].get('cursor'),'next');
   assert.equal(queries[0].get('sort'),'activity_days_amount');
+});
+test('Identical requests coalesce, four calls per window and upstream cooldown are respected',async t=>{
+  const old=process.env.TYVER_API_KEY;
+  t.after(()=>{if(old===undefined)delete process.env.TYVER_API_KEY;else process.env.TYVER_API_KEY=old;});
+  process.env.TYVER_API_KEY='tyv_mock';
+  let clock=Date.now()+1000000,calls=0;
+  t.mock.method(Date,'now',()=>clock);
+  t.mock.method(global,'fetch',async()=>{
+    calls++;
+    if(calls===5)return {status:429,headers:new Headers({'Retry-After':'15'})};
+    return {ok:true,json:async()=>({data:{items:[]}})};
+  });
+  async function run(n){
+    let result;
+    const res={set(){},status(code){this.code=code;return this;},json(value){result={code:this.code||200,...value};}};
+    await search({body:{search:'rate test '+n}},res);
+    return result;
+  }
+  await Promise.all([run(1),run(1),run(2),run(3),run(4)]);
+  assert.equal(calls,4);
+  assert.equal((await run(5)).code,429);
+  assert.equal((await run(1)).code,200);
+  clock+=11000;
+  assert.equal((await run(5)).retryAfter,15);
+  clock+=5000;
+  assert.equal((await run(6)).retryAfter,10);
+  assert.equal(calls,5);
+  clock+=10000;
+  assert.equal((await run(6)).code,200);
 });

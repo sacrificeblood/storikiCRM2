@@ -615,6 +615,7 @@
   }
 
   async function loadState(){
+    const reopenSpy=location.hash==='#spy';
     try{
       let entities = await window.entitiesApi.loadAll();
       // Migration is gated purely by whether the OLD blob still exists on the server — not by
@@ -704,6 +705,7 @@
     setupReportDelegation();
     applyTransform();
     render();
+    if(reopenSpy)document.getElementById('tabSpyBtn').click();
   }
 
   let saveTimer = null;
@@ -5595,6 +5597,7 @@
     ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabSpyBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
+    if(id==='tabSpyBtn'||location.hash==='#spy')history.replaceState(null,'',location.pathname+location.search+(id==='tabSpyBtn'?'#spy':''));
     const titles={tabSpyBtn:'Spy',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';

@@ -34,6 +34,8 @@
     clearResults();
   }
   function clearResults(){
+    dirty=true;
+    controller?.abort();armed=false;page=0;starts=[''];pages.clear();el('Pages').hidden=true;
     clearTimeout(timer);emptyPages=0;paused=false;
     windowed.disconnect();
     for(const slot of el('Results').children)release(slot);
@@ -74,7 +76,7 @@
       if(old&&(index<0||docs[index].variations[el('Variant').value]?.content!==previous?.content))el('Doc').onchange();
       el('Library').textContent='Пример влияет на сортировку. Чтобы ограничить поиск, выбери слова или введи их вручную.';
     }catch{el('Library').textContent='Data Base недоступна. Можно искать вручную.';}
-    finally{loading=false;}
+    finally{loading=false;await restorePage();}
   };
   function release(slot){
     const video=slot.querySelector('video');
@@ -236,38 +238,133 @@
     clearTimeout(timer);
     timer=setTimeout(()=>{
       const view=el('View');
-      if(busy||paused||!cursor||view.hidden||document.hidden||dialog.open)return;
-      if(el('More').getBoundingClientRect().top<view.getBoundingClientRect().bottom+420)search(true);
-    },450);
+      if(!armed||busy||paused||!cursor||view.hidden||document.hidden||dialog.open)return;
+      if(el('More').getBoundingClientRect().top<view.getBoundingClientRect().bottom+420)search(page+1,true);
+    },650);
   }
   el('View').addEventListener('scroll',queueNext,{passive:true});
   function resume(){
+    if(busy||!cursor||dialog.open)return;
+    armed=true;queueNext();
     if(paused&&emptyPages>=Number(el('Depth').value)){paused=false;emptyPages=0;queueNext();}
   }
   el('View').addEventListener('wheel',event=>{if(event.deltaY>0)resume();},{passive:true});
   el('View').addEventListener('touchmove',resume,{passive:true});
   dialog.addEventListener('close',queueNext);
   document.addEventListener('visibilitychange',queueNext);
-  async function search(more){
+  let page=0,starts=[''],pages=new Map(),armed=false,restored=false,controller;
+  const userKey=()=>window.currentUser?.id;
+  let database;
+  function snapshots(){
+    if(!database)database=new Promise((resolve,reject)=>{
+      const open=indexedDB.open('crm-spy-search',1);
+      open.onupgradeneeded=()=>open.result.createObjectStore('last');
+      open.onsuccess=()=>resolve(open.result);
+      open.onerror=()=>reject(open.error);
+    });
+    return database;
+  }
+  async function savePage(){
+    if(!userKey()||!page)return;
+    const value={page,starts:[...starts],pages:new Map(pages),request,depth:el('Depth').value,
+      strict:el('Strict').checked,doc:docs[el('Doc').value]?.id,variant:el('Variant').value};
+    try{
+      const db=await snapshots();
+      const tx=db.transaction('last','readwrite');
+      tx.objectStore('last').put(value,userKey());
+      tx.oncomplete=()=>{if(page===value.page)el('Saved').textContent='Сохранено в этом браузере';};
+      tx.onabort=()=>el('Saved').textContent='Не удалось сохранить страницу';
+    }catch{el('Saved').textContent='Сохранение недоступно';}
+  }
+  async function restorePage(){
+    if(restored||!userKey())return;
+    restored=true;
+    try{
+      const db=await snapshots();
+      const saved=await new Promise((resolve,reject)=>{
+        const read=db.transaction('last').objectStore('last').get(userKey());
+        read.onsuccess=()=>resolve(read.result);read.onerror=()=>reject(read.error);
+      });
+      if(!saved||request||busy||dirty||!saved.pages.has(saved.page))return;
+      const index=docs.findIndex(doc=>doc.id===saved.doc);
+      if(index>=0){
+        el('Doc').value=String(index);el('Doc').onchange();
+        el('Variant').value=saved.variant;selectVariant();
+      }
+      request=saved.request;pages=saved.pages;starts=saved.starts;
+      el('Region').value=request.region;el('Sort').value=request.sort;el('Query').value=request.search;
+      el('Geo').value=request.country;el('Exact').checked=request.exact;
+      el('Depth').value=saved.depth;el('Strict').checked=saved.strict;
+      displayPage(saved.page,pages.get(saved.page),false,true);
+    }catch{el('Saved').textContent='Не удалось открыть сохранённую страницу';}
+  }
+  let dirty=false;
+  function displayPage(number,data,append,restore=false){
+    if(!append){
+      windowed.disconnect();
+      for(const slot of el('Results').children)release(slot);
+      el('Results').replaceChildren();
+      noMedia=filtered=scanned=matched=emptyPages=0;
+    }
+    page=number;
+    pages.delete(page);pages.set(page,data);
+    while(pages.size>3)pages.delete(pages.keys().next().value);
+    cursor=data.cursor===starts[page-1]?'':data.cursor;
+    if(starts[page]!==cursor)starts.length=page;
+    if(cursor)starts[page]=cursor;
+    scanned+=data.scanned;
+    armed=false;
+    render(data.items);
+    el('Pages').hidden=false;
+    el('Page').textContent='Страница '+page;
+    el('Prev').disabled=page===1;el('Next').disabled=!cursor;
+    el('Saved').textContent=restore?'Восстановлено без запроса к Tyver':'';
+    if(!append&&!el('View').hidden)el('Pages').scrollIntoView({block:'start'});
+    if(!restore){
+      savePage();
+      if(emptyPages>0&&!paused&&cursor){armed=true;queueNext();}
+    }
+  }
+  async function search(number,append=false){
     if(busy)return;
-    if(!more){
+    if(number===0){
       clearResults();
       request={region:el('Region').value,sort:el('Sort').value,search:el('Query').value.trim(),country:el('Geo').value.trim().toUpperCase(),exact:el('Exact').checked};
+      number=1;
     }
     const current=request;
-    if(!current)return;
-    busy=el('Search').disabled=true;
-    const progress=el(more?'More':'Status');progress.textContent='Поиск в Tyver…';
+    if(!current||number<1||starts[number-1]===undefined)return;
+    if(pages.has(number))return displayPage(number,pages.get(number),append);
+    busy=el('Search').disabled=true;armed=false;
+    controller=new AbortController();
+    const signal=controller.signal;
+    const progress=el(page?'Saved':'Status');
     try{
-      const response=await fetch('/api/spy/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,cursor})});
-      const data=await response.json();
-      if(current!==request)return;
-      if(!response.ok){paused=true;progress.textContent=data.error||'Ошибка поиска';return;}
-      cursor=cursor===data.cursor?'':data.cursor;scanned+=data.scanned;render(data.items);
-      if(!more&&!el('View').hidden)el('Status').scrollIntoView({block:'start'});
-    }catch{if(current===request){paused=true;progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}}
+      for(let attempt=0;attempt<3;attempt++){
+        progress.textContent='Загружаю страницу '+number+'…';
+        const response=await fetch('/api/spy/search',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,cursor:starts[number-1]})});
+        const data=await response.json();
+        if(current!==request)return;
+        if(response.status===429&&attempt<2&&data.retryAfter<=60){
+          for(let seconds=data.retryAfter;seconds>0;seconds--){
+            progress.textContent='Пауза Tyver · повтор через '+seconds+' с';
+            await new Promise(resolve=>setTimeout(resolve,1000));
+            if(signal.aborted||document.hidden||el('View').hidden){progress.textContent='Загрузка приостановлена';return;}
+          }
+          continue;
+        }
+        if(!response.ok){
+          paused=true;
+          progress.textContent=data.retryAfter?'Повтори через '+data.retryAfter+' с. Страница сохранена.':data.error||'Ошибка поиска';
+          return;
+        }
+        displayPage(number,data,append);
+        return;
+      }
+    }catch{if(current===request)progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}
     finally{busy=el('Search').disabled=false;}
   }
-  el('Form').onsubmit=e=>{e.preventDefault();search(false);};
-
+  el('Form').onsubmit=e=>{e.preventDefault();search(0);};
+  el('Prev').onclick=()=>search(page-1);
+  el('Next').onclick=()=>search(page+1);
 })();

@@ -1120,7 +1120,7 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=7">
 
-<link rel="stylesheet" href="/spy.css?v=4">
+<link rel="stylesheet" href="/spy.css?v=5">
 </head>
 <body>
 <div id="app" class="crm-frame">
@@ -1559,7 +1559,7 @@
           </div>
           <div class="spy-grid">
             <label>Сортировка в Tyver<select id="spySort"><option value="creation_time">Сначала новые</option><option value="activity_days_amount">Дольше в открутке</option><option value="impressions_from">Больше показов</option></select></label>
-            <label>Пауза без результатов<select id="spyDepth"><option value="4">После 4 страниц</option><option value="12" selected>После 12 страниц</option><option value="24">После 24 страниц</option></select></label>
+            <label>Пауза без результатов<select id="spyDepth"><option value="1" selected>После 1 страницы</option><option value="4">После 4 страниц</option><option value="12">После 12 страниц</option><option value="24">После 24 страниц</option></select></label>
           </div>
           <small>Каждая страница расходует запрос Tyver. После паузы прокрути вниз для продолжения.</small>
           <div><label>Ключевые слова · необязательно<input id="spyQuery" maxlength="240" placeholder="Без ограничения по словам"></label>
@@ -1569,6 +1569,7 @@
         <small>В Tyver отправляются только запрос и фильтры. Сравнение по фразам, суммам и эмодзи выполняется в браузере.</small>
       </div>
       <div class="spy-actions"><span role="status" id="spyStatus"></span><small>Гемблинг · с кнопкой · от 1 000 символов</small></div>
+      <nav id="spyPages" hidden aria-label="Страницы Spy"><button class="btn btn-ghost" type="button" id="spyPrev">← Назад</button><strong id="spyPage"></strong><button class="btn btn-ghost" type="button" id="spyNext">Далее →</button><small id="spySaved"></small></nav>
       <div id="spyResults"></div><div id="spyMore" role="status" hidden></div><dialog class="crm-dialog" id="spyDetail" aria-label="Креатив и текст"></dialog>
     </section>
     <section id="databaseView" class="data-library module-page" hidden>
@@ -1607,8 +1608,8 @@
 
 <script src="team-library.js?v=3"></script>
 <script src="story-match.js?v=1"></script>
-<script src="spy.js?v=7"></script>
-<script src="app.js?v=51"></script>
+<script src="spy.js?v=8"></script>
+<script src="app.js?v=52"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>
 </html>

@@ -33,6 +33,36 @@ function hasButton(ad){
 function longStory(body){
   return typeof body==='string'&&Array.from(body.trim()).length>=1000;
 }
+// The production token is shared across logins. Coalesce identical searches before charging a slot.
+const starts=[],cache=new Map(),pending=new Map();
+let blockedUntil=0;
+async function getPage(url,key){
+  const id=url.href,now=Date.now();
+  if(cache.get(id)?.expires>now)return cache.get(id).result;
+  if(pending.has(id))return pending.get(id);
+  while(starts.length&&starts[0]+10500<=now)starts.shift();
+  const until=Math.max(blockedUntil,starts.length>=4?starts[0]+10500:0);
+  if(until>now)return {retry:Math.ceil((until-now)/1000)};
+  starts.push(now);
+  const task=(async()=>{
+    const response=await fetch(url,{headers:{'X-Tyver-Authorization':key},redirect:'error',signal:AbortSignal.timeout(20000)});
+    if(response.status===429){
+      const retry=Math.max(1,Math.ceil(Number(response.headers?.get('retry-after'))||11));
+      blockedUntil=Math.max(blockedUntil,Date.now()+retry*1000);
+      return {retry};
+    }
+    if(!response.ok)return {status:response.status};
+    const {data}=await response.json();
+    if(!Array.isArray(data?.items))return {status:502};
+    const result={data};
+    cache.delete(id);
+    if(cache.size>=12)cache.delete(cache.keys().next().value);
+    cache.set(id,{result,expires:Date.now()+300000});
+    return result;
+  })();
+  pending.set(id,task);
+  try{return await task;}finally{pending.delete(id);}
+}
 module.exports=async function searchTyver(req,res){
   res.set('Cache-Control','no-store');
   const key=process.env.TYVER_API_KEY?.trim();
@@ -54,13 +84,15 @@ module.exports=async function searchTyver(req,res){
   for(const code of countries)url.searchParams.append('countries',code);
   if(cursor)url.searchParams.set('cursor',cursor);
   try{
-    const response=await fetch(url,{headers:{'X-Tyver-Authorization':key},redirect:'error',signal:AbortSignal.timeout(20000)});
-    if(!response.ok){
-      const message={401:'Ключ Tyver не принят.',402:'Проверь тариф и лимиты Tyver.',403:'Проверь доступ к API в тарифе Tyver.',422:'Tyver отклонил запрос. Проверь слова и GEO.',429:'Достигнут лимит Tyver. Повтори позже.'};
-      return fail(502,message[response.status]||'Ошибка Tyver ('+response.status+').');
+    const {data,retry,status}=await getPage(url,key);
+    if(retry){
+      res.set('Retry-After',String(retry));
+      return res.status(429).json({retryAfter:retry,error:'Пауза между запросами Tyver'});
     }
-    const {data}=await response.json();
-    if(!Array.isArray(data?.items))return fail(502,'Неизвестный формат ответа Tyver.');
+    if(status){
+      const message={401:'Ключ Tyver не принят.',402:'Закончились просмотры Tyver. Проверь тариф.',403:'Проверь доступ к API в тарифе Tyver.',422:'Tyver отклонил запрос. Проверь слова и GEO.'};
+      return fail(502,message[status]||'Ошибка Tyver ('+status+').');
+    }
     res.json({cursor:data.cursor||'',scanned:data.items.length,items:data.items.filter(hasButton).map(ad=>({
       cta:ad.cta.trim(),media:preview(ad.media?.length?ad.media:ad.media_data),
       days:ad.activity_days_amount,impressions:ad.impressions,
