@@ -1120,7 +1120,7 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=7">
 
-<link rel="stylesheet" href="/spy.css?v=2">
+<link rel="stylesheet" href="/spy.css?v=3">
 </head>
 <body>
 <div id="app" class="crm-frame">
@@ -1554,7 +1554,7 @@
         <small>В Tyver отправляются только запрос и фильтры. Сходство считаем в браузере по общим словам с примером.</small>
       </div>
       <div class="spy-actions"><span role="status" id="spyStatus"></span><small>Гемблинг · с кнопкой · от 1 000 символов</small></div>
-      <div id="spyResults"></div><button type="button" id="spyMore" class="btn btn-ghost" hidden>Загрузить ещё</button>
+      <div id="spyResults"></div><div id="spyMore" role="status" hidden></div><dialog class="crm-dialog" id="spyDetail" aria-label="Креатив и текст"></dialog>
     </section>
     <section id="databaseView" class="data-library module-page" hidden>
       <div class="module-heading"><div><h2>Библиотека текстов команды</h2><p>Тексты юзеров и ассистентов доступны всем участникам CRM.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
@@ -1591,7 +1591,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="spy.js?v=4"></script>
+<script src="spy.js?v=5"></script>
 <script src="app.js?v=49"></script>
 <script src="storage-shim.js?v=23"></script>
 </body>

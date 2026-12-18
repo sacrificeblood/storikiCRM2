@@ -27,7 +27,7 @@ test('Tyver forwards only the selected phrase and filters and returns ad copy',a
   await search({body:{key:'tyv_ignored',search:'test story',country:'NL',cursor:'abc',exact:true,example:'private'}},res);
   assert.equal(called,true);
   assert.equal(data.items.length,1);
-  assert.deepEqual(data.items[0].media,{poster:'https://cdn.tyver.io/poster.jpg',video:'https://cdn.tyver.io/test.mp4'});
+  assert.deepEqual(data.items[0].media,{tall:false,duration:undefined,poster:'https://cdn.tyver.io/poster.jpg',video:'https://cdn.tyver.io/test.mp4'});
   assert.equal(data.scanned,6);
   assert.deepEqual(data.items[0].bodies,[story]);
   assert.equal(data.items[0].target_url,undefined);

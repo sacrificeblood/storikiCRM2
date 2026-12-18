@@ -9,13 +9,14 @@ function mediaUrl(raw){
 }
 function preview(items){
   for(const item of items||[]){
+    const tall=item.dimensions?.height>item.dimensions?.width*1.25;
     const video=mediaUrl(item.compressed_video_image_preview_url)||mediaUrl(item.video_image_preview_url);
     const url=mediaUrl(item.url);
     if(video||/^video/i.test(item.content_type)){
-      if(video||url)return {poster:video,video:url};
+      if(video||url)return {poster:video,video:url,tall,duration:item.duration};
     }else{
       const poster=mediaUrl(item.compressed_image_url)||url;
-      if(poster)return {poster};
+      if(poster)return {poster,tall};
     }
   }
   return null;

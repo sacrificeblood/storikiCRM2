@@ -14,13 +14,24 @@
 #spyView summary{cursor:pointer;white-space:pre-line;line-height:1.6}
 #spyView #spyResults summary{color:var(--ui-text);font-size:15px}
 @media(max-width:640px){#spyView .spy-grid{grid-template-columns:minmax(0,1fr)}}
-#spyResults .spy-slot{box-sizing:border-box;padding-bottom:14px;overflow-anchor:auto}
-#spyResults .spy-slot .spy-card{margin:0}
-#spyResults .spy-media{position:relative;display:grid;place-items:center;background:var(--ui-bg);height:clamp(200px,32vh,340px);overflow:hidden;border-radius:8px}
-#spyResults .spy-media :is(img,video){position:absolute;width:100%;height:100%;object-fit:contain}
-#spyResults .spy-media button{position:relative;background:#18181b!important;color:#fafafa!important}
-@media(min-width:960px){
-  #spyResults .spy-card:has(.spy-media){grid-template-columns:minmax(200px,30%) minmax(0,1fr);align-content:start}
-  #spyResults .spy-media{grid-column:1;grid-row:1/5}
-  #spyResults .spy-card:has(.spy-media)>:not(.spy-media){grid-column:2}
-}
+#spyView{width:100%;max-width:none;padding:18px}
+#spyResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(195px,100%),1fr));grid-auto-rows:130px;gap:12px;grid-auto-flow:dense}
+#spyResults .spy-slot{grid-row:span 2;min-width:0;border-radius:12px;background:var(--ui-panel);overflow:hidden}
+#spyResults .tall{grid-row:span 3}
+#spyResults article{height:100%;display:grid;grid-template-rows:minmax(0,1fr) 36px}
+#spyResults button.spy-photo{display:block;position:relative;border:none!important;border-radius:12px;overflow:hidden;padding:0!important;cursor:pointer;width:100%;height:100%;background:var(--ui-bg)!important;text-align:left}
+#spyResults .spy-photo :is(img,video){width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+#spyResults .spy-photo:hover :is(img,video){transform:scale(1.04)}
+#spyResults .spy-photo :is(strong,span:not(.spy-no-image)){position:absolute;right:9px;background:#101114dc;color:#fff;padding:5px 8px;border-radius:7px;font:600 12px system-ui;max-width:90%;overflow:hidden}
+#spyResults .spy-photo strong{bottom:9px}
+#spyResults .spy-photo span{top:9px}
+#spyResults .spy-no-image{display:block;padding:16px;white-space:normal;color:var(--ui-text);line-height:1.6;overflow-wrap:anywhere}
+#spyView .spy-sources{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 10px}
+#spyView .spy-sources a{font-size:12px;text-decoration:none;color:var(--ui-text);font-weight:600}
+#spyView .spy-sources a:hover{text-decoration:underline}
+#spyMore{padding:18px;text-align:center}
+#spyDetail[open]{display:grid;gap:15px;width:min(720px,92vw);max-height:86dvh;overflow:auto;padding:20px;background:var(--ui-panel);color:var(--ui-text)}
+#spyDetail :is(img,video){width:100%;max-height:45vh;object-fit:contain}
+#spyDetail p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#spyDetail .spy-sources{position:sticky;top:-20px;z-index:1;background:var(--ui-panel);padding:10px}
+@media(max-width:550px){#spyResults{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:100px;gap:7px}#spyView .spy-sources{padding:0 3px}#spyView .spy-sources a{font-size:11px}}

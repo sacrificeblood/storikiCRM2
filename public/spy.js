@@ -32,6 +32,7 @@
     clearResults();
   }
   function clearResults(){
+    clearTimeout(timer);emptyPages=0;paused=false;
     windowed.disconnect();
     for(const slot of el('Results').children)release(slot);
     scanned=matched=0;request=null;cursor='';el('More').hidden=true;el('Status').textContent='';el('Results').replaceChildren();
@@ -45,6 +46,7 @@
   el('Variant').onchange=selectVariant;
   el('Form').oninput=clearResults;
   window.openSpy=async()=>{
+    queueNext();
     if(loading)return;
     loading=true;
     try{
@@ -62,25 +64,6 @@
     }catch{el('Library').textContent='Data Base недоступна. Можно искать вручную.';}
     finally{loading=false;}
   };
-  function addMedia(card,media){
-    if(!media?.poster&&!media?.video)return;
-    const frame=document.createElement('div');
-    frame.className='spy-media';
-    if(media.poster){
-      const img=new Image();
-      img.referrerPolicy='no-referrer';img.decoding='async';img.alt='Превью объявления';
-      img.onerror=()=>{if(!media.video)frame.textContent='Превью недоступно';else img.remove();};
-      img.src=media.poster;frame.append(img);
-    }
-    if(media.video)frame.append(button('▶ Смотреть видео',()=>{
-      const video=document.createElement('video');
-      video.controls=true;video.playsInline=true;
-      video.onerror=()=>{if(video.hasAttribute('src'))frame.textContent='Видео недоступно';};
-      video.src=media.video;frame.replaceChildren(video);
-      video.play().catch(()=>{});
-    }));
-    card.prepend(frame);
-  }
   function release(slot){
     const video=slot.querySelector('video');
     if(video){video.pause();video.removeAttribute('src');video.load();}
@@ -90,58 +73,93 @@
     for(const {target:slot,isIntersecting} of entries){
       if(!slot.isConnected)continue;
       if(isIntersecting&&!slot.firstChild){
-        slot.style.height='';
         slot.append(makeCard(slot.story));
       }else if(!isIntersecting&&slot.firstChild){
-        const height=slot.offsetHeight;
-        if(height)slot.style.height=height+'px';
         release(slot);
       }
     }
   },{rootMargin:'360px 0px'});
-  function makeCard(story){
-    const {ad,text,common}=story;
-    const card=document.createElement('article');card.className='spy-card';
-    const title=document.createElement('strong');
-    title.textContent=[ad.page||'Tyver',ad.countries.join(', '),ad.date?.slice(0,10),ad.cta,Array.from(text).length+' симв.'].filter(Boolean).join(' · ');
-    const details=document.createElement('details'),summary=document.createElement('summary'),full=document.createElement('p');
-    summary.dir=full.dir='auto';
-    summary.textContent=text.length>220?text.slice(0,220)+'…':text;
-    full.textContent=text;
-    if(text.length>220){
-      details.open=!!story.open;
-      details.append(summary,full);
-      details.ontoggle=()=>{story.open=details.open;summary.textContent=details.open?'Свернуть':text.slice(0,220)+'…';};
+  const dialog=el('Detail');
+  dialog.onclose=()=>release(dialog);
+  function sourceLinks(ad){
+    const nav=document.createElement('div');nav.className='spy-sources';
+    if(ad.id&&ad.id!=='undefined'){
+      for(const [label,base] of [['Tyver','https://app.tyver.io/?id='],['Facebook','https://www.facebook.com/ads/library/?id=']]){
+        const a=document.createElement('a');
+        a.href=base+encodeURIComponent(ad.id);a.target='_blank';a.rel='noopener noreferrer';
+        a.textContent=label+' ↗';nav.append(a);
+      }
     }
-    card.append(title,text.length>220?details:full);
+    return nav;
+  }
+  function showStory({ad,text,count,common}){
+    const top=sourceLinks(ad);
+    top.append(button('Закрыть',()=>dialog.close()));
+    const title=document.createElement('strong');
+    title.textContent=[ad.page,...ad.countries,ad.cta,ad.date?.slice(0,10),Array.from(text).length+' симв.'].filter(Boolean).join(' · ');
+    const body=document.createElement('p');body.dir='auto';body.textContent=text;
+    const copy=button('Копировать текст',async()=>{
+      try{await navigator.clipboard.writeText(text);copy.textContent='Скопировано';}
+      catch{copy.textContent='Выдели текст вручную';}
+    });
+    dialog.replaceChildren(top,title);
+    if(ad.media?.video){
+      const video=document.createElement('video');
+      video.controls=true;video.playsInline=true;video.preload='metadata';
+      if(ad.media.poster)video.poster=ad.media.poster;
+      video.src=ad.media.video;dialog.append(video);
+    }else if(ad.media?.poster){
+      const image=new Image();image.src=ad.media.poster;image.alt='Креатив';dialog.append(image);
+    }
     if(example.size){
       const why=document.createElement('small');
-      why.textContent='Общих слов: '+story.count+(common.length?' · '+common.slice(0,8).join(', '):'');
-      card.append(why);
+      why.textContent='Общих слов: '+count+' · '+common.join(', ');dialog.append(why);
     }
-    const actions=document.createElement('div');actions.className='spy-actions';
-    actions.append(button('Копировать текст',async event=>{
-      const b=event.currentTarget;
-      try{await navigator.clipboard.writeText(text);b.textContent='Скопировано';}
-      catch{b.textContent='Выдели текст вручную';}
-    }));
-    if(/^\d+$/.test(ad.id)){
-      const a=document.createElement('a');a.href='https://www.facebook.com/ads/library/?id='+ad.id;
-      a.target='_blank';a.rel='noopener noreferrer';a.textContent='Meta Ad Library ↗';actions.append(a);
+    dialog.append(copy,body);dialog.showModal();dialog.scrollTop=0;
+  }
+  function makeCard(story){
+    const {ad,text}=story,media=ad.media;
+    const tile=document.createElement('article');
+    const open=button('',()=>showStory(story));
+    open.className='spy-photo';
+    open.setAttribute('aria-label','Открыть креатив · '+(ad.page||ad.id));
+    const fallback=()=>{
+      const label=document.createElement('span');label.className='spy-no-image';
+      label.textContent=text.slice(0,110)+'…';open.prepend(label);
+    };
+    const firstFrame=()=>{
+      if(!media?.video)return fallback();
+      const video=document.createElement('video');
+      video.muted=true;video.playsInline=true;video.preload='metadata';
+      video.onerror=()=>{if(video.hasAttribute('src')){video.remove();fallback();}};
+      video.src=media.video+'#t=0.1';open.prepend(video);
+    };
+    if(media?.poster){
+      const image=new Image();image.alt='';image.referrerPolicy='no-referrer';image.decoding='async';
+      image.onerror=()=>{image.remove();if(open.isConnected)firstFrame();};
+      image.src=media.poster;open.append(image);
+    }else firstFrame();
+    if(media?.video){
+      const badge=document.createElement('span'),seconds=Math.round(media.duration||0);
+      badge.textContent=seconds?'▶ '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'▶ Видео';
+      open.append(badge);
     }
-    card.append(actions);
-    addMedia(card,ad.media);
-    return card;
+    const geo=document.createElement('strong');
+    geo.textContent=ad.countries.slice(0,3).join(' · ')||ad.page||'Текст';
+    open.append(geo);
+    tile.append(open,sourceLinks(ad));
+    return tile;
   }
   function render(results){
     const list=el('Results');
-    const seen=new Set(Array.from(list.children,slot=>slot.story.text));
+    const seen=new Set(Array.from(list.children,slot=>slot.story.ad.id+":"+slot.story.text));
     const cards=[];
     for(const ad of results){
       for(const body of ad.bodies){
         const text=body.trim();
-        if(Array.from(text).length<1000||seen.has(text))continue;
-        seen.add(text);
+        const key=ad.id+':'+text;
+        if(Array.from(text).length<1000||seen.has(key))continue;
+        seen.add(key);
         const dict=example.size?frequencies(text):new Map();
         const common=[...dict.keys()].filter(w=>example.has(w));
         const score=common.length/Math.sqrt((example.size||1)*(dict.size||1));
@@ -152,7 +170,7 @@
     for(const story of cards){
 
       const slot=document.createElement('div');
-      slot.story=story;slot.className='spy-slot';slot.style.height='340px';
+      slot.story=story;slot.className=story.ad.media?.tall?'spy-slot tall':'spy-slot';
       list.append(slot);windowed.observe(slot);
     }
     matched+=cards.length;
@@ -165,11 +183,32 @@
       windowed.unobserve(first);release(first);first.remove();
     }
     view.scrollTop=top-before+list.getBoundingClientRect().height;
+    emptyPages=cards.length?0:emptyPages+1;
+    paused=emptyPages>=4;
     el('Status').textContent='Подходящих текстов: '+matched+' · Проверено объявлений: '+scanned+
       (matched>list.childElementCount?' · В ленте последние '+list.childElementCount:'')+
-      (!cards.length?(cursor?' · Загрузи ещё объявления.':' · Попробуй другой запрос.'):'');
+      (!cards.length&&!paused?(cursor?' · Ищем дальше…':' · Конец выдачи.'):'');
     el('More').hidden=!cursor;
+    el('More').textContent=paused?'Нет новых историй. Прокрути вниз для продолжения.':'';
+    queueNext();
   }
+  let timer,emptyPages=0,paused=false;
+  function queueNext(){
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      const view=el('View');
+      if(busy||paused||!cursor||view.hidden||document.hidden||dialog.open)return;
+      if(el('More').getBoundingClientRect().top<view.getBoundingClientRect().bottom+420)search(true);
+    },450);
+  }
+  el('View').addEventListener('scroll',queueNext,{passive:true});
+  function resume(){
+    if(paused&&emptyPages>=4){paused=false;emptyPages=0;queueNext();}
+  }
+  el('View').addEventListener('wheel',event=>{if(event.deltaY>0)resume();},{passive:true});
+  el('View').addEventListener('touchmove',resume,{passive:true});
+  dialog.addEventListener('close',queueNext);
+  document.addEventListener('visibilitychange',queueNext);
   async function search(more){
     if(busy)return;
     if(!more){
@@ -178,18 +217,18 @@
     }
     const current=request;
     if(!current)return;
-    busy=el('Search').disabled=el('More').disabled=true;
-    el('Status').textContent='Поиск в Tyver…';
+    busy=el('Search').disabled=true;
+    const progress=el(more?'More':'Status');progress.textContent='Поиск в Tyver…';
     try{
       const response=await fetch('/api/spy/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...current,cursor})});
       const data=await response.json();
       if(current!==request)return;
-      if(!response.ok){el('Status').textContent=data.error||'Ошибка поиска';return;}
-      cursor=data.cursor;scanned+=data.scanned;render(data.items);
+      if(!response.ok){paused=true;progress.textContent=data.error||'Ошибка поиска';return;}
+      cursor=cursor===data.cursor?'':data.cursor;scanned+=data.scanned;render(data.items);
       if(!more&&!el('View').hidden)el('Status').scrollIntoView({block:'start'});
-    }catch{if(current===request)el('Status').textContent='Не удалось загрузить объявления. Повтори поиск.';}
-    finally{busy=el('Search').disabled=el('More').disabled=false;}
+    }catch{if(current===request){paused=true;progress.textContent='Не удалось загрузить объявления. Повтори поиск.';}}
+    finally{busy=el('Search').disabled=false;}
   }
   el('Form').onsubmit=e=>{e.preventDefault();search(false);};
-  el('More').onclick=()=>search(true);
+
 })();
