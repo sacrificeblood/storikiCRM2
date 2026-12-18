@@ -699,7 +699,7 @@
     currentMap.forEach((entity, id) => {
       const prev = lastSavedSnapshot.get(id);
       const curJson = JSON.stringify(entity.data);
-      if(!prev || prev.json !== curJson) toSave.push(entity);
+      if(!prev || prev.json !== curJson) toSave.push({...entity, sentJson:curJson});
     });
     lastSavedSnapshot.forEach((prev, id) => {
       if(!currentMap.has(id)) toDelete.push(prev);
@@ -725,7 +725,7 @@
         showErrorBanner('Часть изменений не сохранилась: ' + failed.map(f=>f.reason && f.reason.message).join('; ') + '\n\nПовторите действие через пару секунд.');
       }
       // only mark as saved what actually succeeded
-      toSave.forEach((e,i) => { if(results[i].status === 'fulfilled') lastSavedSnapshot.set(e.id, { type:e.type, key:e.key, json: JSON.stringify(e.data) }); });
+      toSave.forEach((e,i) => { if(results[i].status === 'fulfilled') lastSavedSnapshot.set(e.id, { type:e.type, key:e.key, json:e.sentJson }); });
       toDelete.forEach((e,i) => { if(results[toSave.length+i].status === 'fulfilled') lastSavedSnapshot.delete(e.type+':'+e.key); });
     }catch(e){
       console.error('save failed', e);
@@ -4668,12 +4668,16 @@
   }
   function linkBuilderRowHtml(creative,row){
     const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
+    const dubUrl=row.dubTarget===full && row.dubUrl;
+    const pending=dubPending.has(row.id);
+    const dubButton='<button type="button" class="btn btn-ghost" data-link-action="dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'" '+(!full||pending?'disabled':'')+'>'+ (pending?'Dub…':dubUrl?'Копировать Dub':'Создать Dub-ссылку')+'</button>';
     return '<tr data-row-id="'+row.id+'">'+
       '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
       '<td><input list="lbDomains" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
       '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="minon" aria-label="Баер"></td>'+
       '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
+      dubButton+(dubUrl?' <code>'+escapeHtml(dubUrl)+'</code>':'')+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
       '<label>Тег ассиста<input data-link-field="assistantTag" value="'+escapeHtmlAttr(row.assistantTag??buyerAssistantTag(row.buyer))+'" placeholder="puzhuk" aria-label="Тег ассиста"></label>'+
       '<label>Pixel / fbp<input list="lbPixels" data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
@@ -4824,6 +4828,7 @@
   });
 
   function renderLinkBuilder(){
+    renderDubControls();
     const wrap=document.getElementById('linkBuilderList');
     const archiveWrap=document.getElementById('linkBuilderArchive');
     const priorSettings=(state.linkBuilders||[]).find(entry=>entry.id==='__link_builder_settings__');
@@ -4942,13 +4947,79 @@
     }
     saveState(true);
   }
-  function createLinkBatch(){
+  let dubCatalog=null;
+  let loadingDubDomains=false;
+  function storyChoices(select){
+    const selected=select.value;
+    select.replaceChildren(new Option('Без привязки',''));
+    for(const doc of state.creativeTextDocs||[]){
+      for(const variation of doc.variations||[]){
+        select.add(new Option(doc.title+' / '+variation.title,JSON.stringify([doc.id,variation.id])));
+      }
+    }
+    select.value=selected;
+    if(select.selectedIndex<0)select.selectedIndex=0;
+  }
+  function renderDubControls(){
+    const saved=linkBuilderSettings().dubDomain||'';
+    for(const id of ['lbDubDomain','shortDubDomain']){
+      const select=document.getElementById(id);
+      select.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
+      for(const domain of new Set([...(dubCatalog?.domains||[]),...(saved?[saved]:[])]))select.add(new Option(domain,domain));
+      select.value=saved;
+    }
+    for(const id of ['lbStory','shortStory'])storyChoices(document.getElementById(id));
+    renderManualDubHistory();
+    if(dubCatalog===null&&!loadingDubDomains)loadDubDomains();
+  }
+  async function loadDubDomains(){
+    if(loadingDubDomains)return;
+    loadingDubDomains=true;
+    try{dubCatalog=await shortenerApi('dub/domains');}
+    catch(error){dubCatalog={domains:[]};showToast(error.message);}
+    finally{loadingDubDomains=false;renderDubControls();}
+  }
+  for(const id of ['lbDubDomain','shortDubDomain']){
+    document.getElementById(id).addEventListener('change',event=>{
+      linkBuilderSettings().dubDomain=event.target.value;saveState(true);renderDubControls();
+    });
+  }
+  document.querySelectorAll('[data-refresh-dub]').forEach(button=>button.addEventListener('click',loadDubDomains));
+  const dubPending=new Set();
+  async function shortenCreativeRow(creative,row){
+    const targetUrl=linkBuilderUrl(creative,row);
+    if(!targetUrl || dubPending.has(row.id))return;
+    dubPending.add(row.id);
+    try{
+      const canvas=shortenerCanvasQuery();
+      const response=await fetch('/api/shortener/dub'+canvas,{
+        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetUrl,domain:creative.dubDomain??linkBuilderSettings().dubDomain,referenceId:row.id})
+      });
+      const data=await response.json();
+      if(!response.ok || !data.shortUrl)throw new Error(data.error||'Не удалось получить ссылку Dub');
+      const current=getLinkCreative(creative.id);
+      const currentRow=current?.rows?.find(item=>item.id===row.id);
+      if(!currentRow || linkBuilderUrl(current,currentRow)!==targetUrl)return;
+      current.rows=current.rows.map(item=>item.id===row.id?{...item,dubUrl:data.shortUrl,dubTarget:targetUrl}:item);
+      saveState(true);
+    }catch(error){
+      showToast(row.geo+' · '+error.message);
+    }finally{
+      dubPending.delete(row.id);
+      if(currentView==='link-builder')renderLinkBuilder();
+      if(currentView==='creative-texts')renderStoryReview();
+    }
+  }
+  async function createLinkBatch(){
     const form=readLinkTemplate();if(!form)return;
     const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows:form.geos.map(geo=>makeLinkRow(geo,form.values)),updatedAt:Date.now()};
+    creative.story=document.getElementById('lbStory').value;
+    creative.dubDomain=linkBuilderSettings().dubDomain||'';
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
     const nameField=document.getElementById('linkCreativeName'),geoField=document.getElementById('lbGeoList');
     if(nameField)nameField.value='';if(geoField)geoField.value='';
     showToast('Создано ссылок: '+creative.rows.length);
+    for(const row of creative.rows.slice())await shortenCreativeRow(creative,row);
   }
   document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);syncTemplateAssistantTag(event.target.value);syncTemplatePixel(event.target.value);saveTemplateFieldDefaults();});
   document.getElementById('lbDefaultDomain').addEventListener('focus',()=>renderBuilderDomainMenu('',true));
@@ -5006,6 +5077,11 @@
       creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();showToast('GEO добавлены');return;
     }
     const row=creative.rows.find(item=>item.id===button.dataset.rowId);if(!row)return;
+    if(button.dataset.linkAction==='dub'){
+      if(row.dubUrl && row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(row.dubUrl,'Dub URL');
+      else shortenCreativeRow(creative,row);
+      return;
+    }
     if(button.dataset.linkAction==='delete-row'){creative.rows=creative.rows.filter(item=>item.id!==row.id);creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();return;}
     if(button.dataset.linkAction==='copy-full')copyBuilderText(linkBuilderUrl(creative,row),'Ссылка');
     if(button.dataset.linkAction==='copy-sub1')copyBuilderText(linkBuilderSub1(creative,row),'sub1');
@@ -5085,6 +5161,7 @@
     document.getElementById('creativeTextDocList').innerHTML=filteredDocs.length ? filteredDocs.map(item=>`<button class="creative-text-doc ${item.id===activeTextDocId?'active':''}" data-text-doc-id="${item.id}" type="button"><span>▤</span>${escapeHtml(item.title||'Без названия')}<small class="creative-text-doc-created">Создан: ${textDocDateLabel(item.createdAt)}</small></button>`).join('') : `<p class="creative-text-muted">${docs.length?'По выбранной дате файлов нет.':'Создай первый файл для текстов.'}</p>`;
     document.getElementById('creativeTextVariationList').innerHTML=doc ? `<div class="creative-text-tree-title">Вариации</div>${variationTreeHtml(doc.variations||[])||'<p class="creative-text-muted">Добавь первую вариацию.</p>'}` : '';
     const editor=document.getElementById('creativeTextEditor');
+    renderStoryReview();
     editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="Вставь сюда текст для крео…">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">Сохраняется автоматически в базе</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
   }
   function createTextDocument(){
@@ -5139,6 +5216,7 @@
     const field=event.target.dataset.textEdit; if(!field) return;
     const item=activeTextVariation(activeTextDoc()); if(!item) return;
     item[field]=event.target.value; item.updatedAt=Date.now();
+    if(field==='content')refreshStoryPreview();
     clearTimeout(creativeTextSaveTimer); creativeTextSaveTimer=setTimeout(()=>saveState(true),450);
   });
   document.getElementById('creativeTextEditor').addEventListener('change',event=>{
@@ -5148,8 +5226,103 @@
   });
 
   // ---------- SHORTENER ----------
+  function linksForStory(doc,variation){
+    const ref=JSON.stringify([doc.id,variation.id]);
+    const builders=state.linkBuilders||[];
+    const items=(builders.find(x=>x.id==='__link_builder_settings__')?.settings?.manualDubLinks||[]).filter(x=>x.story===ref);
+    for(const creative of builders){
+      if(creative.story!==ref)continue;
+      for(const row of creative.rows||[]){
+        const target=linkBuilderUrl(creative,row);
+        items.push({id:row.id,name:linkBuilderSub1(creative,row)||creative.name,geo:row.geo,target,
+          url:row.dubTarget===target?row.dubUrl:''});
+      }
+    }
+    return items;
+  }
+  function renderManualDubHistory(){
+    const list=document.getElementById('manualDubHistory');
+    list.replaceChildren();
+    const links=linkBuilderSettings().manualDubLinks||[];
+    if(!links.length)list.textContent='Ссылок пока нет.';
+    for(const item of [...links].reverse()){
+      const line=document.createElement('p');
+      line.textContent=[item.name,item.geo,item.url].filter(Boolean).join(' · ')+' ';
+      const copy=document.createElement('button');copy.type='button';copy.className='btn btn-ghost';
+      copy.textContent='Копировать';copy.onclick=()=>copyBuilderText(item.url,'Ссылка');
+      line.appendChild(copy);list.appendChild(line);
+    }
+  }
+  function renderStoryReview(){
+    const doc=activeTextDoc(),variation=activeTextVariation(doc);
+    document.getElementById('storyReview').hidden=!variation;
+    if(!variation)return;
+    const items=linksForStory(doc,variation);
+    const select=document.getElementById('storyLink');
+    select.replaceChildren(new Option('Выбери ссылку',''));
+    for(const item of items.filter(x=>x.url))select.add(new Option(item.name+' · '+item.geo+' · '+item.url,item.id));
+    select.value=variation.selectedLinkId||(select.options.length===2?select.options[1].value:'');
+    const audit=document.getElementById('storyAudit');
+    audit.replaceChildren();
+    if(items.length){
+      const table=document.createElement('table');
+      const header=table.createTHead().insertRow();
+      for(const label of ['Нейминг','GEO','Ссылка Dub','Сабы'])header.appendChild(document.createElement('th')).textContent=label;
+      const body=table.createTBody();
+      for(const item of items){
+        let subs=[];
+        try{subs=[...new URL(item.target).searchParams].filter(([key])=>/^sub\d+$/.test(key)).map(([key,value])=>key+'='+value);}catch{}
+        const tr=body.insertRow();
+        for(const value of [item.name,item.geo,item.url||'Ожидает сокращения',subs.join(' · ')||'—'])tr.insertCell().textContent=value;
+      }
+      audit.appendChild(table);
+    }else audit.textContent='Для этой вариации пока нет ссылок.';
+    refreshStoryPreview();
+  }
+  function refreshStoryPreview(){
+    const doc=activeTextDoc(),variation=activeTextVariation(doc);
+    if(!variation)return;
+    const content=variation.content||'';
+    const id=document.getElementById('storyLink').value;
+    const url=linksForStory(doc,variation).find(item=>item.id===id)?.url;
+    const unresolved=content.includes('{{link}}')&&!url;
+    document.getElementById('storyPreview').value=unresolved?'Выбери готовую ссылку для подстановки.':content.replaceAll('{{link}}',()=>url);
+    document.getElementById('copyStory').disabled=!content||unresolved;
+  }
+  document.getElementById('storyLink').addEventListener('change',event=>{
+    const variation=activeTextVariation(activeTextDoc());
+    if(variation){variation.selectedLinkId=event.target.value;saveState(true);refreshStoryPreview();}
+  });
+  document.getElementById('insertStoryLink').addEventListener('click',()=>{
+    const area=document.querySelector('#creativeTextEditor textarea[data-text-edit="content"]');
+    if(!area)return;
+    area.setRangeText('{{link}}',area.selectionStart,area.selectionEnd,'end');
+    area.dispatchEvent(new Event('input',{bubbles:true}));area.focus();
+  });
+  document.getElementById('copyStory').addEventListener('click',()=>copyBuilderText(document.getElementById('storyPreview').value,'Текст'));
+  document.getElementById('shortDubBtn').addEventListener('click',async event=>{
+    const button=event.currentTarget,target=document.getElementById('shortTargetUrl').value.trim();
+    const story=document.getElementById('shortStory').value,name=document.getElementById('shortNaming').value.trim(),geo=document.getElementById('shortGeo').value.trim().toUpperCase();
+    if(story&&(!name||!geo))return showToast('Укажи нейминг и GEO для сторика');
+    const settings=linkBuilderSettings(),domain=settings.dubDomain||'',referenceId=uid();
+    button.disabled=true;
+    try{
+      const {shortUrl:url}=await shortenerApi('dub',{method:'POST',body:JSON.stringify({targetUrl:target,domain,referenceId})});
+      if(settings!==linkBuilderSettings())return;
+      const history=settings.manualDubLinks||(settings.manualDubLinks=[]);
+      if(!history.some(item=>item.story===story&&item.name===name&&item.geo===geo&&item.url===url))
+        history.push({id:referenceId,story,name,geo,target,url});
+      saveState(true);
+      const a=document.getElementById('shortResultUrl');a.href=url;a.textContent=url;
+      document.getElementById('shortResult').hidden=false;
+      renderManualDubHistory();
+      if(currentView==='creative-texts')renderStoryReview();
+      showToast('Ссылка Dub создана');
+    }catch(error){showToast(error.message);}
+    finally{button.disabled=false;}
+  });
   let shortenerDomains=[],shortenerLinks=[],shortenerMode=false;
-  function shortenerCanvasQuery(){const id=String(window.activeWorkspace?.canvasId||window.activeCanvasId||'');return id?'?canvas='+encodeURIComponent(id):'';}
+  function shortenerCanvasQuery(){const id=typeof window.activeWorkspace==='string'?window.activeWorkspace:window.activeWorkspace?.canvasId||window.activeCanvasId||'';return id?'?canvas='+encodeURIComponent(id):'';}
   async function shortenerApi(path,options={}){const r=await fetch('/api/shortener/'+path+shortenerCanvasQuery(),{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Не удалось выполнить действие');return data;}
   function shortUrl(item){return 'https://'+item.domain+'/'+item.slug;}
   function renderShortener(){const ds=document.getElementById('shortDomainSelect'),selected=ds.value;ds.innerHTML=shortenerDomains.length?shortenerDomains.map(d=>'<option value="'+escapeHtmlAttr(d.id)+'">'+escapeHtml(d.domain)+'</option>').join(''):'<option value="">Добавь домен ниже</option>';if(shortenerDomains.some(d=>d.id===selected))ds.value=selected;document.getElementById('shortenBtn').disabled=!ds.value;document.getElementById('shortDeleteDomainBtn').disabled=!ds.value;const sources=[];(state.linkBuilders||[]).filter(c=>c.id!=='__link_builder_settings__').forEach(c=>(c.rows||[]).forEach(row=>{const url=linkBuilderUrl(c,row);if(url)sources.push({url,label:(c.name||'Крео')+' · '+(row.geo||'GEO')+' · '+url});}));const sel=document.getElementById('shortReadyLinks'),old=sel.value;sel.innerHTML='<option value="">Крео и GEO</option>'+sources.map((x,i)=>'<option value="'+i+'">'+escapeHtml(x.label)+'</option>').join('');if(old&&Number(old)<sources.length)sel.value=old;sel.dataset.sources=JSON.stringify(sources);document.getElementById('shortLinksList').innerHTML=shortenerLinks.length?shortenerLinks.map(x=>'<div class="shortener-row" data-short-id="'+escapeHtmlAttr(x.id)+'"><a href="'+escapeHtmlAttr(shortUrl(x))+'" target="_blank" rel="noopener">'+escapeHtml(shortUrl(x))+'</a><small title="'+escapeHtmlAttr(x.target_url)+'">'+escapeHtml(x.target_url)+'</small><span>'+escapeHtml(x.domain)+'</span><span>↗ '+Number(x.click_count||0)+'</span><div class="shortener-row-actions"><button class="btn btn-ghost" data-short-action="copy" type="button">Копировать</button><button class="btn btn-ghost" data-short-action="delete" type="button">Удалить</button></div></div>').join(''):'<div class="shortener-empty">Пока ссылок нет. Создай первую выше.</div>';}
@@ -5162,7 +5335,7 @@
   document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v)document.getElementById('shortTargetUrl').value=v.url;else showToast('Выбери готовую ссылку');});
   document.getElementById('shortenBtn').addEventListener('click',async()=>{const message=document.getElementById('shortenerMessage');message.textContent='';try{const r=await shortenerApi('links',{method:'POST',body:JSON.stringify({targetUrl:document.getElementById('shortTargetUrl').value,domainId:document.getElementById('shortDomainSelect').value,slug:document.getElementById('shortSlug').value})});const url=shortUrl(r.link),a=document.getElementById('shortResultUrl');a.href=url;a.textContent=url;document.getElementById('shortResult').hidden=false;document.getElementById('shortSlug').value='';shortenerLinks.unshift(r.link);renderShortener();showToast('Ссылка сокращена');}catch(e){message.textContent=e.message;}});
   async function copyShort(value,button){try{await navigator.clipboard.writeText(value);if(button){button.textContent='Скопировано ✓';setTimeout(()=>button.textContent='Копировать',1300);}showToast('Ссылка скопирована ✓');}catch(e){await copyBuilderText(value,'Ссылка');}}
-  document.getElementById('shortCopyResultBtn').addEventListener('click',()=>copyShort(document.getElementById('shortResultUrl').href,document.getElementById('shortCopyResultBtn')));document.getElementById('shortRefreshBtn').addEventListener('click',loadShortener);
+  document.getElementById('shortCopyResultBtn').addEventListener('click',()=>copyShort(document.getElementById('shortResultUrl').textContent,document.getElementById('shortCopyResultBtn')));document.getElementById('shortRefreshBtn').addEventListener('click',loadShortener);
   document.getElementById('shortLinksList').addEventListener('click',async e=>{const b=e.target.closest('[data-short-action]');if(!b)return;const row=b.closest('[data-short-id]'),item=shortenerLinks.find(x=>x.id===row?.dataset.shortId);if(!item)return;if(b.dataset.shortAction==='copy')return copyShort(shortUrl(item),b);if(!confirm('Удалить короткую ссылку?'))return;try{await shortenerApi('links/'+encodeURIComponent(item.id),{method:'DELETE'});shortenerLinks=shortenerLinks.filter(x=>x.id!==item.id);renderShortener();}catch(err){showToast(err.message);}});
 
   // ---------- VIEW SWITCH ----------

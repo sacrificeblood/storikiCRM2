@@ -1093,6 +1093,13 @@
   #linkBuilderArchive .lb-archive-item small,#linkBuilderArchive .lb-archive-empty{color:#9298a3}
   @media(max-width:560px){#linkBuilderArchive .lb-archive-item{align-items:flex-start;flex-direction:column}}
 </style>
+<style>
+.story-editor-scroll{min-height:0;min-width:0;overflow:auto}
+.creative-text-document-layout .story-editor-scroll .creative-text-editor{height:auto!important}
+.story-editor-scroll textarea.creative-text-body{min-height:16rem!important}
+#storyReview{padding:1rem}#storyReview label,#storyPreview{display:block;width:100%;box-sizing:border-box}
+.story-audit{overflow:auto;margin:.75rem 0}.story-audit td{vertical-align:top;overflow-wrap:anywhere;min-width:5em}
+</style>
 </head>
 <body>
 <div id="app">
@@ -1423,6 +1430,9 @@
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Шаблон запуска</h3><p>Заполни один раз. Следующий запуск подхватит последние настройки.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
             <label class="lb-template-variation">Текст / вариация<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
+            <label>Сторик и вариация<select id="lbStory"></select></label>
+            <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
+            <button type="button" class="btn btn-ghost" data-refresh-dub>Обновить домены Dub</button>
             <label class="lb-template-choice">Байер<select id="lbBuyerName" aria-label="Выбрать сохранённого байера"><option value="">Выбрать байера</option></select></label>
             <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
             <div class="lb-domain-field"><label for="lbDefaultDomain">Домен</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div></div>
@@ -1446,12 +1456,19 @@
               <label>Длинная ссылка<textarea id="shortTargetUrl" rows="3" placeholder="https://example.com/?sub1=...&amp;sub2={{adset.name}}"></textarea><small>Параметры и макросы сохраняются</small></label>
               <div><label for="shortReadyLinks">Выбрать готовую ссылку</label><div class="shortener-inline"><select id="shortReadyLinks"><option value="">Крео и GEO</option></select><button class="btn btn-ghost" id="shortUseReadyBtn" type="button">Подставить</button></div></div>
               <label>Купленный домен<select id="shortDomainSelect"><option value="">Добавь домен ниже</option></select></label>
+              <label>Домен Dub по умолчанию<select id="shortDubDomain"></select></label>
+              <button type="button" class="btn btn-ghost" data-refresh-dub>Обновить домены Dub</button>
+              <label>Сторик и вариация для Dub<select id="shortStory"></select></label>
+              <label>Нейминг для сторика<input id="shortNaming"></label>
+              <label>GEO для сторика<input id="shortGeo"></label>
+              <button type="button" class="btn btn-fan" id="shortDubBtn">Сократить через Dub</button>
               <label>Свой алиас / slug<input id="shortSlug" maxlength="48" placeholder="Необязательно — создадим случайный код"></label>
             </div>
             <div class="shortener-add-domain"><label for="shortNewDomain">Добавить купленный домен</label><div class="shortener-inline"><input id="shortNewDomain" placeholder="go.example.com"><button class="btn btn-ghost" id="shortAddDomainBtn" type="button">Добавить домен</button></div><small>Сначала подключи домен в Railway и настрой DNS. SSL будет выпущен после проверки DNS.</small></div>
             <div class="shortener-inline shortener-actions"><button class="btn btn-fan" id="shortenBtn" type="button">Сократить ссылку</button><button class="btn btn-ghost" id="shortDeleteDomainBtn" type="button">Удалить домен</button></div><p id="shortenerMessage" class="shortener-message" role="status"></p>
           </div>
           <div id="shortResult" class="shortener-result" hidden><div><small>Короткая ссылка</small><a id="shortResultUrl" target="_blank" rel="noopener"></a></div><button class="btn btn-fan" id="shortCopyResultBtn" type="button">Копировать</button></div>
+          <details><summary>Ссылки, сокращённые вручную через Dub</summary><div id="manualDubHistory" class="story-audit"></div></details>
           <div class="lb-results-heading"><div><h3>Созданные ссылки</h3><p>Переходы по каждой ссылке</p></div><button class="btn btn-ghost" id="shortRefreshBtn" type="button">Обновить</button></div><div id="shortLinksList" class="shortener-list"></div>
           <p class="shortener-help">DNS направляет домен в Railway; добавление домена в CRM само по себе DNS не меняет.</p>
         </section>
@@ -1467,7 +1484,11 @@
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
         <div class="creative-text-main-head"><div><button class="creative-text-back" id="backToCreativeTextLibraryBtn" type="button">← Все файлы</button><input id="creativeTextDocTitle" class="creative-text-doc-title" aria-label="Название файла" placeholder="Название файла"><p>Файлы и вариации хранятся в базе автоматически.</p></div><div class="creative-text-head-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Вариация</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button><button class="btn btn-danger" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button></div></div>
-        <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div id="creativeTextEditor" class="creative-text-editor"></div></div>
+        <div class="creative-text-document-layout"><nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav><div class="story-editor-scroll"><div id="creativeTextEditor" class="creative-text-editor"></div>
+          <section id="storyReview" hidden><h3>Ссылки сторика</h3><label>Нейминг и GEO для подстановки <select id="storyLink"></select></label>
+          <div id="storyAudit" class="story-audit"></div><label>Текст для публикации<textarea id="storyPreview" rows="5" readonly></textarea></label>
+          <button type="button" class="btn btn-ghost" id="insertStoryLink">Вставить {{link}}</button>
+          <button type="button" class="btn btn-fan" id="copyStory">Копировать текст</button></section></div></div>
       </section>
     </div>
 
@@ -1493,7 +1514,7 @@
 
 <div id="toast" class="toast"></div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 <script src="storage-shim.js?v=21"></script>
 </body>
 </html>
