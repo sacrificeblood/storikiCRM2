@@ -1,6 +1,7 @@
 (function(){
   const root=document.documentElement;
-  root.dataset.theme=localStorage.getItem('storiki-theme')==='light'?'light':'dark';
+  try{root.dataset.theme=localStorage.getItem('storiki-theme')==='light'?'light':'dark';}
+  catch{root.dataset.theme='dark';}
   document.addEventListener('DOMContentLoaded',()=>{
     const menu=document.getElementById('commandMenu');
     if(!menu)return;
