@@ -1,0 +1,33 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+function snippet(file,start,end){
+  const src=fs.readFileSync(file,'utf8');
+  return src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
+}
+test('Buyer and assigned assistant share link IDs only, independently of canvas',()=>{
+  const scope={};
+  vm.runInNewContext(snippet('server.js','function workspaceFor','function canEditEntity'),scope);
+  const buyer={user:{id:'a',role:'buyer'}};
+  const assistant={user:{id:'x',role:'assistant'},canvasId:'b',assignedBuyer:'a'};
+  const key=req=>scope.entityIdFor(req,'linkBuilder','settings');
+  assert.equal(key(buyer),key(assistant));
+  assert.notEqual(key({user:{id:'b',role:'buyer'}}),key(assistant));
+  assert.equal(scope.entityWorkspaceFor(assistant,'creativeTextDoc'),'private:x');
+  assert.equal(scope.entityWorkspaceFor(assistant,'task'),'b');
+  assert.equal(scope.linkWorkspace({...assistant,assignedBuyer:null}),null);
+});
+test('SkakApp preserves raw Meta macros and legacy links keep their original sub1 and sub9',()=>{
+  const scope={cleanAssistantTag:()=>'',buyerAssistantTag:()=>'',linkBuilderCode:()=>1234};
+  vm.runInNewContext(snippet('public/app.js','const isSkak=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText')+';this.key=domainKey',scope);
+  const row={buyer:'joe',geo:'NL',date:'2026-12-19',domain:'example.test/',pixel:'123456',sub9:'987'};
+  const url=()=>scope.linkBuilderUrl({name:'demo'},row);
+  assert.equal(scope.key(row.platform),'domains');
+  assert.match(url(),/sub1=NL_CBO1234_demo_nl_joe_2026-12-19&.*&sub9=987&fbp=123456$/);
+  row.platform='SkakApp';
+  assert.equal(scope.key(row.platform),'skakDomains');
+  assert.equal(url(),'https://example.test/?fbp=123456&sub1={{campaign.name}}&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}');
+  row.pixel='';
+  assert.equal(url(),'');
+});

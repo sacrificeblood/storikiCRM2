@@ -8,17 +8,20 @@
     return new Error(data.error||`${fallback} (${res.status})`);
   }
   // ---------- Entities API — one call per entity, never a shared document ----------
+  let linkScope;
+  const scopeHeaders=type=>type==='linkBuilder'&&linkScope?{'X-Link-Scope':linkScope}:{};
   window.entitiesApi = {
     async loadAll(){
       const res = await fetch('/api/entities'+workspace(), { credentials: 'include' });
       if(!res.ok) throw await responseError(res,'Не удалось загрузить данные');
       const data = await res.json();
+      if(linkScope===undefined)linkScope=data.linkScope;
       return data.entities || [];
     },
     async saveEntity(type, id, data){
       const res = await fetch('/api/entities/' + encodeURIComponent(type) + '/' + encodeURIComponent(id)+workspace(), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...scopeHeaders(type) },
         credentials: 'include',
         body: JSON.stringify(data)
       });
@@ -27,7 +30,7 @@
     },
     async deleteEntity(type, id){
       const res = await fetch('/api/entities/' + encodeURIComponent(type) + '/' + encodeURIComponent(id)+workspace(), {
-        method: 'DELETE',
+        method: 'DELETE',headers:scopeHeaders(type),
         credentials: 'include',
         keepalive: true
       });

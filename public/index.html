@@ -956,7 +956,7 @@
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-summary small{color:#7e8a9b;font-size:10px}
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-count{color:var(--ui-muted);font-size:10px;font-weight:700}
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-content{padding:0 18px 17px;border-top:1px solid var(--ui-border)}
-  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs{display:flex;gap:6px;padding:13px 0 12px}
+  :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:13px 0 12px}
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button{min-height:32px;padding:6px 11px;border:1px solid var(--ui-border);border-radius:9px;background:var(--ui-panel);color:var(--ui-muted);font:650 11px/16px Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer}
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button:hover{background:var(--ui-panel);color:var(--ui-muted);border-color:var(--ui-border)}
   :is(#linkBuilderView,#storyLinksDrawer) .lb-dictionary-tabs button.active{background:var(--ui-panel);color:var(--ui-muted);border-color:var(--ui-border)}
@@ -1432,7 +1432,7 @@
           <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Байер · Sub9 · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
           <div class="lb-dictionary-content">
             <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
-              <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены</button>
+              <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены LinkiGroup</button><button type="button" role="tab" data-dictionary-kind="skakDomains">Домены SkakApp</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="buyers">Байер → Sub9</button><button type="button" role="tab" aria-selected="false" data-dictionary-kind="pixels">Пиксели</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="sub9">Sub9</button>
             </div>
@@ -1449,6 +1449,7 @@
         <section class="lb-template-card">
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Создать крео и ссылки</h3><p>Укажи нейминг и GEO. Готовые ссылки можно подтянуть в текст позже.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
+            <label class="lb-template-choice">Платформа<select id="lbPlatform"><option>LinkiGroup</option><option>SkakApp</option></select></label>
             <label class="lb-template-variation">Нейминг крео<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
             <label>Сторик и вариация<select id="lbStory"></select></label>
             <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
@@ -1463,7 +1464,7 @@
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </div></details>
           </div>
-          <div class="lb-template-footer"><span>Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
+          <div class="lb-template-footer"><span id="lbFormat">Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
         </section>
         <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
@@ -1526,9 +1527,10 @@
             </dialog>
           <dialog id="storyLinksDrawer"><div class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></div><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
+            <label>Платформа<select id="storyBuilderPlatform"><option>LinkiGroup</option><option>SkakApp</option></select></label>
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
             <label>GEO из вариаций<input id="storyBuilderGeos" readonly></label>
-            <label>Баер · заполняет sub9 и пиксель<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
+            <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7228"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Выбери или введи ID" aria-describedby="storyPixelHint"><span id="storyPixelHint" aria-live="polite"></span></label><datalist id="storyBuilderPixels"></datalist>
             <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
@@ -1567,13 +1569,13 @@
 <datalist id="domainAutocomplete"></datalist>
 <datalist id="bidBudgetAutocomplete"></datalist>
 <datalist id="pixelAutocomplete"></datalist>
-<datalist id="lbDomains"></datalist><datalist id="lbBuyers"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
+<datalist id="lbSkakDomains"></datalist><datalist id="lbDomains"></datalist><datalist id="lbBuyers"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
 
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=53"></script>
-<script src="storage-shim.js?v=23"></script>
+<script src="app.js?v=54"></script>
+<script src="storage-shim.js?v=24"></script>
 </body>
 </html>

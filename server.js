@@ -244,21 +244,26 @@ async function requireAuth(req,res,next){
     const token=readCookie(req,SESSION_COOKIE);
     if(!token) return unauthenticated(req,res,'Требуется вход');
     const result=await pool.query(
-      `SELECT u.id,u.email,u.display_name,u.role,u.workspace_id,u.permissions,u.graph_x,u.graph_y,u.telegram_username FROM user_sessions s
+      `SELECT u.id,u.email,u.display_name,u.role,u.workspace_id,u.permissions,u.graph_x,u.graph_y,u.telegram_username, b.id AS assigned_buyer FROM user_sessions s
        JOIN users u ON u.id=s.user_id
+       LEFT JOIN users b ON b.id=u.workspace_id AND b.active=true AND b.role='buyer'
        WHERE s.token_hash=$1 AND s.expires_at>now() AND u.active=true`, [hashToken(token)]
     );
     if(!result.rows.length) return unauthenticated(req,res,'Сессия истекла');
     req.user=publicUser(result.rows[0]);
+    req.assignedBuyer=result.rows[0].assigned_buyer;
     next();
   }catch(e){ next(e); }
 }
 function requireRole(...roles){ return (req,res,next)=>roles.includes(req.user.role)?next():res.status(403).json({error:'Недостаточно прав'}); }
 function workspaceFor(req){ return req.canvasId || (req.user.role==='admin' ? 'main' : req.user.workspaceId); }
 const PRIVATE_ENTITY_TYPES=new Set(['linkBuilder','creativeTextDoc']);
+function linkWorkspace(req){
+  return req.user.role==='assistant' ? (req.assignedBuyer ? 'private:'+req.assignedBuyer : null) : privateWorkspaceFor(req);
+}
 function privateWorkspaceFor(req){ return 'private:'+req.user.id; }
-function entityWorkspaceFor(req,type){ return PRIVATE_ENTITY_TYPES.has(type)?privateWorkspaceFor(req):workspaceFor(req); }
-function entityIdFor(req,type,id){ return PRIVATE_ENTITY_TYPES.has(type)?`private:${req.user.id}:${type}:${id}`:id; }
+function entityWorkspaceFor(req,type){ return type==='linkBuilder'?linkWorkspace(req):PRIVATE_ENTITY_TYPES.has(type)?privateWorkspaceFor(req):workspaceFor(req); }
+function entityIdFor(req,type,id){ return PRIVATE_ENTITY_TYPES.has(type)?`${entityWorkspaceFor(req,type)}:${type}:${id}`:id; }
 function canEditEntity(req, type, existing){
   return hasEditAccess(req.user,type);
 }
@@ -601,8 +606,17 @@ function dubRequest(path, options={}) {
     headers:{Authorization:'Bearer '+process.env.DUB_API_KEY,'Content-Type':'application/json'}
   });
 }
+// A shared canvas never grants access to another buyer's link catalog.
+app.use('/api/entities/linkBuilder/:id',(req,res,next)=>{
+  const scope=linkWorkspace(req);
+  const previous=req.get('X-Link-Scope');
+  if(!scope || ((previous||req.user.role==='assistant') && previous!==scope)){
+    return res.status(409).json({error:'Изменилась привязка баера. Обнови страницу.'});
+  }
+  next();
+});
 app.use('/api/shortener',(req,res,next)=>{
-  if(!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
+  if(!linkWorkspace(req)||!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
   next();
 });
 app.get('/api/shortener/dub/domains', async (req,res)=>{
@@ -639,7 +653,7 @@ app.post('/api/shortener/dub', async (req, res) => {
     if(domain && (typeof domain!=='string' || !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(domain)))return res.status(400).json({error:'Проверь домен Dub'});
     const referenceId=String(req.body.referenceId||'');
     if(referenceId && !/^[a-zA-Z0-9_-]{1,100}$/.test(referenceId))return res.status(400).json({error:'Некорректный ID ссылки'});
-    const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([privateWorkspaceFor(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
+    const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
     let response=await dubRequest('links',{method:'POST',body:JSON.stringify({url:target.href,domain,externalId})});
     if(response.status===409)response=await dubRequest('links/info?externalId='+externalId);
     if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({error:'Dub вернул ошибку ' + response.status});
@@ -655,20 +669,20 @@ app.post('/api/shortener/dub', async (req, res) => {
 // document to overwrite, so two people editing different things (or the same person editing
 // quickly) can never clobber each other's work the way a single-blob save could.
 
-app.get('/api/shortener/domains',async(req,res)=>{try{const r=await pool.query('SELECT id,domain,created_at FROM short_domains WHERE workspace_id=$1 ORDER BY created_at DESC',[privateWorkspaceFor(req)]);res.json({domains:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить домены'});}});
-app.post('/api/shortener/domains',async(req,res)=>{try{let domain=String(req.body?.domain||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/$/,'');if(!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return res.status(400).json({error:'Укажи домен, например go.example.com'});const r=await pool.query('INSERT INTO short_domains(id,workspace_id,domain) VALUES($1,$2,$3) ON CONFLICT(domain) DO NOTHING RETURNING id,domain,created_at',[uid(),privateWorkspaceFor(req),domain]);if(!r.rowCount){const old=await pool.query('SELECT id,domain,workspace_id FROM short_domains WHERE domain=$1',[domain]);if(old.rows[0]?.workspace_id!==privateWorkspaceFor(req))return res.status(409).json({error:'Домен уже используется другим пространством'});return res.json({domain:old.rows[0]});}res.status(201).json({domain:r.rows[0]});}catch(e){res.status(500).json({error:'Не удалось добавить домен'});}});
-app.delete('/api/shortener/domains/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_domains WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,privateWorkspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Домен не найден'});res.json({ok:true});});
-app.get('/api/shortener/links',async(req,res)=>{try{const r=await pool.query('SELECT l.id,l.slug,l.target_url,l.click_count,l.created_at,d.domain FROM short_links l JOIN short_domains d ON d.id=l.domain_id WHERE l.workspace_id=$1 ORDER BY l.created_at DESC LIMIT 500',[privateWorkspaceFor(req)]);res.json({links:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить ссылки'});}});
-app.post('/api/shortener/links',async(req,res)=>{try{const target=String(req.body?.targetUrl||'').trim();let parsed;try{parsed=new URL(target);}catch(_){return res.status(400).json({error:'Вставь корректную ссылку'});}if(!['http:','https:'].includes(parsed.protocol)||target.length>8000)return res.status(400).json({error:'Нужна ссылка http или https до 8000 символов'});const domain=await pool.query('SELECT id,domain FROM short_domains WHERE id=$1 AND workspace_id=$2',[String(req.body?.domainId||''),privateWorkspaceFor(req)]);if(!domain.rowCount)return res.status(400).json({error:'Выбери подключённый домен'});const raw=String(req.body?.slug||'').trim().toLowerCase();if(raw&&!/^[a-z0-9][a-z0-9-]{0,47}$/.test(raw))return res.status(400).json({error:'Алиас: латиница, цифры и дефис, до 48 символов'});for(let i=0;i<(raw?1:8);i++){const slug=raw||crypto.randomBytes(4).toString('hex');try{const r=await pool.query('INSERT INTO short_links(id,workspace_id,domain_id,slug,target_url) VALUES($1,$2,$3,$4,$5) RETURNING id,slug,target_url,click_count,created_at',[uid(),privateWorkspaceFor(req),domain.rows[0].id,slug,target]);return res.status(201).json({link:{...r.rows[0],domain:domain.rows[0].domain}});}catch(e){if(e.code==='23505'&&raw)return res.status(409).json({error:'Алиас уже занят на этом домене'});if(e.code!=='23505')throw e;}}res.status(503).json({error:'Не найден свободный короткий код'});}catch(e){console.error('shorten failed',e);res.status(500).json({error:'Не удалось создать ссылку'});}});
-app.delete('/api/shortener/links/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_links WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,privateWorkspaceFor(req)]);if(!r.rowCount)return res.status(404).json({error:'Ссылка не найдена'});res.json({ok:true});});
+app.get('/api/shortener/domains',async(req,res)=>{try{const r=await pool.query('SELECT id,domain,created_at FROM short_domains WHERE workspace_id=$1 ORDER BY created_at DESC',[linkWorkspace(req)]);res.json({domains:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить домены'});}});
+app.post('/api/shortener/domains',async(req,res)=>{try{let domain=String(req.body?.domain||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/\/$/,'');if(!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return res.status(400).json({error:'Укажи домен, например go.example.com'});const r=await pool.query('INSERT INTO short_domains(id,workspace_id,domain) VALUES($1,$2,$3) ON CONFLICT(domain) DO NOTHING RETURNING id,domain,created_at',[uid(),linkWorkspace(req),domain]);if(!r.rowCount){const old=await pool.query('SELECT id,domain,workspace_id FROM short_domains WHERE domain=$1',[domain]);if(old.rows[0]?.workspace_id!==linkWorkspace(req))return res.status(409).json({error:'Домен уже используется другим пространством'});return res.json({domain:old.rows[0]});}res.status(201).json({domain:r.rows[0]});}catch(e){res.status(500).json({error:'Не удалось добавить домен'});}});
+app.delete('/api/shortener/domains/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_domains WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,linkWorkspace(req)]);if(!r.rowCount)return res.status(404).json({error:'Домен не найден'});res.json({ok:true});});
+app.get('/api/shortener/links',async(req,res)=>{try{const r=await pool.query('SELECT l.id,l.slug,l.target_url,l.click_count,l.created_at,d.domain FROM short_links l JOIN short_domains d ON d.id=l.domain_id WHERE l.workspace_id=$1 ORDER BY l.created_at DESC LIMIT 500',[linkWorkspace(req)]);res.json({links:r.rows});}catch(e){res.status(500).json({error:'Не удалось загрузить ссылки'});}});
+app.post('/api/shortener/links',async(req,res)=>{try{const target=String(req.body?.targetUrl||'').trim();let parsed;try{parsed=new URL(target);}catch(_){return res.status(400).json({error:'Вставь корректную ссылку'});}if(!['http:','https:'].includes(parsed.protocol)||target.length>8000)return res.status(400).json({error:'Нужна ссылка http или https до 8000 символов'});const domain=await pool.query('SELECT id,domain FROM short_domains WHERE id=$1 AND workspace_id=$2',[String(req.body?.domainId||''),linkWorkspace(req)]);if(!domain.rowCount)return res.status(400).json({error:'Выбери подключённый домен'});const raw=String(req.body?.slug||'').trim().toLowerCase();if(raw&&!/^[a-z0-9][a-z0-9-]{0,47}$/.test(raw))return res.status(400).json({error:'Алиас: латиница, цифры и дефис, до 48 символов'});for(let i=0;i<(raw?1:8);i++){const slug=raw||crypto.randomBytes(4).toString('hex');try{const r=await pool.query('INSERT INTO short_links(id,workspace_id,domain_id,slug,target_url) VALUES($1,$2,$3,$4,$5) RETURNING id,slug,target_url,click_count,created_at',[uid(),linkWorkspace(req),domain.rows[0].id,slug,target]);return res.status(201).json({link:{...r.rows[0],domain:domain.rows[0].domain}});}catch(e){if(e.code==='23505'&&raw)return res.status(409).json({error:'Алиас уже занят на этом домене'});if(e.code!=='23505')throw e;}}res.status(503).json({error:'Не найден свободный короткий код'});}catch(e){console.error('shorten failed',e);res.status(500).json({error:'Не удалось создать ссылку'});}});
+app.delete('/api/shortener/links/:id',async(req,res)=>{const r=await pool.query('DELETE FROM short_links WHERE id=$1 AND workspace_id=$2 RETURNING id',[req.params.id,linkWorkspace(req)]);if(!r.rowCount)return res.status(404).json({error:'Ссылка не найдена'});res.json({ok:true});});
 
 app.get('/api/entities', async (req, res) => {
   try{
     const result = await pool.query(`SELECT id,type,data,updated_at FROM entities
       WHERE (workspace_id=$1 AND type NOT IN ('linkBuilder','creativeTextDoc'))
-         OR (workspace_id=$2 AND type IN ('linkBuilder','creativeTextDoc'))`,
-      [workspaceFor(req),privateWorkspaceFor(req)]);
-    res.json({ entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
+         OR (workspace_id=$2 AND type='creativeTextDoc') OR (workspace_id=$3 AND type='linkBuilder')`,
+      [workspaceFor(req),privateWorkspaceFor(req),linkWorkspace(req)]);
+    res.json({ linkScope:linkWorkspace(req), entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
   }catch(e){
     console.error(e);
     res.status(500).json({ error: 'DB error: ' + e.message });
@@ -746,6 +760,7 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     if(typeof data !== 'object' || data === null) return res.status(400).json({ error: 'body must be a JSON object' });
 
     const workspaceId=entityWorkspaceFor(req,type);
+    if(type==='linkBuilder'&&!workspaceId)return res.sendStatus(403);
     // Some installations still have rows from an early migration where the
     // physical primary key was stored as "type:realId".  The browser has always
     // addressed those records by realId, so resolve that legacy key here rather
@@ -861,6 +876,7 @@ app.delete('/api/entities/:type/:id', async (req, res) => {
   try{
     const { type, id } = req.params;
     const workspaceId=entityWorkspaceFor(req,type);
+    if(type==='linkBuilder'&&!workspaceId)return res.sendStatus(403);
     const physicalId=entityIdFor(req,type,id);
     const legacyId=PRIVATE_ENTITY_TYPES.has(type)?physicalId:`${type}:${id}`;
     const found=await pool.query(
