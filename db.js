@@ -111,7 +111,7 @@ async function initSchema(){
   `);
   // Only provision a separate canvas for a unique, verified existing assignment.
   // Do not move old content or re-grant access after an admin revokes it.
-  for(const [assistant,buyer] of [['stork','deo.lanos']]){
+  for(const [assistant,buyer,label] of [['stork','deo.lanos','stork'],['seva','minon','Jimmy']]){
     await pool.query(`
       WITH matched AS (
         SELECT a.id AS assistant_id,b.id AS buyer_id,a.display_name
@@ -124,12 +124,12 @@ async function initSchema(){
         ON CONFLICT DO NOTHING RETURNING key
       ), created AS (
         INSERT INTO crm_canvases(id,owner_id,name,dedicated)
-        SELECT $4,buyer_id,'CRM · '||display_name,true FROM matched CROSS JOIN claimed
+        SELECT $4,buyer_id,'CRM · '||$5::text,true FROM matched CROSS JOIN claimed
         RETURNING id
       )
       INSERT INTO canvas_access(canvas_id,user_id)
       SELECT created.id,matched.assistant_id FROM created CROSS JOIN matched
-    `,[assistant,buyer,'assistant-canvas-v1-'+assistant,require('node:crypto').randomUUID()]);
+    `,[assistant,buyer,'assistant-canvas-v1-'+assistant,require('node:crypto').randomUUID(),label]);
   }
   // Texts and link-builder presets used to belong to a shared canvas. Claim
   // those legacy rows for the canvas owner before exposing per-login data.
