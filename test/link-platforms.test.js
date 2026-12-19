@@ -42,3 +42,15 @@ test('Minon preset update retains pixel, assistant and shared sub9 assignments',
   updateMinon(settings);
   assert.deepEqual(settings.options.sub9,['7238']);
 });
+test('Each story GEO allows one link per platform, including legacy and pending rows',()=>{
+  const doc={id:'story',variations:[{id:'v'}]};
+  const rows=['NL','DE','SI'].map(geo=>({geo,id:geo,dubTarget:'target',dubUrl:'https://go.test/'+geo}));
+  const ctx={state:{linkBuilders:[{storyDocId:doc.id,rows}]},isSkak:v=>v==='SkakApp',linkBuilderUrl:()=> 'target',cleanDubLink:url=>url};
+  vm.runInNewContext(snippet('public/app.js','function storyGeo(','function storyMacro('),ctx);
+  assert.equal(ctx.storyIndex(doc,'SkakApp').size,0);
+  assert.equal(ctx.storyIndex(doc,'LinkiGroup').size,3);
+  rows.push({id:'s',platform:'SkakApp',geo:'nl'});
+  assert.equal(ctx.storyIndex(doc,'SkakApp').get('NL').id,'s');
+  assert.equal(ctx.storyIndex(doc,'LinkiGroup').get('NL').id,'NL');
+  assert.equal(ctx.storyIndex(doc,'SkakApp').has('DE'),false);
+});

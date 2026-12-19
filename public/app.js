@@ -4481,6 +4481,7 @@
     document.getElementById(prefix+'Platform').onchange=()=>{
       syncPlatform(prefix,true);
       if(prefix==='lb')saveTemplateFieldDefaults();
+      else document.getElementById('storyBuilderMessage').textContent='';
     };
   }
   function closeBuilderDomainMenu(){
@@ -5015,9 +5016,9 @@
     if(creative.story){
       const doc=textDocById(JSON.parse(creative.story)[0]);
       if(!doc)return showToast('Выбери файл');
-      const existing=storyIndex(doc);
+      const existing=storyIndex(doc,form.values.platform);
       creative.rows=creative.rows.filter(row=>!existing.has(storyGeo(row.geo)));
-      if(!creative.rows.length)return showToast('Все GEO уже есть в этом файле');
+      if(!creative.rows.length)return showToast('Все GEO уже есть для этой платформы');
     }
     creative.dubDomain=linkBuilderSettings().dubDomain||'';
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
@@ -5414,14 +5415,12 @@
     const field=id=>document.getElementById(id).value.trim();
     const name=field('storyBuilderName');
     const variants=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt&&item.title.trim());
-    const existing=storyIndex(doc),pending=[],jobs=[];
-    const skipped=[];
-    const skippedNote=()=>skipped.length?' Уже есть на другой платформе, пропущены: '+skipped.join(', ')+'.':'';
+    const platform=platformOf('storyBuilder');
+    const existing=storyIndex(doc,platform),pending=[],jobs=[];
     let reused=0,changed=false;
     for(const geo of new Set(variants.map(item=>storyGeo(item.title)))){
       const link=existing.get(geo);
       if(!link)pending.push(variants.find(item=>storyGeo(item.title)===geo));
-      else if(isSkak(link.row?.platform||link.platform)!==isSkak(field('storyBuilderPlatform')))skipped.push(geo);
       else if(link.url){
         reused++;
         if(fillStory(doc,geo,link.url))changed=true;
@@ -5429,7 +5428,7 @@
     }
     if(changed)saveState(true);
     if(!pending.length&&!jobs.length){
-      message.textContent=skipped.length?skippedNote():reused?'Уже есть ссылок: '+reused+'. Дубли не созданы.':'Добавь вариации GEO. Default хранит оригинал без ссылок.';
+      message.textContent=reused?'Уже есть ссылок: '+reused+'. Дубли не созданы.':'Добавь вариации GEO. Default хранит оригинал без ссылок.';
       return;
     }
     if(pending.length){
@@ -5454,18 +5453,20 @@
     message.textContent='Сокращаю через Dub…';
     const button=document.getElementById('createStoryLinksBtn');
     button.disabled=true;
+    const selector=document.getElementById('storyBuilderPlatform');
+    selector.disabled=true;
     try{
       for(const {creative,row} of jobs){
         if(!textDocById(doc.id))break;
         await shortenCreativeRow(creative,row);
       }
       if(activeTextDoc()?.id===doc.id){
-        const links=storyIndex(activeTextDoc());
+        const links=storyIndex(activeTextDoc(),platform);
         const failed=jobs.filter(({row})=>!links.get(storyGeo(row.geo))?.url);
         message.textContent='Готово: '+(jobs.length-failed.length)+'. Уже были: '+reused+'.'+
-          (failed.length?' Не удалось сократить: '+failed.map(job=>job.row.geo).join(', ')+'. Повтори создание.':'')+skippedNote();
+          (failed.length?' Не удалось сократить: '+failed.map(job=>job.row.geo).join(', ')+'. Повтори создание.':'');
       }
-    }finally{button.disabled=false;}
+    }finally{button.disabled=false;selector.disabled=false;}
   }
   document.getElementById('createStoryLinksBtn').addEventListener('click',createStoryLinks);
   function cleanDubLink(url){return String(url||'').split(/[?#]/,1)[0];}
@@ -5486,9 +5487,10 @@
     return items;
   }
   function storyGeo(value){return String(value||'').trim().toUpperCase();}
-  function storyIndex(doc){
+  function storyIndex(doc,platform){
     const index=new Map();
     function add(entry){
+      if(platform&&isSkak(entry.row?.platform||entry.platform)!==isSkak(platform))return;
       const key=storyGeo(entry.geo);
       if(key&&(!index.has(key)||(!index.get(key).url&&entry.url)))index.set(key,entry);
     }
