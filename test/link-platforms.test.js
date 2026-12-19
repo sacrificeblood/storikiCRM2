@@ -67,3 +67,20 @@ test('SkakApp sends the LinkiGroup name even with a stale campaign macro',()=>{
   assert.equal(prepare(target,{referenceId:'old'}),sub1);
   assert.deepEqual(target.searchParams.getAll('sub1'),[sub1]);
 });
+test('Auto-fill only the first macro once per variation, even after reload',()=>{
+  const ctx={activeTextDoc:()=>null,isDefaultText:item=>item.isDefault,savedStoryLinks:()=>[{geo:'NL',url:'https://go.test/old'}],storyGeo:v=>v.toUpperCase()};
+  vm.runInNewContext(snippet('public/app.js','function storyMacro(','function renderManualDubHistory('),ctx);
+  const first={title:'NL',content:'{{LINK}} and {{link}}'};
+  const second={title:'DE',content:'{{LINK}}'};
+  const doc={id:'demo',variations:[first,second]};
+  assert.equal(ctx.fillStory(doc,'NL','https://go.test/a'),true);
+  assert.equal(first.content,'https://go.test/a and {{link}}');
+  const saved=structuredClone(first);
+  saved.content='{{LINK}}';
+  assert.equal(ctx.applyStoryUrl(doc,saved,'https://go.test/b'),false);
+  assert.equal(saved.content,'{{LINK}}');
+  assert.equal(ctx.applyStoryUrl(doc,saved,'https://go.test/b',true),true);
+  assert.equal(ctx.fillStory(doc,'DE','https://go.test/c'),true);
+  assert.equal(ctx.applyStoryUrl(doc,{title:'NL',content:'https://go.test/old {{link}}'},'https://go.test/d'),false);
+  assert.equal(ctx.applyStoryUrl(doc,{isDefault:true,content:'{{link}}'},'https://go.test/d',true),false);
+});

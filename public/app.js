@@ -5296,8 +5296,9 @@
     if(field==='title'&&(isDefaultText(item)||event.target.value.trim().toLowerCase()==='default')){
       event.target.value=item.title;showToast('Default зарезервирован для оригинала');return;
     }
+    if(field==='content'&&!isDefaultText(item))detectPreviousLink(item);
     item[field]=event.target.value; item.updatedAt=Date.now();
-    if(field==='content'&&!isDefaultText(item)&&storyMacro().test(item.content)){
+    if(field==='content'&&!isDefaultText(item)&&!item.linkInserted&&!item.savedLinkId&&storyMacro().test(item.content)){
       const doc=activeTextDoc(),link=storyIndex(doc).get(storyGeo(item.title));
       if(link?.url)applyStoryUrl(doc,item,link.url);
     }
@@ -5511,19 +5512,34 @@
     return index;
   }
   function storyMacro(){return /\{\{[ \t]*link[ \t]*\}\}/gi;}
-  function applyStoryUrl(doc,item,url){
-    if(isDefaultText(item))return false;
+  // Older automatic insertions stored only the URL. Check before editing it away.
+  const checkedLinks=new WeakSet();
+  function detectPreviousLink(item){
+    if(item.linkInserted||item.savedLinkId||checkedLinks.has(item))return;
+    checkedLinks.add(item);
+    if(item.content?.includes('https://')&&savedStoryLinks().some(link=>
+      link.url&&storyGeo(link.geo)===storyGeo(item.title)&&item.content.includes(link.url)
+    ))item.linkInserted=true;
+  }
+  function applyStoryUrl(doc,item,url,manual=false){
+    if(isDefaultText(item)||!url)return false;
+    if(!manual){
+      detectPreviousLink(item);
+      if(item.linkInserted||item.savedLinkId)return false;
+    }
     const before=item.content||'';
-    const after=before.replace(storyMacro(),()=>url);
+    const pattern=manual?storyMacro():new RegExp(storyMacro().source,'i');
+    const after=before.replace(pattern,()=>url);
     if(before===after)return false;
     item.content=after;
+    item.linkInserted=true;
     item.updatedAt=Date.now();
     if(activeTextDoc()?.id===doc.id&&activeTextVariation(doc)?.id===item.id){
       const area=document.querySelector('#creativeTextEditor [data-text-edit="content"]');
       if(area){
         const pos=area.selectionStart,scroll=area.scrollTop;
         area.value=after;
-        const caret=before.slice(0,pos).replace(storyMacro(),()=>url).length;
+        const caret=before.slice(0,pos).replace(pattern,()=>url).length;
         area.setSelectionRange(caret,caret);
         area.scrollTop=scroll;
       }
@@ -5589,7 +5605,7 @@
       const candidates=fallback.get(geo);
       const link=index.get(geo) || (candidates?.size===1&&candidates.values().next().value);
       if(!geo||!link?.url){missing.add(geo||'без GEO');continue;}
-      if(applyStoryUrl(doc,item,link.url)){
+      if(applyStoryUrl(doc,item,link.url,true)){
         item.savedLinkId=link.id;
         updated++;
       }
