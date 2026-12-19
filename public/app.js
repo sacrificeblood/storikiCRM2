@@ -4470,7 +4470,7 @@
       document.getElementById('storyBuilderDomains').replaceChildren(...domains.map(d=>new Option(d,d)));
     }else{
       closeBuilderDomainMenu();
-      document.getElementById('lbFormat').textContent=skak?'SkakApp · fbp обязателен · sub1={{campaign.name}} · sub2–sub8':'LinkiGroup · GEO_CBO0000_крео_geo_баер_ассист_дата';
+      document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(skak?' · fbp обязателен':'');
       const pixel=document.getElementById('lbDefaultPixel');
       pixel.required=skak;
       if(pixel.options.length)pixel.options[0].textContent=skak?'Выбери пиксель':'Без пикселя';
@@ -4593,7 +4593,6 @@
     return defaults;
   }
   function linkBuilderSub1(creative,row){
-    if(isSkak(row.platform))return '{{campaign.name}}';
     const geo=String(row.geo||'').trim().toLowerCase().replace(/\s+/g,'-');
     const prefix=String(row.geo||'').trim().toUpperCase().replace(/\s+/g,'-');
     const variation=String(creative.name||row.textVariation||'creative').trim().replace(/^_+|_+$/g,'')||'creative';
@@ -4603,12 +4602,13 @@
     return [prefix,'CBO'+linkBuilderCode(creative),variation,geo,buyer,assistantTag,row.date||todayStr()].filter(Boolean).join('_');
   }
   function linkBuilderParams(creative,row){
-    if(isSkak(row.platform)){
-      const pixel=String(row.pixel||'').trim();
-      return /^\d+$/.test(pixel)?'fbp='+pixel+'&sub1={{campaign.name}}&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}':'';
-    }
     const sub1=linkBuilderSub1(creative,row);if(!sub1)return '';
     const parts=['sub1='+sub1,'sub2={{adset.name}}','sub3={{ad.name}}','sub4={{ad.id}}','sub5={{placement}}','sub6=extra_data'];
+    if(isSkak(row.platform)){
+      const pixel=String(row.pixel||'').trim();
+      if(!/^\d+$/.test(pixel))return '';
+      return ['fbp='+pixel,...parts,'sub7={{campaign.id}}','sub8={{adset.id}}'].join('&');
+    }
     if(String(row.sub9||'').trim())parts.push('sub9='+String(row.sub9).trim());
     if(String(row.pixel||'').trim())parts.push('fbp='+String(row.pixel).trim());
     return parts.join('&');
@@ -4641,7 +4641,7 @@
       '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="minon" aria-label="Баер"></td>'+
       (isSkak(row.platform)?'<td>—</td>':'<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>')+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
-      dubButton+(dubUrl?' <code>'+escapeHtml(cleanDubLink(dubUrl))+'</code>':'')+
+      dubButton+(row.dubUrl&&isSkak(row.platform)&&row.dubTarget?.includes('sub1={{campaign.name}}')?' <button type="button" class="btn btn-ghost" data-link-action="legacy-dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'">Копировать старую Dub</button>':'')+(dubUrl?' <code>'+escapeHtml(cleanDubLink(dubUrl))+'</code>':'')+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
       '<label>Тег ассиста<input data-link-field="assistantTag" value="'+escapeHtmlAttr(row.assistantTag??buyerAssistantTag(row.buyer))+'" placeholder="puzhuk" aria-label="Тег ассиста"></label>'+
       '<label>Pixel / fbp<input list="lbPixels" data-link-field="pixel" value="'+escapeHtml(row.pixel||'')+'" placeholder="необязательно"></label>'+
@@ -5085,6 +5085,7 @@
       creative.updatedAt=Date.now();saveState(true);renderLinkBuilder();showToast('GEO добавлены');return;
     }
     const row=creative.rows.find(item=>item.id===button.dataset.rowId);if(!row)return;
+    if(button.dataset.linkAction==='legacy-dub')return copyBuilderText(cleanDubLink(row.dubUrl),'Dub URL');
     if(button.dataset.linkAction==='dub'){
       if(row.dubUrl && row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(cleanDubLink(row.dubUrl),'Dub URL');
       else shortenCreativeRow(creative,row);
@@ -5476,7 +5477,7 @@
       for(const row of creative.rows||[]){
         const target=linkBuilderUrl(creative,row);
         if(target&&row.dubTarget===target&&row.dubUrl)items.push({
-          id:row.id,platform:row.platform,name:isSkak(row.platform)?creative.name:linkBuilderSub1(creative,row)||creative.name,creativeName:creative.name,
+          id:row.id,platform:row.platform,name:linkBuilderSub1(creative,row)||creative.name,creativeName:creative.name,
           geo:row.geo,target,url:cleanDubLink(row.dubUrl)
         });
       }

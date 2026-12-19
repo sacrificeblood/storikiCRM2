@@ -27,7 +27,10 @@ test('SkakApp preserves raw Meta macros and legacy links keep their original sub
   assert.match(url(),/sub1=NL_CBO1234_demo_nl_joe_2026-12-19&.*&sub9=987&fbp=123456$/);
   row.platform='SkakApp';
   assert.equal(scope.key(row.platform),'skakDomains');
-  assert.equal(url(),'https://example.test/?fbp=123456&sub1={{campaign.name}}&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}');
+  assert.equal(url(),'https://example.test/?fbp=123456&sub1=NL_CBO1234_demo_nl_joe_2026-12-19&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}');
+  scope.cleanAssistantTag=tag=>tag;
+  row.assistantTag='helper';
+  assert.match(url(),/sub1=NL_CBO1234_demo_nl_joe_helper_2026-12-19&/);
   row.pixel='';
   assert.equal(url(),'');
 });
