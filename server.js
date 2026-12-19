@@ -355,6 +355,14 @@ app.get('/api/time', (req, res) => {
 
 // Everything below this line is private workspace data.
 app.use('/api', requireAuth);
+// A different login in a second tab changes the shared session cookie.
+app.use('/api/entities',(req,res,next)=>{
+  const actor=req.get('X-CRM-User');
+  if((actor&&actor!==req.user.id)||(!actor&&req.path.startsWith('/creativeTextDoc/'))){
+    return res.status(409).json({error:'Проверь логин. Скопируй несохранённый текст и обнови страницу.'});
+  }
+  return next();
+});
 // Spy never needs the active canvas or the CRM entity bundle.
 app.post('/api/spy/search',require('./tyver'));
 app.get('/api/spy/profile',async(req,res)=>{
@@ -383,6 +391,17 @@ app.get('/api/spy/profile',async(req,res)=>{
 });
 app.use('/api', async (req,res,next)=>{
   const requested=String(req.query.canvas||'');
+  if(req.user.role==='assistant'){
+    try{
+      const allowed=await pool.query(`SELECT c.id FROM crm_canvases c
+        JOIN canvas_access a ON a.canvas_id=c.id
+        WHERE a.user_id=$1 AND c.owner_id=$2 AND c.deleted_at IS NULL AND ($3='' OR c.id=$3)
+        ORDER BY c.dedicated DESC,c.created_at LIMIT 1`,[req.user.id,req.assignedBuyer,requested]);
+      if(requested&&!allowed.rowCount)return res.status(403).json({error:'Нет доступа к полотну. Обнови страницу.'});
+      req.canvasId=allowed.rows[0]?.id||'unassigned:'+req.user.id;
+      return next();
+    }catch(error){return next(error);}
+  }
   const canvasId=requested||workspaceFor(req);
   if(!canvasId) return next();
   try{
@@ -392,19 +411,23 @@ app.use('/api', async (req,res,next)=>{
       return next();
     }
     if(!found.rows.length||found.rows[0].deleted_at) return res.status(404).json({error:'CRM-полотно не найдено'});
-    if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id && found.rows[0].owner_id!==req.user.workspaceId && canvasId!==req.user.workspaceId){
-      const access=await pool.query('SELECT 1 FROM canvas_access WHERE canvas_id=$1 AND user_id=$2',[canvasId,req.user.id]);
-      if(!access.rows.length) return res.status(403).json({error:'Нет доступа к полотну'});
-    }
+    if(req.user.role!=='admin' && found.rows[0].owner_id!==req.user.id)return res.status(403).json({error:'Нет доступа к полотну'});
     req.canvasId=canvasId; next();
   }catch(e){next(e);}
 });
 
 app.get('/api/canvases', async (req,res)=>{
+  if(req.user.role==='assistant'){
+    const result=await pool.query(`SELECT c.*,u.display_name AS owner_name FROM crm_canvases c
+      JOIN users u ON u.id=c.owner_id JOIN canvas_access a ON a.canvas_id=c.id
+      WHERE a.user_id=$1 AND c.owner_id=$2 AND c.deleted_at IS NULL ORDER BY c.dedicated DESC,c.created_at`,
+      [req.user.id,req.assignedBuyer]);
+    return res.json({canvases:result.rows});
+  }
   const sql=req.user.role==='admin'
     ? `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL ORDER BY c.created_at`
-    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL AND (c.owner_id=$1 OR c.owner_id=$2 OR c.id=$2 OR EXISTS(SELECT 1 FROM canvas_access a WHERE a.canvas_id=c.id AND a.user_id=$1)) ORDER BY c.created_at`;
-  const result=await pool.query(sql,req.user.role==='admin'?[]:[req.user.id,req.user.workspaceId||'']); res.json({canvases:result.rows});
+    : `SELECT c.*,u.display_name AS owner_name FROM crm_canvases c JOIN users u ON u.id=c.owner_id WHERE c.deleted_at IS NULL AND c.owner_id=$1 ORDER BY c.created_at`;
+  const result=await pool.query(sql,req.user.role==='admin'?[]:[req.user.id]); res.json({canvases:result.rows});
 });
 app.get('/api/canvas-graph', requireRole('admin'), async (req,res)=>{
   const [users,canvases,access]=await Promise.all([
@@ -428,7 +451,7 @@ app.post('/api/canvases/:id/share', async (req,res)=>{
   const assistantId=String(req.body?.assistantId||'');
   const assistant=await pool.query(`SELECT id,workspace_id FROM users WHERE id=$1 AND role='assistant'`,[assistantId]);
   if(!assistant.rows.length) return res.status(400).json({error:'Связать можно только ассистента'});
-  if(req.user.role==='buyer' && assistant.rows[0].workspace_id!==req.user.id) return res.status(403).json({error:'Этот ассистент не относится к вашему аккаунту'});
+  if(assistant.rows[0].workspace_id!==found.rows[0].owner_id) return res.status(403).json({error:'Этот ассистент не относится к вашему аккаунту'});
   await pool.query('INSERT INTO canvas_access (canvas_id,user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING',[req.params.id,assistantId]); res.json({ok:true});
 });
 app.delete('/api/canvases/:id/share/:userId', async (req,res)=>{
@@ -490,7 +513,7 @@ app.post('/api/users', requireRole('admin'), async (req,res)=>{
       [id,email,displayName,requestedRole,workspaceId,JSON.stringify(permissions),hashPassword(password),telegramUsername||null]
     );
     if(requestedRole==='buyer') await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) VALUES ($1,$1,'Основная CRM') ON CONFLICT DO NOTHING`,[id]);
-    if(requestedRole==='assistant') await pool.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 ON CONFLICT DO NOTHING`,[id,workspaceId]);
+    if(requestedRole==='assistant') await pool.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 AND NOT dedicated AND deleted_at IS NULL ON CONFLICT DO NOTHING`,[id,workspaceId]);
     res.status(201).json({user:{id,email,name:displayName,role:requestedRole,workspaceId}});
   }catch(e){
     if(e.code==='23505') return res.status(409).json({error:'Этот email уже используется'});
@@ -543,7 +566,7 @@ app.patch('/api/users/:id', requireRole('admin','buyer'), async (req,res)=>{
       if(requestedRole==='assistant' && row.workspace_id!==workspaceId){
         await client.query('DELETE FROM canvas_access WHERE user_id=$1',[row.id]);
       }
-      if(requestedRole==='assistant') await client.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 AND deleted_at IS NULL ON CONFLICT DO NOTHING`,[row.id,workspaceId]);
+      if(requestedRole==='assistant'&&(row.role!=='assistant'||row.workspace_id!==workspaceId)) await client.query(`INSERT INTO canvas_access (canvas_id,user_id) SELECT id,$1 FROM crm_canvases WHERE owner_id=$2 AND NOT dedicated AND deleted_at IS NULL ON CONFLICT DO NOTHING`,[row.id,workspaceId]);
       await client.query('COMMIT');
     }catch(error){
       await client.query('ROLLBACK');

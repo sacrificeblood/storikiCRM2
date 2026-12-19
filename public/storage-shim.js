@@ -9,10 +9,13 @@
   }
   // ---------- Entities API — one call per entity, never a shared document ----------
   let linkScope;
-  const scopeHeaders=type=>type==='linkBuilder'&&linkScope?{'X-Link-Scope':linkScope}:{};
+  const scopeHeaders=type=>({
+    'X-CRM-User':window.currentUser.id,
+    ...(type==='linkBuilder'&&linkScope?{'X-Link-Scope':linkScope}:{})
+  });
   window.entitiesApi = {
     async loadAll(){
-      const res = await fetch('/api/entities'+workspace(), { credentials: 'include' });
+      const res = await fetch('/api/entities'+workspace(), { credentials: 'include',headers:scopeHeaders() });
       if(!res.ok) throw await responseError(res,'Не удалось загрузить данные');
       const data = await res.json();
       if(linkScope===undefined)linkScope=data.linkScope;
@@ -107,15 +110,18 @@
       document.getElementById("profileLabel").textContent=user.name||user.email;
       const canvases=await (await fetch('/api/canvases',{credentials:'include'})).json();
       const available=canvases.canvases||[];
-      const stored=localStorage.getItem('minon-active-canvas');
+
       const explicitKey=`minon-explicit-canvas:${user.id}`;
       const explicitCanvas=localStorage.getItem(explicitKey);
       const defaultCanvas=user.role==='admin'&&available.some(x=>x.id==='main')?'main':(available[0]?.id||'');
-      window.activeWorkspace=explicitCanvas&&available.some(x=>x.id===explicitCanvas)?explicitCanvas:(stored&&available.some(x=>x.id===stored)?stored:defaultCanvas);
+      window.activeWorkspace=explicitCanvas&&available.some(x=>x.id===explicitCanvas)?explicitCanvas:defaultCanvas;
       localStorage.setItem('minon-active-canvas',window.activeWorkspace);
-      if(user.role==='admin'||available.length>1){
+      const current=available.find(x=>x.id===window.activeWorkspace);
+      document.getElementById('textAuthorInfo').textContent='Автор · '+user.name+
+        (user.role==='assistant'?'   /   Баер · '+(current?.owner_name||'нет полотна'):'');
+      if(user.role==='admin'||available.length>1||user.role==='assistant'&&current){
         const select=document.getElementById('workspaceSwitcher'); select.style.display='inline-block';
-        select.innerHTML=available.map(x=>`<option value="${x.id}">${x.owner_name}: ${x.name}</option>`).join('');
+        select.replaceChildren(...available.map(x=>new Option(x.owner_name+' · '+x.name,x.id)));
         select.value=window.activeWorkspace;
         select.addEventListener('change',()=>{localStorage.setItem('minon-active-canvas',select.value);localStorage.setItem(explicitKey,select.value);location.reload();});
       }

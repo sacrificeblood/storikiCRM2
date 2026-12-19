@@ -1498,7 +1498,7 @@
 
     <div id="creativeTextsView" style="display:none;">
       <section id="creativeTextLibrary" class="creative-text-library">
-        <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p>Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
+        <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p id="textAuthorInfo">Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
         <div class="creative-text-create-file"><input id="newCreativeTextDocName" placeholder="Название нового файла, например BG"><button class="btn btn-fan" id="addCreativeTextDocBtn" type="button">+ Создать файл</button></div>
         <label class="bulk-variations">Названия вариаций <input id="initialVariations" placeholder="PL, BG, NL" autocomplete="off"></label><div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
         <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
@@ -1530,7 +1530,7 @@
             <label>Платформа<select id="storyBuilderPlatform"><option>LinkiGroup</option><option>SkakApp</option></select></label>
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
             <label>GEO из вариаций<input id="storyBuilderGeos" readonly></label>
-            <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="minon"></label><datalist id="storyBuilderBuyers"></datalist>
+            <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="Баер"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7238"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Выбери или введи ID" aria-describedby="storyPixelHint"><span id="storyPixelHint" aria-live="polite"></span></label><datalist id="storyBuilderPixels"></datalist>
             <label>Домен ссылки<input id="storyBuilderDomain" list="storyBuilderDomains" placeholder="example.com"></label><datalist id="storyBuilderDomains"></datalist>
@@ -1575,7 +1575,7 @@
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=60"></script>
-<script src="storage-shim.js?v=24"></script>
+<script src="app.js?v=61"></script>
+<script src="storage-shim.js?v=25"></script>
 </body>
 </html>

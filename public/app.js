@@ -4670,8 +4670,12 @@
     catch(e){const input=document.createElement('textarea');input.value=value;input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();document.execCommand('copy');input.remove();showToast(message);}
   }
   function getLinkCreative(id){return (state.linkBuilders||[]).find(item=>item.id===id);}
+  function presetBuyer(){
+    const defaults=linkBuilderDefaults(),pairs=linkBuilderOptions().buyers;
+    return defaults.buyer||pairs.find(item=>item.pixel)?.buyer||pairs[0]?.buyer||'';
+  }
   function makeLinkRow(geo,values){
-    return {id:uid(),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||'minon',assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:isSkak(values.platform)?'':values.sub9||'',date:values.date||todayStr()};
+    return {id:uid(),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||presetBuyer(),assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:isSkak(values.platform)?'':values.sub9||'',date:values.date||todayStr()};
   }
   function linkBuilderRowHtml(creative,row){
     const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
@@ -4681,7 +4685,7 @@
     return '<tr data-row-id="'+row.id+'">'+
       '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
       '<td><input list="'+(isSkak(row.platform)?'lbSkakDomains':'lbDomains')+'" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
-      '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="minon" aria-label="Баер"></td>'+
+      '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="Баер" aria-label="Баер"></td>'+
       (isSkak(row.platform)?'<td>—</td>':'<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>')+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
       dubButton+(row.dubUrl&&isSkak(row.platform)&&row.dubTarget?.includes('sub1={{campaign.name}}')?' <button type="button" class="btn btn-ghost" data-link-action="legacy-dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'">Копировать старую Dub</button>':'')+(dubUrl?' <code>'+escapeHtml(cleanDubLink(dubUrl))+'</code>':'')+
@@ -4873,13 +4877,13 @@
 
     }));
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
-    const buyerName=String(defaults.buyer||window.activeWorkspace?.buyerName||window.activeWorkspace?.name||window.currentBuyerName||'minon').trim().toLowerCase();
+    const buyerName=presetBuyer();
     let changed=priorOptions!==JSON.stringify(options);
     const now=Date.now();
     (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>{
       if(!/^\d{4}$/.test(String(creative.code||'').trim())){creative.code=newLinkBuilderCode();changed=true;}
       (creative.rows||[]).forEach(row=>{
-        if(!row.buyer){row.buyer=row.bundleName||row.tail||defaults.buyer||'minon';changed=true;}
+        if(!row.buyer){row.buyer=row.bundleName||row.tail||buyerName;changed=true;}
 
         const linkedPixel=buyerPixel(row.buyer);
         if(row.pixel==null&&linkedPixel){row.pixel=linkedPixel;changed=true;}
@@ -4944,7 +4948,7 @@
     const name=field('linkCreativeName').trim();
     const geos=Array.from(new Set(field('lbGeoList').split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
     const values={
-      platform:alignDomain('lb'),buyer:field('lbBuyerName').trim()||'minon',
+      platform:alignDomain('lb'),buyer:field('lbBuyerName').trim(),
       assistantTag:cleanAssistantTag(field('lbAssistantTag')),
       domain:field('lbDefaultDomain').trim(),
       sub9:field('lbDefaultSub9').trim(),
@@ -4953,6 +4957,7 @@
     };
     if(!name){showToast('Укажи текст или вариацию крео');document.getElementById('linkCreativeName')?.focus();return null;}
     if(!geos.length){showToast('Добавь один или несколько GEO');document.getElementById('lbGeoList')?.focus();return null;}
+    if(!values.buyer){showToast('Выбери баера в справочнике');return null;}
     if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain')?.focus();return null;}
     if(isSkak(values.platform)&&!/^\d+$/.test(values.pixel)){showToast('Выбери числовой пиксель SkakApp');return null;}
     if(!isSkak(values.platform)&&!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9')?.focus();return null;}
@@ -4968,7 +4973,7 @@
     const defaults=linkBuilderDefaults();
     const field=(id,fallback='')=>document.getElementById(id)?.value??fallback;
     const values={
-      platform:platformOf('lb'),buyer:field('lbBuyerName',defaults.buyer).trim()||'minon',
+      platform:platformOf('lb'),buyer:field('lbBuyerName',defaults.buyer).trim(),
       assistantTag:cleanAssistantTag(field('lbAssistantTag',defaults.assistantTag??buyerAssistantTag(defaults.buyer))),
       domain:field('lbDefaultDomain',defaults.domain).trim(),
       sub9:field('lbDefaultSub9',defaults.sub9).trim(),
@@ -5438,7 +5443,7 @@
     if(reset){
       panel.dataset.story=ref;
       document.getElementById('storyBuilderPlatform').value=formPlatform();
-      const buyer=defaults.buyer||options.buyers.find(item=>item.pixel)?.buyer||options.buyers[0]?.buyer||'';
+      const buyer=presetBuyer();
       const fields={storyBuilderName:doc.title||'',storyBuilderDomain:formDomain(formPlatform(),defaults),storyBuilderBuyer:buyer};
 
       for(const [id,value] of Object.entries(fields))document.getElementById(id).value=value;

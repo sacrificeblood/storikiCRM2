@@ -71,14 +71,8 @@ async function initSchema(){
   await pool.query(`CREATE TABLE IF NOT EXISTS canvas_access (canvas_id TEXT NOT NULL REFERENCES crm_canvases(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(canvas_id,user_id));`);
   await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) SELECT id,id,'Основная CRM' FROM users WHERE role='buyer' ON CONFLICT DO NOTHING;`);
   await pool.query(`INSERT INTO crm_canvases (id,owner_id,name) SELECT 'main',id,'CRM админа' FROM users WHERE role='admin' ORDER BY created_at LIMIT 1 ON CONFLICT DO NOTHING;`);
-  await pool.query(`
-    INSERT INTO canvas_access (canvas_id,user_id)
-    SELECT c.id,u.id
-    FROM users u
-    JOIN crm_canvases c ON c.owner_id=u.workspace_id OR c.id=u.workspace_id
-    WHERE u.role='assistant' AND u.workspace_id IS NOT NULL
-    ON CONFLICT DO NOTHING;
-  `);
+  // Access is granted explicitly. Never restore revoked grants on restart.
+  await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS dedicated BOOLEAN NOT NULL DEFAULT false`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations (key TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());`);
   // One-time ownership transfer requested by the administrator. The canvas id and
   // all entities stay unchanged; only its owner changes, so no CRM data is lost.
@@ -115,18 +109,28 @@ async function initSchema(){
     FROM buyer, claimed
     WHERE crm_canvases.id='main'
   `);
-  await pool.query(`
-    WITH buyer AS (
-      SELECT users.id FROM users
-      JOIN crm_canvases ON crm_canvases.id='main' AND crm_canvases.owner_id=users.id
-      WHERE users.role='buyer' AND users.active=true AND lower(users.display_name) LIKE '%minon%'
-      LIMIT 1
-    )
-    INSERT INTO canvas_access (canvas_id,user_id)
-    SELECT 'main', users.id FROM users, buyer
-    WHERE users.role='assistant' AND users.active=true AND users.workspace_id=buyer.id
-    ON CONFLICT DO NOTHING
-  `);
+  // Only provision a separate canvas for a unique, verified existing assignment.
+  // Do not move old content or re-grant access after an admin revokes it.
+  for(const [assistant,buyer] of [['stork','deo.lanos']]){
+    await pool.query(`
+      WITH matched AS (
+        SELECT a.id AS assistant_id,b.id AS buyer_id,a.display_name
+        FROM users a JOIN users b ON a.workspace_id=b.id
+        WHERE a.active AND a.role='assistant' AND lower(trim(a.display_name))=$1
+          AND b.active AND b.role='buyer' AND lower(trim(b.display_name))=$2
+      ), claimed AS (
+        INSERT INTO app_migrations(key)
+        SELECT $3 WHERE (SELECT count(*) FROM matched)=1
+        ON CONFLICT DO NOTHING RETURNING key
+      ), created AS (
+        INSERT INTO crm_canvases(id,owner_id,name,dedicated)
+        SELECT $4,buyer_id,'CRM · '||display_name,true FROM matched CROSS JOIN claimed
+        RETURNING id
+      )
+      INSERT INTO canvas_access(canvas_id,user_id)
+      SELECT created.id,matched.assistant_id FROM created CROSS JOIN matched
+    `,[assistant,buyer,'assistant-canvas-v1-'+assistant,require('node:crypto').randomUUID()]);
+  }
   // Texts and link-builder presets used to belong to a shared canvas. Claim
   // those legacy rows for the canvas owner before exposing per-login data.
   // A namespaced physical ID also allows every login to have its own settings row.
