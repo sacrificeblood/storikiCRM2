@@ -57,3 +57,13 @@ test('Each story GEO allows one link per platform, including legacy and pending 
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').get('NL').id,'NL');
   assert.equal(ctx.storyIndex(doc,'SkakApp').has('DE'),false);
 });
+test('SkakApp sends the LinkiGroup name even with a stale campaign macro',()=>{
+  const prepare=require('../skak-target');
+  const target=new URL('https://example.test/?fbp=123&sub1={{campaign.name}}&sub2={{adset.name}}&sub7={{campaign.id}}&sub8={{adset.id}}');
+  assert.throws(()=>prepare(target,{referenceId:'old'}),/Обнови/);
+  const sub1='NL_CBO4072_devochka_nl_minon_2026-12-18';
+  assert.equal(prepare(target,{platform:'SkakApp',sub1}),sub1);
+  assert.equal(target.search,'?fbp=123&sub1='+sub1+'&sub2={{adset.name}}&sub7={{campaign.id}}&sub8={{adset.id}}');
+  assert.equal(prepare(target,{referenceId:'old'}),sub1);
+  assert.deepEqual(target.searchParams.getAll('sub1'),[sub1]);
+});

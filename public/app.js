@@ -4603,7 +4603,7 @@
   }
   function linkBuilderParams(creative,row){
     const sub1=linkBuilderSub1(creative,row);if(!sub1)return '';
-    const parts=['sub1='+sub1,'sub2={{adset.name}}','sub3={{ad.name}}','sub4={{ad.id}}','sub5={{placement}}','sub6=extra_data'];
+    const parts=['sub1='+(isSkak(row.platform)?encodeURIComponent(sub1):sub1),'sub2={{adset.name}}','sub3={{ad.name}}','sub4={{ad.id}}','sub5={{placement}}','sub6=extra_data'];
     if(isSkak(row.platform)){
       const pixel=String(row.pixel||'').trim();
       if(!/^\d+$/.test(pixel))return '';
@@ -4989,7 +4989,7 @@
     try{
       const canvas=shortenerCanvasQuery();
       const response=await fetch('/api/shortener/dub'+canvas,{
-        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetUrl,domain:creative.dubDomain??linkBuilderSettings().dubDomain,referenceId:row.id})
+        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetUrl,platform:row.platform||"LinkiGroup",sub1:linkBuilderSub1(creative,row),domain:creative.dubDomain??linkBuilderSettings().dubDomain,referenceId:row.id})
       });
       const data=await response.json();
       if(!response.ok || !data.shortUrl)throw new Error(data.error||'Не удалось получить ссылку Dub');
@@ -5612,7 +5612,7 @@
     const settings=linkBuilderSettings(),domain=settings.dubDomain||'',referenceId=uid();
     button.disabled=true;
     try{
-      const {shortUrl:url}=await shortenerApi('dub',{method:'POST',body:JSON.stringify({targetUrl:target,domain,referenceId})});
+      const {shortUrl:url}=await shortenerApi('dub',{method:'POST',body:JSON.stringify({targetUrl:target,domain,referenceId,manual:true})});
       if(settings!==linkBuilderSettings())return;
       const history=settings.manualDubLinks||(settings.manualDubLinks=[]);
       if(!history.some(item=>item.story===story&&item.name===name&&item.geo===geo&&item.url===url))

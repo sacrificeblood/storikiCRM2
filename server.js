@@ -3,6 +3,7 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { pool, initSchema } = require('./db');
+const prepareSkakTarget=require('./skak-target');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -653,11 +654,16 @@ app.post('/api/shortener/dub', async (req, res) => {
     if(domain && (typeof domain!=='string' || !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(domain)))return res.status(400).json({error:'Проверь домен Dub'});
     const referenceId=String(req.body.referenceId||'');
     if(referenceId && !/^[a-zA-Z0-9_-]{1,100}$/.test(referenceId))return res.status(400).json({error:'Некорректный ID ссылки'});
+    let expected;
+    try{expected=prepareSkakTarget(target,req.body);}
+    catch(error){return res.status(422).json({error:error.message});}
     const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
     let response=await dubRequest('links',{method:'POST',body:JSON.stringify({url:target.href,domain,externalId})});
     if(response.status===409)response=await dubRequest('links/info?externalId='+externalId);
     if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({error:'Dub вернул ошибку ' + response.status});
-    const {shortLink} = await response.json();
+    const {shortLink,url} = await response.json();
+    if(expected && (!url || new URL(url).searchParams.get('sub1')!==expected))
+      return res.status(502).json({error:'Dub не подтвердил нейминг sub1.'});
     const short = new URL(shortLink);
     if (short.protocol !== 'https:') throw new Error();
     return res.json({shortUrl:short.origin+short.pathname});
