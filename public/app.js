@@ -4453,7 +4453,48 @@
     const settings=linkBuilderSettings();
     if(!settings.options)settings.options={domains:[],bundles:[],sub9:[],buyers:[],pixels:[]};
     ['domains','skakDomains','bundles','sub9','buyers','pixels'].forEach(key=>{if(!Array.isArray(settings.options[key]))settings.options[key]=[];});
-    return settings.options;
+    const options=settings.options;
+    for(const domain of options.skakDomains.filter(isLinkiHost)){
+      if(!options.domains.includes(domain))options.domains.push(domain);
+    }
+    options.skakDomains=options.skakDomains.filter(domain=>!isLinkiHost(domain));
+    return options;
+  }
+  function domainHost(value){
+    const raw=String(value||'').trim();
+    try{return new URL(/^https?:\/\//i.test(raw)?raw:'https://'+raw).hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'');}
+    catch{return '';}
+  }
+  function isLinkiHost(value){return domainHost(value)==='lucknrf.live';}
+  function knownPlatform(value,options){
+    const host=domainHost(value);
+    if(!host)return '';
+    if(isLinkiHost(value))return 'LinkiGroup';
+    const matches=d=>domainHost(d)===host;
+    const linki=options.domains.some(matches),skak=options.skakDomains.some(matches);
+    return linki===skak?'':linki?'LinkiGroup':'SkakApp';
+  }
+  // Keep the user's current selection out of other team members' forms.
+  let chosenPlatform='';
+  function formPlatform(){
+    const options=linkBuilderOptions();
+    return chosenPlatform||(!options.domains.length&&options.skakDomains.length?'SkakApp':'LinkiGroup');
+  }
+  function formDomain(platform,defaults){
+    const options=linkBuilderOptions();
+    const assigned=knownPlatform(defaults.domain,options)||defaults.platform||'LinkiGroup';
+    return (platform===assigned&&defaults.domain)||options[domainKey(platform)][0]||'';
+  }
+  function alignDomain(prefix){
+    const input=document.getElementById(prefix==='lb'?'lbDefaultDomain':'storyBuilderDomain');
+    const assigned=knownPlatform(input.value,linkBuilderOptions());
+    if(assigned&&assigned!==platformOf(prefix)){
+      document.getElementById(prefix+'Platform').value=assigned;
+      syncPlatform(prefix,false);
+      showToast('Платформа по домену · '+assigned);
+    }
+    chosenPlatform=platformOf(prefix);
+    return chosenPlatform;
   }
   const isSkak=value=>value==='SkakApp';
   const domainKey=value=>isSkak(value)?'skakDomains':'domains';
@@ -4463,7 +4504,7 @@
     const input=document.getElementById(story?'storyBuilderDomain':'lbDefaultDomain');
     const domains=linkBuilderOptions()[domainKey(platform)];
     const defaults=linkBuilderDefaults();
-    if(reset)input.value=(isSkak(defaults.platform)===skak&&defaults.domain)||domains[0]||'';
+    if(reset)input.value=formDomain(platform,defaults);
     const label=document.getElementById(story?'storyBuilderSub9':'lbDefaultSub9').closest('label');
     label.style.setProperty('display',skak?'none':'','important');
     if(story){
@@ -4478,7 +4519,9 @@
     }
   }
   for(const prefix of ['lb','storyBuilder']){
+    document.getElementById(prefix==='lb'?'lbDefaultDomain':'storyBuilderDomain').addEventListener('change',()=>alignDomain(prefix));
     document.getElementById(prefix+'Platform').onchange=()=>{
+      chosenPlatform=platformOf(prefix);
       syncPlatform(prefix,true);
       if(prefix==='lb')saveTemplateFieldDefaults();
       else document.getElementById('storyBuilderMessage').textContent='';
@@ -4577,7 +4620,7 @@
   }
   function rememberLinkBuilderValue(kind,value,platform){
     const clean=String(value||'').trim();if(!clean)return;
-    const key=kind==='domain'?domainKey(platform):'sub9';
+    const key=kind==='domain'?domainKey(isLinkiHost(clean)?'LinkiGroup':platform):'sub9';
     const values=linkBuilderOptions()[key];
     if(!values.some(item=>String(item).toLowerCase()===clean.toLowerCase()))values.unshift(clean);
     linkBuilderOptions()[key]=kind==='domain'?values:values.slice(0,500);
@@ -4778,7 +4821,7 @@
       saveLinkDictionary();showToast('Настройки баера сохранены');return;
     }
     if(button.dataset.dictionaryAction==='use'){
-      if(['domains','skakDomains'].includes(kind))defaults.platform=kind==='domains'?'LinkiGroup':'SkakApp';
+      if(['domains','skakDomains'].includes(kind))chosenPlatform=defaults.platform=kind==='domains'?'LinkiGroup':'SkakApp';
       defaults[meta.defaultKey]=kind==='buyers'?values[index].buyer:values[index];
       const defaultField=document.getElementById(meta.defaultField);
       if(defaultField)defaultField.value=kind==='buyers'?values[index].buyer:values[index];
@@ -4848,10 +4891,10 @@
     const creatives=allCreatives.filter(item=>!item.archivedAt).slice().sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
     const archived=allCreatives.filter(item=>item.archivedAt).slice().sort((a,b)=>Number(b.archivedAt||0)-Number(a.archivedAt||0));
     const selectedBuyer=defaults.buyer||buyerName;
-    document.getElementById('lbPlatform').value=defaults.platform||'LinkiGroup';
+    document.getElementById('lbPlatform').value=formPlatform();
     syncPlatform('lb',false);
     document.getElementById('lbSkakDomains').replaceChildren(...options.skakDomains.map(d=>new Option(d,d)));
-    const formDefaults={lbBuyerName:selectedBuyer,lbAssistantTag:defaults.assistantTag??buyerAssistantTag(selectedBuyer),lbDefaultDomain:defaults.domain,lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel||buyerPixel(selectedBuyer),lbDefaultDate:defaults.date||todayStr()};
+    const formDefaults={lbBuyerName:selectedBuyer,lbAssistantTag:defaults.assistantTag??buyerAssistantTag(selectedBuyer),lbDefaultDomain:formDomain(formPlatform(),defaults),lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel||buyerPixel(selectedBuyer),lbDefaultDate:defaults.date||todayStr()};
     const dateInput=document.getElementById('lbDefaultDate');
     if(dateInput&&document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
     document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
@@ -4871,7 +4914,7 @@
     const assistantInput=document.getElementById('lbAssistantTag');
     if(assistantInput&&document.activeElement!==assistantInput)assistantInput.value=formDefaults.lbAssistantTag||'';
     syncTemplateSub9Options(formDefaults.lbBuyerName,formDefaults.lbDefaultSub9);
-    setPresetOptions('lbDefaultPixel',[...options.pixels,...options.buyers.map(pair=>pair.pixel)],formDefaults.lbDefaultPixel,isSkak(defaults.platform)?'Выбери пиксель':'Без пикселя');
+    setPresetOptions('lbDefaultPixel',[...options.pixels,...options.buyers.map(pair=>pair.pixel)],formDefaults.lbDefaultPixel,isSkak(formPlatform())?'Выбери пиксель':'Без пикселя');
     renderLinkDictionary();
     if(archiveWrap)archiveWrap.innerHTML='<details class="lb-archive-panel"><summary>Архив крео <span>'+archived.length+'</span></summary><div class="lb-archive-list">'+
       (archived.length?archived.map(creative=>'<div class="lb-archive-item"><div><strong>'+escapeHtml(creative.name||'Без названия')+'</strong><small>CBO'+escapeHtml(creative.code||'0000')+' · '+(creative.rows||[]).length+' GEO · в архиве с '+new Date(creative.archivedAt).toLocaleDateString('ru-RU')+'</small></div><button class="btn btn-ghost" type="button" data-link-restore="'+escapeHtmlAttr(creative.id)+'">Восстановить</button></div>').join(''):'<p class="lb-archive-empty">Здесь появятся крео без изменений более 3 дней.</p>')+
@@ -4901,7 +4944,7 @@
     const name=field('linkCreativeName').trim();
     const geos=Array.from(new Set(field('lbGeoList').split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
     const values={
-      platform:platformOf('lb'),buyer:field('lbBuyerName').trim()||'minon',
+      platform:alignDomain('lb'),buyer:field('lbBuyerName').trim()||'minon',
       assistantTag:cleanAssistantTag(field('lbAssistantTag')),
       domain:field('lbDefaultDomain').trim(),
       sub9:field('lbDefaultSub9').trim(),
@@ -4983,6 +5026,8 @@
   document.querySelectorAll('[data-refresh-dub]').forEach(button=>button.addEventListener('click',loadDubDomains));
   const dubPending=new Set();
   async function shortenCreativeRow(creative,row){
+    const assigned=knownPlatform(row.domain,linkBuilderOptions());
+    if(assigned&&isSkak(assigned)!==isSkak(row.platform))return showToast('Создай ссылку для '+assigned);
     const targetUrl=linkBuilderUrl(creative,row);
     if(!targetUrl || dubPending.has(row.id))return;
     dubPending.add(row.id);
@@ -5055,6 +5100,13 @@
     const input=event.target.closest('[data-link-field]');if(!input)return;
     const card=input.closest('[data-creative-id]'),rowId=input.closest('[data-row-id]')?.dataset.rowId;
     const creative=getLinkCreative(card?.dataset.creativeId),row=creative?.rows?.find(item=>item.id===rowId);if(!row)return;
+    if(input.dataset.linkField==='domain'){
+      const assigned=knownPlatform(input.value,linkBuilderOptions());
+      if(assigned&&isSkak(assigned)!==isSkak(row.platform)){
+        input.value=row.domain||'';
+        return showToast('Домен относится к '+assigned+'. Создай ссылку на этой платформе.');
+      }
+    }
     row[input.dataset.linkField]=input.value.trim();
     if(['domain','sub9'].includes(input.dataset.linkField))rememberLinkBuilderValue(input.dataset.linkField,row[input.dataset.linkField],row.platform);
     if(input.dataset.linkField==='buyer'){
@@ -5299,7 +5351,7 @@
     if(field==='content'&&!isDefaultText(item))detectPreviousLink(item);
     item[field]=event.target.value; item.updatedAt=Date.now();
     if(field==='content'&&!isDefaultText(item)&&!item.linkInserted&&!item.savedLinkId&&storyMacro().test(item.content)){
-      const doc=activeTextDoc(),link=storyIndex(doc).get(storyGeo(item.title));
+      const doc=activeTextDoc(),link=storyIndex(doc,formPlatform()).get(storyGeo(item.title));
       if(link?.url)applyStoryUrl(doc,item,link.url);
     }
     clearTimeout(creativeTextSaveTimer); creativeTextSaveTimer=setTimeout(()=>saveState(true),450);
@@ -5385,9 +5437,9 @@
     const reset=panel.dataset.story!==ref;
     if(reset){
       panel.dataset.story=ref;
-      document.getElementById('storyBuilderPlatform').value=defaults.platform||'LinkiGroup';
+      document.getElementById('storyBuilderPlatform').value=formPlatform();
       const buyer=defaults.buyer||options.buyers.find(item=>item.pixel)?.buyer||options.buyers[0]?.buyer||'';
-      const fields={storyBuilderName:doc.title||'',storyBuilderDomain:defaults.domain||'',storyBuilderBuyer:buyer};
+      const fields={storyBuilderName:doc.title||'',storyBuilderDomain:formDomain(formPlatform(),defaults),storyBuilderBuyer:buyer};
 
       for(const [id,value] of Object.entries(fields))document.getElementById(id).value=value;
       document.getElementById('storyBuilderMessage').textContent='';
@@ -5417,7 +5469,7 @@
     const field=id=>document.getElementById(id).value.trim();
     const name=field('storyBuilderName');
     const variants=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt&&item.title.trim());
-    const platform=platformOf('storyBuilder');
+    const platform=alignDomain('storyBuilder');
     const existing=storyIndex(doc,platform),pending=[],jobs=[];
     let reused=0,changed=false;
     for(const geo of new Set(variants.map(item=>storyGeo(item.title)))){
@@ -5588,9 +5640,10 @@
   function pullStoryLinks(){
     const doc=activeTextDoc();
     if(!doc)return;
-    const index=storyIndex(doc);
+    const platform=formPlatform(),index=storyIndex(doc,platform);
     const fallback=new Map();
     for(const link of savedStoryLinks()){
+      if(isSkak(link.platform)!==isSkak(platform))continue;
       if(storyGeo(link.creativeName)!==storyGeo(doc.title))continue;
       const geo=storyGeo(link.geo);
       if(!fallback.has(geo))fallback.set(geo,new Map());

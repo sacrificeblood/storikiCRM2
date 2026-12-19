@@ -2,7 +2,13 @@
 // would re-serialize the entire query, including all the curly braces.
 function prepareSkakTarget(target,body){
   const params=target.searchParams;
-  if(body.manual===true||body.platform==='LinkiGroup')return null;
+  if(body.manual===true)return null;
+  const linkiHost=target.hostname.toLowerCase().replace(/^www\./,'').replace(/\.$/,'')==='lucknrf.live';
+  if(body.platform==='LinkiGroup'||linkiHost){
+    if(params.has('sub7')||params.has('sub8')||!params.get('sub9')?.trim())
+      throw Error('Для LinkiGroup нужен sub9 баера без sub7 и sub8. Обнови CRM и проверь платформу.');
+    return null;
+  }
   const legacy=!body.platform&&body.referenceId&&params.has('sub7')&&params.has('sub8');
   if(body.platform!=='SkakApp'&&!legacy)return null;
   const name=body.sub1??params.get('sub1');

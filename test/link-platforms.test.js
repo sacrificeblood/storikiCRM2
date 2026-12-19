@@ -84,3 +84,17 @@ test('Auto-fill only the first macro once per variation, even after reload',()=>
   assert.equal(ctx.applyStoryUrl(doc,{title:'NL',content:'https://go.test/old {{link}}'},'https://go.test/d'),false);
   assert.equal(ctx.applyStoryUrl(doc,{isDefault:true,content:'{{link}}'},'https://go.test/d',true),false);
 });
+test('LinkiGroup routing takes precedence over a stale SkakApp preset',()=>{
+  const options={domains:['https://linki.test/'],skakDomains:['https://lucknrf.live/','skak.test']};
+  const ctx={URL,linkBuilderOptions:()=>options};
+  vm.runInNewContext(snippet('public/app.js','function domainHost(','  function alignDomain(')+snippet('public/app.js','const isSkak=', 'const platformOf='),ctx);
+  assert.equal(ctx.knownPlatform('https://LUCKNRF.live/',options),'LinkiGroup');
+  assert.equal(ctx.knownPlatform('linki.test',options),'LinkiGroup');
+  assert.equal(ctx.knownPlatform('https://skak.test/',options),'SkakApp');
+  assert.equal(ctx.formPlatform(),'LinkiGroup');
+  const prepare=require('../skak-target');
+  const url=new URL('https://lucknrf.live/?sub1=BG_CBO2091_morg_bg_deo_lancer_2026-12-19&sub7={{campaign.id}}&sub8={{adset.id}}');
+  assert.throws(()=>prepare(url,{platform:'SkakApp'}),/sub9/);
+  url.searchParams.delete('sub7');url.searchParams.delete('sub8');url.searchParams.set('sub9','7909');
+  assert.equal(prepare(url,{platform:'LinkiGroup'}),null);
+});
