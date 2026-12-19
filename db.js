@@ -176,6 +176,7 @@ async function initSchema(){
       [privateId,JSON.stringify(merged),'private:'+ownerId]);
     await pool.query('DELETE FROM entities WHERE id=ANY($1)',[rows.map(row=>row.id)]);
   }
+  await require('./minon-sub9').migrate(pool);
   await pool.query(`UPDATE short_domains d SET workspace_id='private:'||c.owner_id FROM crm_canvases c WHERE d.workspace_id=c.id`);
   await pool.query(`UPDATE short_links l SET workspace_id='private:'||c.owner_id FROM crm_canvases c WHERE l.workspace_id=c.id`);
   await pool.query(`CREATE TABLE IF NOT EXISTS creative_text_archive (

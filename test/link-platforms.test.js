@@ -31,3 +31,14 @@ test('SkakApp preserves raw Meta macros and legacy links keep their original sub
   row.pixel='';
   assert.equal(url(),'');
 });
+test('Minon preset update retains pixel, assistant and shared sub9 assignments',()=>{
+  const {updateMinon}=require('../minon-sub9');
+  const settings={options:{buyers:[{buyer:'Minon',sub9:'7228',pixel:'123',assistantTag:'tag'},{buyer:'another',sub9:'7228'}],sub9:['7228']},defaults:{buyer:'minon',sub9:'7228'}};
+  updateMinon(settings);
+  assert.deepEqual(settings.options.buyers,[{buyer:'Minon',sub9:'7238',pixel:'123',assistantTag:'tag'},{buyer:'another',sub9:'7228'}]);
+  assert.equal(settings.defaults.sub9,'7238');
+  assert.deepEqual(settings.options.sub9,['7238','7228']);
+  settings.options.buyers.pop();
+  updateMinon(settings);
+  assert.deepEqual(settings.options.sub9,['7238']);
+});

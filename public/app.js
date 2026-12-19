@@ -4568,7 +4568,7 @@
     const values=buyerSub9Values(buyer);
     const available=values.length?values:linkBuilderOptions().sub9;
     const selected=values.includes(String(current||'').trim())?String(current).trim():
-      values.length?values[0]:String(current||'').trim();
+      values.length?values[0]:available.includes(current)?current:'';
     const unique=[...new Set([...available,selected].map(value=>String(value||'').trim()).filter(Boolean))];
     select.innerHTML='<option value="">Выбрать sub9</option>'+unique.map(value=>'<option value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</option>').join('');
     select.value=selected;
@@ -4587,7 +4587,7 @@
     const defaults=settings.defaults;
     const options=linkBuilderOptions();
     if(!defaults.domain)defaults.domain=options[domainKey(defaults.platform)][0]||'';
-    if(!defaults.sub9&&options.sub9.length)defaults.sub9=options.sub9[0];
+
     if(!defaults.date||defaults.date<todayStr())defaults.date=todayStr();
     return defaults;
   }
@@ -4653,7 +4653,7 @@
     skakDomains:{title:'SkakApp',label:'ДОМЕН SKAKAPP',placeholder:'example.com',defaultField:'lbDefaultDomain',defaultKey:'domain'},
     domains:{title:'Домены',label:'ДОМЕН',placeholder:'Например: 777nbr.guru',defaultField:'lbDefaultDomain',defaultKey:'domain'},
     sub9:{title:'Sub9',label:'SUB9',placeholder:'Например: 7017',defaultField:'lbDefaultSub9',defaultKey:'sub9'},
-    buyers:{title:'Баер → Sub9 → ассист → пиксель',label:'БАЕР, SUB9, АССИСТ, ПИКСЕЛЬ',placeholder:'minon, 7228, puzhuk, 1388935322813601',defaultField:'lbBuyerName',defaultKey:'buyer'},
+    buyers:{title:'Баер → Sub9 → ассист → пиксель',label:'БАЕР, SUB9, АССИСТ, ПИКСЕЛЬ',placeholder:'minon, 7238, puzhuk, 1388935322813601',defaultField:'lbBuyerName',defaultKey:'buyer'},
     pixels:{title:'Пиксели',label:'PIXEL / FBP',placeholder:'Вставь ID пикселя',defaultField:'lbDefaultPixel',defaultKey:'pixel'}
   };
   let activeLinkDictionaryKind='domains';
@@ -4719,7 +4719,21 @@
     linkBuilderOptions()[kind]=values.slice(0,500);
     return added;
   }
+  function reconcileSub9(previous,replacement){
+    const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
+    const key=value=>String(value||'').trim().toLowerCase();
+    const old=String(previous.sub9||'').trim();
+    const next=String(replacement?.sub9||'').trim();
+    if(key(defaults.buyer)===key(previous.buyer)&&(!defaults.sub9||String(defaults.sub9)===old)){
+      if(replacement)defaults.buyer=replacement.buyer;
+      defaults.sub9=next||buyerSub9Values(previous.buyer)[0]||'';
+    }
+    if(!options.buyers.some(pair=>String(pair.sub9)===old)&&String(defaults.sub9)!==old)
+      options.sub9=options.sub9.filter(value=>String(value)!==old);
+    if(next)rememberLinkBuilderValue('sub9',next);
+  }
   function saveLinkDictionary(){
+    if(['sub9','buyers'].includes(activeLinkDictionaryKind)&&!document.getElementById('storyBuilder').hidden)syncStoryBuyer(true);
     saveState(true);
     renderLinkBuilder();
   }
@@ -4753,11 +4767,13 @@
     const settings=linkBuilderSettings(),defaults=linkBuilderDefaults(),meta=LINK_DICTIONARY_META[kind];
     if(kind==='buyers'&&button.dataset.dictionaryAction==='save'){
       const row=button.closest('.lb-dictionary-item'),buyer=row.querySelector('[data-buyer-edit="buyer"]').value.trim(),sub9=row.querySelector('[data-buyer-edit="sub9"]').value.trim(),assistantTag=cleanAssistantTag(row.querySelector('[data-buyer-edit="assistantTag"]').value),pixel=row.querySelector('[data-buyer-edit="pixel"]').value.trim();
-      if(!buyer||!sub9){showToast('Укажи имя байера и SUB9');return;}
+      if(!buyer){showToast('Укажи имя баера');return;}
       if(values.some((pair,i)=>i!==index&&String(pair.buyer||'').trim().toLowerCase()===buyer.toLowerCase()&&String(pair.sub9||'').trim()===sub9)){showToast('Такая пара баер → SUB9 уже есть');return;}
-      values[index]={buyer,sub9,assistantTag,pixel};settings.options.buyers=values;
-      setBuyerAssistantTag(buyer,assistantTag);
-      setBuyerPixel(buyer,pixel);
+      const previous=values[index];
+      values[index]={buyer,sub9,assistantTag,pixel};
+      reconcileSub9(previous,values[index]);
+      if((previous.assistantTag||'')!==assistantTag)setBuyerAssistantTag(buyer,assistantTag);
+      if((previous.pixel||'')!==pixel)setBuyerPixel(buyer,pixel);
       saveLinkDictionary();showToast('Настройки баера сохранены');return;
     }
     if(button.dataset.dictionaryAction==='use'){
@@ -4774,7 +4790,16 @@
       saveLinkDictionary();showToast(meta.label+' подставлен в шаблон');return;
     }
     if(button.dataset.dictionaryAction==='delete'){
+      if(kind==='sub9'){
+        const bound=settings.options.buyers.filter(pair=>String(pair.sub9)===String(values[index]));
+        if(bound.length>1&&!confirm('Удалить sub9 '+values[index]+' у всех привязанных баеров: '+bound.map(pair=>pair.buyer).join(', ')+'?'))return;
+      }
       const removed=values.splice(index,1)[0];
+      if(kind==='buyers')reconcileSub9(removed);
+      if(kind==='sub9'){
+        for(const pair of settings.options.buyers)if(String(pair.sub9)===String(removed))pair.sub9='';
+        if(String(defaults.sub9)===String(removed))defaults.sub9='';
+      }
       if(defaults[meta.defaultKey]===removed)defaults[meta.defaultKey]='';
       settings.options[kind]=values;
       saveLinkDictionary();showToast('Значение удалено из справочника');return;
@@ -4787,6 +4812,7 @@
       const duplicate=values.some((item,itemIndex)=>itemIndex!==index&&String(item).toLowerCase()===value.toLowerCase());
       if(duplicate){showToast('Такое значение уже есть в справочнике');return;}
       values[index]=value;
+      if(kind==='sub9')for(const pair of settings.options.buyers)if(String(pair.sub9)===String(previous))pair.sub9=value;
       if(defaults[meta.defaultKey]===previous)defaults[meta.defaultKey]=value;
       settings.options[kind]=values;saveLinkDictionary();showToast('Значение обновлено');
     }
@@ -4800,7 +4826,7 @@
     const priorOptions=JSON.stringify(priorSettings?.settings?.options||null);
     (state.linkBuilders||[]).filter(entry=>entry.id!=='__link_builder_settings__').forEach(creative=>(creative.rows||[]).forEach(row=>{
       rememberLinkBuilderValue('domain',row.domain,row.platform);
-      rememberLinkBuilderValue('sub9',row.sub9);
+
     }));
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     const buyerName=String(defaults.buyer||window.activeWorkspace?.buyerName||window.activeWorkspace?.name||window.currentBuyerName||'minon').trim().toLowerCase();
@@ -4810,7 +4836,7 @@
       if(!/^\d{4}$/.test(String(creative.code||'').trim())){creative.code=newLinkBuilderCode();changed=true;}
       (creative.rows||[]).forEach(row=>{
         if(!row.buyer){row.buyer=row.bundleName||row.tail||defaults.buyer||'minon';changed=true;}
-        if(!isSkak(row.platform)&&!row.sub9&&defaults.sub9){row.sub9=defaults.sub9;changed=true;}
+
         const linkedPixel=buyerPixel(row.buyer);
         if(row.pixel==null&&linkedPixel){row.pixel=linkedPixel;changed=true;}
       });
@@ -4889,7 +4915,6 @@
     return {name,geos,values};
   }
   function saveLinkTemplateDefaults(values){
-    rememberBuyerPixel(linkBuilderDefaults());
     rememberBuyerPixel(values);
     linkBuilderSettings().defaults={...values};
     rememberLinkBuilderValue('domain',values.domain,values.platform);
@@ -4906,7 +4931,6 @@
       pixel:field('lbDefaultPixel',defaults.pixel).trim(),
       date:field('lbDefaultDate')||todayStr()
     };
-    rememberBuyerPixel(defaults);
     if(pixelChanged)rememberBuyerPixel(values,true);
     Object.assign(defaults,values);
     rememberLinkBuilderValue('domain',values.domain,values.platform);
@@ -5331,8 +5355,7 @@
     const pairs=linkBuilderOptions().buyers;
     const matches=pairs.filter(item=>item.buyer?.trim().toLowerCase()===values.buyer.toLowerCase());
     if(!replace&&matches.some(item=>String(item.pixel||'').trim()))return;
-    if(!matches.length)pairs.push({buyer:values.buyer,sub9:values.sub9,assistantTag:values.assistantTag,pixel:values.pixel});
-    else matches.forEach(item=>item.pixel=values.pixel);
+    matches.forEach(item=>item.pixel=values.pixel);
   }
   function syncStoryBuyer(reset){
     const buyer=document.getElementById('storyBuilderBuyer').value;
@@ -5418,12 +5441,11 @@
         document.getElementById('storyBuilder'+id).focus();return;
       }
       const creative={id:uid(),code:newLinkBuilderCode(),name,storyDocId:doc.id,dubDomain:field('storyBuilderDubDomain'),rows:pending.map(item=>({...makeLinkRow(item.title,values),storyVariationId:item.id})),updatedAt:Date.now()};
-      rememberBuyerPixel(linkBuilderDefaults());
       rememberBuyerPixel(values);
       const defaults=linkBuilderDefaults();Object.assign(defaults,values);
       rememberLinkBuilderValue('domain',values.domain,values.platform);rememberLinkBuilderValue('sub9',values.sub9);
       const buyers=linkBuilderOptions().buyers;
-      if(values.sub9&&!buyers.some(item=>item.buyer===values.buyer&&item.sub9===values.sub9))buyers.push({buyer:values.buyer,sub9:values.sub9,assistantTag:values.assistantTag,pixel:values.pixel});
+      if(!isSkak(values.platform)&&values.sub9&&!buyers.some(item=>item.buyer===values.buyer&&item.sub9===values.sub9))buyers.push({buyer:values.buyer,sub9:values.sub9,assistantTag:values.assistantTag,pixel:values.pixel});
       if(values.pixel&&!linkBuilderOptions().pixels.includes(values.pixel))linkBuilderOptions().pixels.unshift(values.pixel);
       linkBuilderSettings().dubDomain=creative.dubDomain;
       state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveState(true);
