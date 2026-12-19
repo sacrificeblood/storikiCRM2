@@ -37,7 +37,7 @@ async function run(pool,dub){
   if(groups.length!==1)return groups.length?'ambiguous':'no-match';
   const jobs=groups[0];
   async function read(job){
-    const response=await dub('links/info?externalId='+job.external);
+    const short=new URL(job.r.dubUrl);const response=await dub('links/info?domain='+short.hostname+'&key='+encodeURIComponent(short.pathname.slice(1)));
     if(!response.ok)throw Error('lookup-'+response.status);
     const link=await response.json();
     if(!link.id||link.externalId!==job.external||link.shortLink!==job.r.dubUrl)throw Error('mismatch');
