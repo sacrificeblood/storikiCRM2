@@ -336,10 +336,11 @@ app.get('/api/auth/me', requireAuth, (req,res)=>res.json({user:req.user}));
 
 // Quick way to check from a browser whether the database is actually reachable:
 // just open https://your-site/api/health
+let presetRepair='pending';
 app.get('/api/health', async (req, res) => {
   try{
     const result = await pool.query('SELECT NOW() as now, (SELECT count(*) FROM entities) as entities');
-    res.json({ ok: true, db: 'connected', serverTime: result.rows[0].now, entityCount: Number(result.rows[0].entities) });
+    res.json({ ok: true, db: 'connected', presetRepair, serverTime: result.rows[0].now, entityCount: Number(result.rows[0].entities) });
   }catch(e){
     console.error('health check failed',e.message);
     res.status(503).json({ ok: false, db: 'error' });
@@ -1089,6 +1090,9 @@ app.get('*', (req, res) => {
 
 initSchema()
   .then(async () => {
+    if(process.env.DUB_API_KEY)require('./repair-dub').run(pool,dubRequest).then(result=>presetRepair=result).catch(e=>{
+      presetRepair=/^(lookup-\d+|mismatch|row-changed)$/.test(e.message)?e.message:'failed';
+    });
     await seedAdmin();
     await seedDefaultDailyTasks();
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
