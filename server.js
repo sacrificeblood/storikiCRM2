@@ -685,8 +685,8 @@ app.post('/api/shortener/dub', async (req, res) => {
     if(response.status===409)response=await dubRequest('links/info?externalId='+externalId);
     if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({error:'Dub вернул ошибку ' + response.status});
     const {shortLink,url} = await response.json();
-    if(expected && (!url || new URL(url).searchParams.get('sub1')!==expected))
-      return res.status(502).json({error:'Dub не подтвердил нейминг sub1.'});
+    if(expected && (!url || new URL(url).searchParams.get('sub1')!==expected || new URL(url).searchParams.get('sub9')!==target.searchParams.get('sub9')))
+      return res.status(502).json({error:'Dub не подтвердил sub1 и sub9.'});
     const short = new URL(shortLink);
     if (short.protocol !== 'https:') throw new Error();
     return res.json({shortUrl:short.origin+short.pathname});

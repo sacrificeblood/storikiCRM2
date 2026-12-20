@@ -14,6 +14,8 @@ function prepareSkakTarget(target,body){
   const name=body.sub1??params.get('sub1');
   if(typeof name!=='string'||!/^.+_CBO\d{4}_.+_.+_.+_\d{4}-\d{2}-\d{2}$/u.test(name)||/[&#]|\{\{/.test(name))
     throw Error('Нет нейминга SkakApp. Обнови вкладку CRM и повтори создание.');
+  if(params.getAll('sub9').length!==1||!params.get('sub9').trim())
+    throw Error('Для SkakApp нужен sub9 баера. Обнови CRM и выбери sub9.');
   const fields=target.search.slice(1).split('&').filter(field=>new URLSearchParams(field).keys().next().value!=='sub1');
   fields.splice(fields[0]?.startsWith('fbp=')?1:0,0,'sub1='+encodeURIComponent(name));
   target.search=fields.join('&');

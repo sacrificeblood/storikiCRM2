@@ -4505,13 +4505,11 @@
     const domains=linkBuilderOptions()[domainKey(platform)];
     const defaults=linkBuilderDefaults();
     if(reset)input.value=formDomain(platform,defaults);
-    const label=document.getElementById(story?'storyBuilderSub9':'lbDefaultSub9').closest('label');
-    label.style.setProperty('display',skak?'none':'','important');
     if(story){
       document.getElementById('storyBuilderDomains').replaceChildren(...domains.map(d=>new Option(d,d)));
     }else{
       closeBuilderDomainMenu();
-      document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(skak?' · fbp обязателен':'');
+      document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(skak?' · fbp и sub9 обязательны':'');
       const pixel=document.getElementById('lbDefaultPixel');
       pixel.required=skak;
       if(pixel.options.length)pixel.options[0].textContent=skak?'Выбери пиксель':'Без пикселя';
@@ -4650,7 +4648,12 @@
     if(isSkak(row.platform)){
       const pixel=String(row.pixel||'').trim();
       if(!/^\d+$/.test(pixel))return '';
-      return ['fbp='+pixel,...parts,'sub7={{campaign.id}}','sub8={{adset.id}}'].join('&');
+      const fields=['fbp='+pixel,...parts,'sub7={{campaign.id}}','sub8={{adset.id}}'];
+      const sub9=String(row.sub9??'').trim();
+      // Keep already issued Dub destinations readable without rewriting their targets.
+      if(!sub9)return row.dubUrl&&row.dubTarget?fields.join('&'):'';
+      fields.push('sub9='+encodeURIComponent(sub9));
+      return fields.join('&');
     }
     if(String(row.sub9||'').trim())parts.push('sub9='+String(row.sub9).trim());
     if(String(row.pixel||'').trim())parts.push('fbp='+String(row.pixel).trim());
@@ -4675,7 +4678,7 @@
     return defaults.buyer||pairs.find(item=>item.pixel)?.buyer||pairs[0]?.buyer||'';
   }
   function makeLinkRow(geo,values){
-    return {id:uid(),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||presetBuyer(),assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:isSkak(values.platform)?'':values.sub9||'',date:values.date||todayStr()};
+    return {id:uid(),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||presetBuyer(),assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:values.sub9||buyerProfile(values.buyer).sub9||'',date:values.date||todayStr()};
   }
   function linkBuilderRowHtml(creative,row){
     const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
@@ -4686,7 +4689,7 @@
       '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
       '<td><input list="'+(isSkak(row.platform)?'lbSkakDomains':'lbDomains')+'" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
       '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="Баер" aria-label="Баер"></td>'+
-      (isSkak(row.platform)?'<td>—</td>':'<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>')+
+      '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
       dubButton+(row.dubUrl&&isSkak(row.platform)&&row.dubTarget?.includes('sub1={{campaign.name}}')?' <button type="button" class="btn btn-ghost" data-link-action="legacy-dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'">Копировать старую Dub</button>':'')+(dubUrl?' <code>'+escapeHtml(cleanDubLink(dubUrl))+'</code>':'')+
       '<details class="lb-row-details"><summary>Настройки URL</summary><div class="lb-details-grid">'+
@@ -4960,7 +4963,7 @@
     if(!values.buyer){showToast('Выбери баера в справочнике');return null;}
     if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain')?.focus();return null;}
     if(isSkak(values.platform)&&!/^\d+$/.test(values.pixel)){showToast('Выбери числовой пиксель SkakApp');return null;}
-    if(!isSkak(values.platform)&&!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9')?.focus();return null;}
+    if(!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9')?.focus();return null;}
     return {name,geos,values};
   }
   function saveLinkTemplateDefaults(values){
@@ -5116,7 +5119,7 @@
     if(['domain','sub9'].includes(input.dataset.linkField))rememberLinkBuilderValue(input.dataset.linkField,row[input.dataset.linkField],row.platform);
     if(input.dataset.linkField==='buyer'){
       const values=buyerSub9Values(row.buyer);
-      if(!isSkak(row.platform)&&values.length&&!values.includes(row.sub9))row.sub9=values[0];
+      if(values.length&&!values.includes(row.sub9))row.sub9=values[0];
       row.assistantTag=buyerAssistantTag(row.buyer);
       row.pixel=buyerPixel(row.buyer);
     }
@@ -5493,8 +5496,8 @@
     if(pending.length){
       const buyer=field('storyBuilderBuyer');
       const values={platform:platformOf('storyBuilder'),domain:field('storyBuilderDomain'),buyer,sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(buyer)};
-      if(!name||!values.domain||!buyer||(!isSkak(values.platform)&&!values.sub9)||!/^\d+$/.test(values.pixel)){
-        const [id,hint]=!name?['Name','название крео']:!values.domain?['Domain','домен ссылки']:!buyer?['Buyer','баера']:!isSkak(values.platform)&&!values.sub9?['Sub9','sub9']:['Pixel','числовой ID пикселя'];
+      if(!name||!values.domain||!buyer||(!values.sub9)||!/^\d+$/.test(values.pixel)){
+        const [id,hint]=!name?['Name','название крео']:!values.domain?['Domain','домен ссылки']:!buyer?['Buyer','баера']:!values.sub9?['Sub9','sub9']:['Pixel','числовой ID пикселя'];
         message.textContent='Укажи '+hint+'.';
         document.getElementById('storyBuilder'+id).focus();return;
       }
@@ -5503,7 +5506,7 @@
       const defaults=linkBuilderDefaults();Object.assign(defaults,values);
       rememberLinkBuilderValue('domain',values.domain,values.platform);rememberLinkBuilderValue('sub9',values.sub9);
       const buyers=linkBuilderOptions().buyers;
-      if(!isSkak(values.platform)&&values.sub9&&!buyers.some(item=>item.buyer===values.buyer&&item.sub9===values.sub9))buyers.push({buyer:values.buyer,sub9:values.sub9,assistantTag:values.assistantTag,pixel:values.pixel});
+      if(values.sub9&&!buyers.some(item=>item.buyer===values.buyer&&item.sub9===values.sub9))buyers.push({buyer:values.buyer,sub9:values.sub9,assistantTag:values.assistantTag,pixel:values.pixel});
       if(values.pixel&&!linkBuilderOptions().pixels.includes(values.pixel))linkBuilderOptions().pixels.unshift(values.pixel);
       linkBuilderSettings().dubDomain=creative.dubDomain;
       state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveState(true);
