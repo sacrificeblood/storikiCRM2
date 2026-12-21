@@ -1531,7 +1531,7 @@
               <div class="story-toolbar"><button class="btn btn-fan" id="visualChoose" type="button">+ Фото или видео</button><button class="btn btn-ghost" id="visualLink" type="button">+ Ссылка на оригинал</button></div>
               <p id="visualStatus" role="status"></p><div id="visualList"></div>
             </dialog>
-            <div class="story-toolbar"><button class="btn btn-ghost" id="showVisuals" type="button">Визуалы</button><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть ссылки во все вариации</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
+            <div class="story-toolbar"><button class="btn btn-ghost" id="showVisuals" type="button">Визуалы</button><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть ссылки во все вариации</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="shareText" type="button">Скопировать ссылку на текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
             <div id="creativeTextEditor" class="document-editor"></div>
             <dialog id="variationDialog" class="crm-dialog">
               <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
@@ -1589,10 +1589,10 @@
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
-      <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
-<script src="team-library.js?v=4"></script>
+      <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
+<script src="team-library.js?v=5"></script>
 <script src="visuals.js?v=1"></script>
-<script src="app.js?v=64"></script>
-<script src="storage-shim.js?v=26"></script>
+<script src="app.js?v=65"></script>
+<script src="storage-shim.js?v=27"></script>
 </body>
 </html>

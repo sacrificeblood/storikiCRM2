@@ -12,7 +12,51 @@
     if(className)element.className=className;
     return element;
   }
+  window.copyTextLink=async(button,id)=>{
+    const url=location.origin+'/#text='+encodeURIComponent(id);
+    const label=button.textContent;
+    button.disabled=true;
+    try{
+      await navigator.clipboard.writeText(url);
+      button.textContent='Ссылка скопирована';
+    }catch{
+      prompt('Скопируй ссылку на текст',url);
+    }finally{
+      setTimeout(()=>{button.textContent=label;button.disabled=false;},1500);
+    }
+  };
+  const share=get('shareDatabaseText');
+  reader.addEventListener('close',()=>{
+    if(location.hash.startsWith('#text='))history.replaceState(null,'',location.pathname+location.search);
+  });
+  async function openSharedText(){
+    const hash=location.hash;
+    if(!hash.startsWith('#text='))return;
+    const id=new URLSearchParams(hash.slice(1)).get('text');
+    try{
+      if(!id)throw Error();
+      const response=await fetch('/api/creative-text-library?document='+encodeURIComponent(id));
+      if(response.status===401)return location.replace('/login'+hash);
+      if(!response.ok)throw Error();
+      const doc=(await response.json()).documents.find(item=>item.id===id);
+      if(location.hash!==hash)return;
+      if(!doc)throw Error();
+      openDocument(doc);
+    }catch{
+      if(location.hash!==hash)return;
+      share.hidden=true;
+      get('databaseDocumentTitle').textContent='Текст недоступен';
+      get('databaseDocumentBody').textContent='Проверь ссылку и доступ к файлу или обнови страницу.';
+      reader.showModal();
+    }
+  }
+  window.initSharedText=()=>{
+    window.addEventListener('hashchange',()=>location.hash.startsWith('#text=')?openSharedText():reader.close());
+    openSharedText();
+  };
   function openDocument(doc){
+    share.hidden=false;
+    share.onclick=()=>window.copyTextLink(share,doc.id);
     get('databaseDocumentTitle').textContent=doc.title+' · '+doc.author;
     const cards=doc.variations.map(variation=>{
       const card=document.createElement('section');

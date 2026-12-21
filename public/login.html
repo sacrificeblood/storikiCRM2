@@ -33,11 +33,11 @@
     <div class="foot">Доступ выдаёт администратор.</div>
   </main>
   <script>
-    fetch('/api/auth/me',{credentials:'include'}).then(r=>{if(r.ok)location.replace(new URLSearchParams(location.search).get('next')==='spy'?'/spy.html':'/');});
+    fetch('/api/auth/me',{credentials:'include'}).then(r=>{if(r.ok)location.replace(new URLSearchParams(location.search).get('next')==='spy'?'/spy.html':'/'+(location.hash.startsWith('#text=')?location.hash:''));});
     document.getElementById('loginForm').addEventListener('submit',async e=>{
       e.preventDefault(); const email=document.getElementById('email').value.trim(), password=document.getElementById('password').value;
       const button=document.getElementById('submit'), error=document.getElementById('error'); error.textContent=''; button.disabled=true; button.textContent='Входим…';
-      try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({email,password})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Не удалось войти');location.replace(new URLSearchParams(location.search).get('next')==='spy'?'/spy.html':'/');}catch(err){error.textContent=err.message;button.disabled=false;button.textContent='Войти';}
+      try{const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({email,password})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Не удалось войти');location.replace(new URLSearchParams(location.search).get('next')==='spy'?'/spy.html':'/'+(location.hash.startsWith('#text=')?location.hash:''));}catch(err){error.textContent=err.message;button.disabled=false;button.textContent='Войти';}
     });
   </script>
 </body>

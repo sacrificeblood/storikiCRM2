@@ -5245,6 +5245,9 @@
     const docTitle=document.getElementById('creativeTextDocTitle');
     docTitle.value=doc ? (doc.title||'Без названия') : '';
     docTitle.disabled=!doc;
+    const share=document.getElementById('shareText');
+    share.hidden=!doc||!['buyer','assistant'].includes(window.currentUser?.role);
+    share.onclick=()=>window.copyTextLink(share,'private:'+window.currentUser.id+':creativeTextDoc:'+doc.id);
     document.getElementById('showVisuals').textContent='Визуалы · '+(doc?.visuals?.length||0);
     document.getElementById('deleteCreativeTextDocBtn').disabled=!doc;
     document.getElementById('addCreativeTextVariationBtn').disabled=!doc;

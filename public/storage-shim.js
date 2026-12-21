@@ -105,7 +105,7 @@
   async function startAuthenticatedBoard(){
     try{
       const res=await fetch('/api/auth/me',{credentials:'include'});
-      if(!res.ok) return location.replace('/login');
+      if(!res.ok) return location.replace('/login'+(location.hash.startsWith('#text=')?location.hash:''));
       const {user}=await res.json();
       window.currentUser=user;
       document.getElementById("profileLabel").textContent=user.name||user.email;
@@ -139,11 +139,12 @@
       document.getElementById('peopleBtn').addEventListener('click',()=>location.href='/people.html');
       document.getElementById('activityBtn').addEventListener('click',()=>location.href='/activity.html');
       document.getElementById('logoutBtn').addEventListener('click',async()=>{
-        await fetch('/api/auth/logout',{method:'POST',credentials:'include'}); location.replace('/login');
+        await fetch('/api/auth/logout',{method:'POST',credentials:'include'}); location.replace('/login'+(location.hash.startsWith('#text=')?location.hash:''));
       });
       document.body.dataset.authReady='true';
       window.__startBoard();
-    }catch(e){ location.replace('/login'); }
+      window.initSharedText();
+    }catch(e){ location.replace('/login'+(location.hash.startsWith('#text=')?location.hash:'')); }
   }
   startAuthenticatedBoard();
 })();
