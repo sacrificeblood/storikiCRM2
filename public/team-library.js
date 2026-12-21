@@ -13,7 +13,7 @@
     return element;
   }
   function openDocument(doc){
-    get('databaseDocumentTitle').textContent=doc.title;
+    get('databaseDocumentTitle').textContent=doc.title+' · '+doc.author;
     const cards=doc.variations.map(variation=>{
       const card=document.createElement('section');
       const heading=node('h4',variation.title+(variation.archived?' · В архиве':''));
@@ -33,6 +33,34 @@
     if(!cards.length)get('databaseDocumentBody').textContent='Вариаций пока нет.';
     reader.showModal();
   }
+  window.renderAssistantFiles=files=>{
+    const panel=get('assistantFiles');
+    panel.hidden=!files.length;
+    panel.replaceChildren();
+    if(!files.length)return;
+    panel.append(node('h3','Тексты ассистента · Только чтение'));
+    const table=document.createElement('table');
+    table.className='record-table';
+    const body=table.createTBody();
+    for(const file of files){
+      const row=body.insertRow();
+      const link=node('button',file.title,'record-link');
+      link.type='button';
+      link.onclick=async()=>{
+        link.disabled=true;
+        try{
+          const response=await fetch('/api/creative-text-library?document='+encodeURIComponent(file.id));
+          const doc=(await response.json()).documents[0];
+          if(!doc||doc.archived)throw Error();
+          openDocument(doc);
+        }catch{alert('Не удалось открыть файл. Обнови страницу.');}
+        finally{link.disabled=false;}
+      };
+      row.insertCell().append(link);
+      row.insertCell().append(node('strong',file.author));
+    }
+    panel.append(table);
+  };
   function render(){
     const query=search.value.trim().toLocaleLowerCase();
     const filtered=documents.filter(doc=>(!author.value||doc.authorId===author.value)&&(!query||doc.search.includes(query)));

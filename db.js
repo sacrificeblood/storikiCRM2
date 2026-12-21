@@ -195,6 +195,7 @@ async function initSchema(){
     FROM entities e WHERE e.type='creativeTextDoc' AND e.workspace_id LIKE 'private:%'
     ON CONFLICT (id) DO NOTHING
   `);
+  await require('./transfer-stork').migrate(pool);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (
       token_hash TEXT PRIMARY KEY,

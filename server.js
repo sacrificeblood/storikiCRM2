@@ -713,7 +713,19 @@ app.get('/api/entities', async (req, res) => {
       WHERE (workspace_id=$1 AND type NOT IN ('linkBuilder','creativeTextDoc'))
          OR (workspace_id=$2 AND type='creativeTextDoc') OR (workspace_id=$3 AND type='linkBuilder')`,
       [workspaceFor(req),privateWorkspaceFor(req),linkWorkspace(req)]);
-    res.json({ linkScope:linkWorkspace(req), entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
+    let assistantFiles=[];
+    if(['buyer','admin'].includes(req.user.role)){
+      const team=await pool.query(`
+        SELECT e.id,e.data->>'title' AS title,u.display_name AS author
+        FROM crm_canvases c JOIN canvas_access a ON a.canvas_id=c.id
+        JOIN users u ON u.id=a.user_id AND u.workspace_id=c.owner_id
+        JOIN entities e ON e.workspace_id='private:'||u.id AND e.type='creativeTextDoc'
+        WHERE c.id=$1 AND c.dedicated AND u.active AND u.role='assistant'
+          AND (c.owner_id=$2 OR $3='admin') ORDER BY e.created_at DESC`,
+        [workspaceFor(req),req.user.id,req.user.role]);
+      assistantFiles=team.rows.map(file=>({...file,author:textAuthor(file.author,'assistant')}));
+    }
+    res.json({ assistantFiles, linkScope:linkWorkspace(req), entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
   }catch(e){
     console.error(e);
     res.status(500).json({ error: 'DB error: ' + e.message });
@@ -734,18 +746,26 @@ app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
   }catch(error){console.error('creative text archive failed',error);res.status(500).json({error:'Не удалось загрузить архив текстов'});}
 });
 
+function textAuthor(name,role){
+  return role==='assistant'&&name?.trim().toLowerCase()==='stork'?'Лансер Сторк (stork)':name;
+}
+
 // The team library exposes document text only. Personal presets and links stay in their owner's workspace.
 app.get('/api/creative-text-library', async (req,res)=>{
   try{
     const result=await pool.query(`
       SELECT a.id,a.owner_id,a.data,a.created_at,a.deleted_at,u.display_name AS author,u.role
       FROM creative_text_archive a JOIN users u ON a.owner_id=u.id
-      WHERE u.role IN ('buyer','assistant')
+      WHERE u.role IN ('buyer','assistant') AND ($1::text IS NULL OR a.id=$1)
       ORDER BY a.created_at DESC,a.id
-    `);
+    `,[req.query.document||null]);
+    if(req.query.summary==='1')return res.json(result.rows.map(row=>({
+      title:row.data.title,author:textAuthor(row.author,row.role),count:row.data.variations?.length,
+      created:row.data.createdAt,archived:!!row.deleted_at
+    })));
     res.json({documents:result.rows.map(row=>({
       id:row.id,title:row.data?.title||'Без названия',
-      authorId:row.owner_id,author:row.author,role:row.role,createdAt:row.data?.createdAt||row.created_at,
+      authorId:row.owner_id,author:textAuthor(row.author,row.role),role:row.role,createdAt:row.data?.createdAt||row.created_at,
       archived:!!row.deleted_at,
       variations:(Array.isArray(row.data?.variations)?row.data.variations:[]).map(item=>({
         title:item.title||'Вариация',content:item.content||'',archived:!!item.archivedAt
@@ -879,6 +899,10 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     }
 
     const storageId=existing?.id || physicalId;
+    if(type==='creativeTextDoc'&&!existing){
+      const moved=await pool.query("SELECT 1 FROM app_migrations WHERE key='transferred:'||$1",[storageId]);
+      if(moved.rowCount)return res.status(409).json({error:'Файл перенесён другому автору. Обнови страницу.'});
+    }
     await pool.query(
       `INSERT INTO entities (id, type, data, workspace_id, updated_at) VALUES ($1,$2,$3,$4, now())
        ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, workspace_id=$4, updated_at=now()`,

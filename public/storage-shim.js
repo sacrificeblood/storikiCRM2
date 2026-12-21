@@ -19,6 +19,7 @@
       if(!res.ok) throw await responseError(res,'Не удалось загрузить данные');
       const data = await res.json();
       if(linkScope===undefined)linkScope=data.linkScope;
+      window.renderAssistantFiles(data.assistantFiles||[]);
       return data.entities || [];
     },
     async saveEntity(type, id, data){
@@ -117,7 +118,7 @@
       window.activeWorkspace=explicitCanvas&&available.some(x=>x.id===explicitCanvas)?explicitCanvas:defaultCanvas;
       localStorage.setItem('minon-active-canvas',window.activeWorkspace);
       const current=available.find(x=>x.id===window.activeWorkspace);
-      document.getElementById('textAuthorInfo').textContent='Автор · '+user.name+
+      document.getElementById('textAuthorInfo').textContent='Автор · '+(user.role==='assistant'&&user.name?.toLowerCase()==='stork'?'Лансер Сторк (stork)':user.name)+
         (user.role==='assistant'?'   /   Баер · '+(current?.owner_name||'нет полотна'):'');
       if(user.role==='admin'||available.length>1||user.role==='assistant'&&current){
         const select=document.getElementById('workspaceSwitcher'); select.style.display='inline-block';

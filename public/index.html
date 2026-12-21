@@ -1506,6 +1506,7 @@
     <div id="creativeTextsView" style="display:none;">
       <section id="creativeTextLibrary" class="creative-text-library">
         <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p id="textAuthorInfo">Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
+        <section id="assistantFiles" hidden></section>
         <div class="creative-text-create-file"><input id="newCreativeTextDocName" placeholder="Название нового файла, например BG"><button class="btn btn-fan" id="addCreativeTextDocBtn" type="button">+ Создать файл</button></div>
         <label class="bulk-variations">Названия вариаций <input id="initialVariations" placeholder="PL, BG, NL" autocomplete="off"></label><div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
         <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
@@ -1564,7 +1565,7 @@
       <p id="databaseStatus" role="status"></p>
       <div class="record-scroll"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Автор</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="databaseRows"></tbody></table></div>
       <footer class="record-pagination"><button class="btn btn-ghost" id="databasePrev" type="button">Назад</button><span id="databasePage"></span><button class="btn btn-ghost" id="databaseNext" type="button">Далее</button></footer>
-      <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
+
     </section>
     <div id="metaReportView" class="module-page" style="display:none;">
       <section class="meta-report-shell">
@@ -1588,9 +1589,10 @@
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
-<script src="team-library.js?v=3"></script>
+      <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
+<script src="team-library.js?v=4"></script>
 <script src="visuals.js?v=1"></script>
 <script src="app.js?v=64"></script>
-<script src="storage-shim.js?v=25"></script>
+<script src="storage-shim.js?v=26"></script>
 </body>
 </html>
