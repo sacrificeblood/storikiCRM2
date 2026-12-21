@@ -18,16 +18,16 @@ test('Buyer and assigned assistant share link IDs only, independently of canvas'
   assert.equal(scope.entityWorkspaceFor(assistant,'task'),'b');
   assert.equal(scope.linkWorkspace({...assistant,assignedBuyer:null}),null);
 });
-test('SkakApp preserves raw Meta macros and legacy links keep their original sub1 and sub9',()=>{
+test('Retired links are not generated and active templates keep their parameters',()=>{
   const scope={cleanAssistantTag:()=>'',buyerAssistantTag:()=>'',linkBuilderCode:()=>1234};
-  vm.runInNewContext(snippet('public/app.js','const isSkak=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText')+';this.key=domainKey',scope);
+  vm.runInNewContext(snippet('public/app.js','const supportedPlatform=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText')+';this.key=domainKey',scope);
   const row={buyer:'joe',geo:'NL',date:'2026-12-19',domain:'example.test/',pixel:'123456',sub9:'987'};
   const url=()=>scope.linkBuilderUrl({name:'demo'},row);
   assert.equal(scope.key(row.platform),'domains');
   assert.match(url(),/sub1=NL_CBO1234_demo_nl_joe_2026-12-19&.*&sub9=987&fbp=123456$/);
   row.platform='SkakApp';
-  assert.equal(scope.key(row.platform),'skakDomains');
-  assert.equal(url(),'https://example.test/?fbp=123456&sub1=NL_CBO1234_demo_nl_joe_2026-12-19&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}&sub9=987');
+  assert.equal(url(),'');
+  row.platform='7kWTF';
   scope.cleanAssistantTag=tag=>tag;
   row.assistantTag='helper';
   assert.match(url(),/sub1=NL_CBO1234_demo_nl_joe_helper_2026-12-19&/);
@@ -51,29 +51,24 @@ test('Minon preset update retains pixel, assistant and shared sub9 assignments',
 test('Each story GEO allows one link per platform, including legacy and pending rows',()=>{
   const doc={id:'story',variations:[{id:'v'}]};
   const rows=['NL','DE','SI'].map(geo=>({geo,id:geo,dubTarget:'target',dubUrl:'https://go.test/'+geo}));
-  const ctx={state:{linkBuilders:[{storyDocId:doc.id,rows}]},isSkak:v=>v==='SkakApp',linkBuilderUrl:()=> 'target',cleanDubLink:url=>url};
+  const ctx={state:{linkBuilders:[{storyDocId:doc.id,rows}]},supportedPlatform:v=>!v||v==='7kWTF'||v==='LinkiGroup',linkBuilderUrl:()=> 'target',cleanDubLink:url=>url};
   vm.runInNewContext(snippet('public/app.js','function storyGeo(','function storyMacro('),ctx);
   assert.equal(ctx.storyIndex(doc,'SkakApp').size,0);
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').size,3);
   rows.push({id:'s',platform:'SkakApp',geo:'nl'});
-  assert.equal(ctx.storyIndex(doc,'SkakApp').get('NL').id,'s');
+  assert.equal(ctx.storyIndex(doc,'SkakApp').has('NL'),false);
   assert.equal(ctx.storyIndex(doc,'7kWTF').size,0);
   rows.push({id:'seven',platform:'7kWTF',geo:'NL'});
   assert.equal(ctx.storyIndex(doc,'7kWTF').get('NL').id,'seven');
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').get('NL').id,'NL');
   assert.equal(ctx.storyIndex(doc,'SkakApp').has('DE'),false);
 });
-test('SkakApp sends the LinkiGroup name even with a stale campaign macro',()=>{
-  const prepare=require('../skak-target');
-  const target=new URL('https://example.test/?fbp=123&sub1={{campaign.name}}&sub2={{adset.name}}&sub7={{campaign.id}}&sub8={{adset.id}}');
+test('Retired platform is absent in both forms and rejected before Dub',()=>{
+  assert.doesNotMatch(fs.readFileSync('public/index.html','utf8'),/skak/i);
+  const prepare=require('../link-target');
+  const target=new URL('https://example.test/?fbp=123&sub1=test&sub7=x&sub8=y&sub9=987');
+  assert.throws(()=>prepare(target,{platform:'SkakApp'}),/недоступна/);
   assert.throws(()=>prepare(target,{referenceId:'old'}),/Обнови/);
-  const sub1='NL_CBO4072_devochka_nl_minon_2026-12-18';
-  assert.throws(()=>prepare(target,{platform:'SkakApp',sub1}),/sub9/);
-  target.search+='&sub9=7238';
-  assert.equal(prepare(target,{platform:'SkakApp',sub1}),sub1);
-  assert.equal(target.search,'?fbp=123&sub1='+sub1+'&sub2={{adset.name}}&sub7={{campaign.id}}&sub8={{adset.id}}&sub9=7238');
-  assert.equal(prepare(target,{referenceId:'old'}),sub1);
-  assert.deepEqual(target.searchParams.getAll('sub1'),[sub1]);
 });
 test('Auto-fill only the first macro once per variation, even after reload',()=>{
   const ctx={activeTextDoc:()=>null,isDefaultText:item=>item.isDefault,savedStoryLinks:()=>[{geo:'NL',url:'https://go.test/old'}],storyGeo:v=>v.toUpperCase()};
@@ -95,12 +90,12 @@ test('Auto-fill only the first macro once per variation, even after reload',()=>
 test('LinkiGroup routing takes precedence over a stale SkakApp preset',()=>{
   const options={domains:['https://linki.test/'],skakDomains:['https://lucknrf.live/','skak.test']};
   const ctx={URL,linkBuilderOptions:()=>options};
-  vm.runInNewContext(snippet('public/app.js','function domainHost(','  function alignDomain(')+snippet('public/app.js','const isSkak=', 'const platformOf='),ctx);
+  vm.runInNewContext(snippet('public/app.js','function domainHost(','  function alignDomain(')+snippet('public/app.js','const supportedPlatform=', 'const platformOf='),ctx);
   assert.equal(ctx.knownPlatform('https://LUCKNRF.live/',options),'LinkiGroup');
   assert.equal(ctx.knownPlatform('linki.test',options),'LinkiGroup');
-  assert.equal(ctx.knownPlatform('https://skak.test/',options),'SkakApp');
+  assert.equal(ctx.knownPlatform('https://skak.test/',options),'');
   assert.equal(ctx.formPlatform(),'LinkiGroup');
-  const prepare=require('../skak-target');
+  const prepare=require('../link-target');
   const url=new URL('https://lucknrf.live/?sub1=BG_CBO2091_morg_bg_deo_lancer_2026-12-19&sub7={{campaign.id}}&sub8={{adset.id}}');
   assert.throws(()=>prepare(url,{platform:'SkakApp'}),/sub9/);
   url.searchParams.delete('sub7');url.searchParams.delete('sub8');url.searchParams.set('sub9','7909');
@@ -108,12 +103,12 @@ test('LinkiGroup routing takes precedence over a stale SkakApp preset',()=>{
 });
 test('7kWTF uses pixelId, generated sub1 and buyer sub9, preserving Meta macros',()=>{
   const ctx={cleanAssistantTag:x=>x,buyerAssistantTag:()=>'',linkBuilderCode:()=>8285};
-  vm.runInNewContext(snippet('public/app.js','const isSkak=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText'),ctx);
+  vm.runInNewContext(snippet('public/app.js','const supportedPlatform=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText'),ctx);
   const row={geo:'NL',platform:'7kWTF',pixel:'123456',sub9:'7238',date:'2026-12-19',buyer:'minon'};
   const params=ctx.linkBuilderParams({name:'devochka'},row);
   const sub1='NL_CBO8285_devochka_nl_minon_2026-12-19';
   assert.equal(params,'pixelId=123456&sub1='+sub1+'&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}&sub9=7238');
   const target=new URL('https://example.test/?'+params);
-  assert.equal(require('../skak-target')(target,{platform:row.platform,sub1}),sub1);
+  assert.equal(require('../link-target')(target,{platform:row.platform,sub1}),sub1);
   assert.equal(target.search,'?'+params);
 });

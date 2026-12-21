@@ -3,7 +3,7 @@ const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
 const { pool, initSchema } = require('./db');
-const prepareSkakTarget=require('./skak-target');
+const prepareLinkTarget=require('./link-target');
 
 const visuals=require('./visual-storage');
 const app = express();
@@ -680,7 +680,7 @@ app.post('/api/shortener/dub', async (req, res) => {
     const referenceId=String(req.body.referenceId||'');
     if(referenceId && !/^[a-zA-Z0-9_-]{1,100}$/.test(referenceId))return res.status(400).json({error:'Некорректный ID ссылки'});
     let expected;
-    try{expected=prepareSkakTarget(target,req.body);}
+    try{expected=prepareLinkTarget(target,req.body);}
     catch(error){return res.status(422).json({error:error.message});}
     const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
     let response=await dubRequest('links',{method:'POST',body:JSON.stringify({url:target.href,domain,externalId})});
