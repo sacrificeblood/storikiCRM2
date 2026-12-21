@@ -1121,7 +1121,14 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=7">
 
-</head>
+<style>
+#visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
+#visuals::backdrop{background:#0009}
+#visuals .story-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+#visualList section{padding:12px 0;border-top:1px solid var(--ui-border);overflow-wrap:anywhere}
+#visualList :is(img,video){display:block;max-width:100%;max-height:45vh;margin:12px auto}
+#visuals p{font-size:13px;line-height:1.5}
+</style></head>
 <body>
 <div id="app" class="crm-frame">
   <header class="crm-sidebar">
@@ -1432,7 +1439,7 @@
           <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Байер · Sub9 · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
           <div class="lb-dictionary-content">
             <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
-              <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены LinkiGroup</button><button type="button" role="tab" data-dictionary-kind="skakDomains">Домены SkakApp</button>
+              <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены LinkiGroup</button><button type="button" role="tab" data-dictionary-kind="skakDomains">Домены SkakApp</button><button type="button" role="tab" data-dictionary-kind="sevenDomains">Домены 7kWTF</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="buyers">Байер → Sub9</button><button type="button" role="tab" aria-selected="false" data-dictionary-kind="pixels">Пиксели</button>
               <button type="button" role="tab" aria-selected="false" data-dictionary-kind="sub9">Sub9</button>
             </div>
@@ -1449,7 +1456,7 @@
         <section class="lb-template-card">
           <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Создать крео и ссылки</h3><p>Укажи нейминг и GEO. Готовые ссылки можно подтянуть в текст позже.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
           <div class="lb-template-grid">
-            <label class="lb-template-choice">Платформа<select id="lbPlatform"><option>LinkiGroup</option><option>SkakApp</option></select></label>
+            <label class="lb-template-choice">Платформа<select id="lbPlatform"><option>LinkiGroup</option><option>SkakApp</option><option>7kWTF</option></select></label>
             <label class="lb-template-variation">Нейминг крео<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
             <label>Сторик и вариация<select id="lbStory"></select></label>
             <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
@@ -1516,7 +1523,14 @@
             <nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav>
           </aside>
           <article class="document-paper">
-            <div class="story-toolbar"><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть ссылки во все вариации</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
+            <dialog id="visuals" class="crm-dialog" aria-labelledby="visualTitle">
+              <div class="story-toolbar"><strong id="visualTitle">Визуалы файла</strong><button type="button" class="btn btn-ghost" id="closeVisuals">Закрыть</button></div>
+              <p id="visualMode"></p>
+              <input id="visualFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" multiple hidden>
+              <div class="story-toolbar"><button class="btn btn-fan" id="visualChoose" type="button">+ Фото или видео</button><button class="btn btn-ghost" id="visualLink" type="button">+ Ссылка на оригинал</button></div>
+              <p id="visualStatus" role="status"></p><div id="visualList"></div>
+            </dialog>
+            <div class="story-toolbar"><button class="btn btn-ghost" id="showVisuals" type="button">Визуалы</button><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть ссылки во все вариации</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
             <div id="creativeTextEditor" class="document-editor"></div>
             <dialog id="variationDialog" class="crm-dialog">
               <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
@@ -1527,7 +1541,7 @@
             </dialog>
           <dialog id="storyLinksDrawer"><div class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></div><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
-            <label>Платформа<select id="storyBuilderPlatform"><option>LinkiGroup</option><option>SkakApp</option></select></label>
+            <label>Платформа<select id="storyBuilderPlatform"><option>LinkiGroup</option><option>SkakApp</option><option>7kWTF</option></select></label>
             <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
             <label>GEO из вариаций<input id="storyBuilderGeos" readonly></label>
             <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="Баер"></label><datalist id="storyBuilderBuyers"></datalist>
@@ -1569,13 +1583,14 @@
 <datalist id="domainAutocomplete"></datalist>
 <datalist id="bidBudgetAutocomplete"></datalist>
 <datalist id="pixelAutocomplete"></datalist>
-<datalist id="lbSkakDomains"></datalist><datalist id="lbDomains"></datalist><datalist id="lbBuyers"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
+<datalist id="lbSevenDomains"></datalist><datalist id="lbSkakDomains"></datalist><datalist id="lbDomains"></datalist><datalist id="lbBuyers"></datalist><datalist id="lbSub9"></datalist><datalist id="lbPixels"></datalist>
 
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
 <script src="team-library.js?v=3"></script>
-<script src="app.js?v=62"></script>
+<script src="visuals.js?v=1"></script>
+<script src="app.js?v=63"></script>
 <script src="storage-shim.js?v=25"></script>
 </body>
 </html>

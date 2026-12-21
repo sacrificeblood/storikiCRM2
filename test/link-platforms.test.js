@@ -57,6 +57,9 @@ test('Each story GEO allows one link per platform, including legacy and pending 
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').size,3);
   rows.push({id:'s',platform:'SkakApp',geo:'nl'});
   assert.equal(ctx.storyIndex(doc,'SkakApp').get('NL').id,'s');
+  assert.equal(ctx.storyIndex(doc,'7kWTF').size,0);
+  rows.push({id:'seven',platform:'7kWTF',geo:'NL'});
+  assert.equal(ctx.storyIndex(doc,'7kWTF').get('NL').id,'seven');
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').get('NL').id,'NL');
   assert.equal(ctx.storyIndex(doc,'SkakApp').has('DE'),false);
 });
@@ -102,4 +105,15 @@ test('LinkiGroup routing takes precedence over a stale SkakApp preset',()=>{
   assert.throws(()=>prepare(url,{platform:'SkakApp'}),/sub9/);
   url.searchParams.delete('sub7');url.searchParams.delete('sub8');url.searchParams.set('sub9','7909');
   assert.equal(prepare(url,{platform:'LinkiGroup'}),null);
+});
+test('7kWTF uses pixelId, generated sub1 and buyer sub9, preserving Meta macros',()=>{
+  const ctx={cleanAssistantTag:x=>x,buyerAssistantTag:()=>'',linkBuilderCode:()=>8285};
+  vm.runInNewContext(snippet('public/app.js','const isSkak=', 'const platformOf=')+snippet('public/app.js','function linkBuilderSub1','async function copyBuilderText'),ctx);
+  const row={geo:'NL',platform:'7kWTF',pixel:'123456',sub9:'7238',date:'2026-12-19',buyer:'minon'};
+  const params=ctx.linkBuilderParams({name:'devochka'},row);
+  const sub1='NL_CBO8285_devochka_nl_minon_2026-12-19';
+  assert.equal(params,'pixelId=123456&sub1='+sub1+'&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}&sub9=7238');
+  const target=new URL('https://example.test/?'+params);
+  assert.equal(require('../skak-target')(target,{platform:row.platform,sub1}),sub1);
+  assert.equal(target.search,'?'+params);
 });

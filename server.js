@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { pool, initSchema } = require('./db');
 const prepareSkakTarget=require('./skak-target');
 
+const visuals=require('./visual-storage');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -291,7 +292,7 @@ app.use((req,res,next)=>{
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','same-origin');
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob: https://tyver.io https://*.tyver.io https://*.amazonaws.com https://*.cloudfront.net; media-src 'self' https://tyver.io https://*.tyver.io https://*.amazonaws.com https://*.cloudfront.net; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob: https://tyver.io https://*.tyver.io https://*.amazonaws.com https://*.cloudfront.net "+visuals.origin+"; media-src 'self' blob: https://tyver.io https://*.tyver.io https://*.amazonaws.com https://*.cloudfront.net "+visuals.origin+"; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' "+visuals.origin+"; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   next();
 });
 async function seedAdmin(){
@@ -355,6 +356,7 @@ app.get('/api/time', (req, res) => {
 
 // Everything below this line is private workspace data.
 app.use('/api', requireAuth);
+visuals.routes(app,hasEditAccess);
 // A different login in a second tab changes the shared session cookie.
 app.use('/api/entities',(req,res,next)=>{
   const actor=req.get('X-CRM-User');
