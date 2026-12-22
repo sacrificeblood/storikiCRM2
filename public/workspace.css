@@ -83,13 +83,6 @@ body.sidebar-collapsed #saveIndicator{display:none!important}
 .crm-dialog footer{display:flex;justify-content:flex-end;gap:8px}
 #storyLinksDrawer>.story-toolbar{position:sticky;top:-16px;z-index:4;justify-content:space-between;background:var(--ui-panel);padding:14px 0;border-bottom:1px solid var(--ui-border)}
 @media(max-width:760px){
-  #app.crm-frame{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)}
-  #app>.crm-sidebar{grid-column:1;grid-row:1;display:grid!important;grid-template-columns:auto minmax(0,1fr);gap:8px!important;border-bottom:1px solid var(--ui-border)!important;padding:8px!important}
-  #app>.crm-sidebar .sidebar-toggle{display:none!important}
-  #app>.crm-sidebar .crm-navigation,#app>.crm-sidebar .crm-account{display:flex!important;flex-direction:row;overflow:auto;white-space:nowrap}
-  #app>.crm-sidebar .crm-account{grid-column:1/-1;margin:0;padding:0}
-  #app>.crm-sidebar .crm-account>*{width:auto}
-  #app>.crm-content{grid-column:1;grid-row:2}
   .document-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .document-nav{border-right:0;border-bottom:1px solid var(--ui-border);max-height:175px}
   .document-header{gap:6px}
@@ -174,13 +167,7 @@ body.sidebar-collapsed #app .crm-brand .crm-brand-mark{display:inline-grid}
 #app .crm-navigation .tab-btn{display:flex!important;align-items:center;gap:9px;min-height:36px;padding:0 9px!important;text-align:left;white-space:nowrap;font-size:13px!important;overflow:hidden;color:var(--ui-muted)!important}
 #app .crm-navigation .tab-btn.active{background:var(--ui-hover)!important;color:var(--ui-text)!important;font-weight:700!important}
 #app .crm-navigation .tab-btn::after{display:none!important}
-#app .crm-navigation .tab-btn::before{position:static!important;display:inline-grid!important;place-items:center;flex:0 0 20px;width:20px;height:20px;color:inherit;background:none!important}
-#app .crm-navigation #tabCreativeTextsBtn::before{content:"≡"!important}
-#app .crm-navigation #tabDatabaseBtn::before{content:"▤"!important}
-#app .crm-navigation #tabLinkBuilderBtn::before{content:"↗"!important}
-#app .crm-navigation #tabNotesBtn::before{content:"◇"!important}
 body.sidebar-collapsed #app .crm-navigation .tab-btn{font-size:0!important;padding:0 10px!important}
-body.sidebar-collapsed #app .crm-navigation .tab-btn::before{font-size:16px}
 #databaseView .record-controls :is(input,select){min-height:36px!important;background:var(--ui-bg)!important;border:1px solid var(--ui-border)!important;color:var(--ui-text)!important;border-radius:7px!important;box-shadow:none!important}
 
 /* Shared theme surfaces, including legacy screens and the loading state. */
@@ -218,3 +205,238 @@ body,#app{--surface-raised:var(--ui-raised)!important;--panel:var(--ui-panel)!im
 :root[data-theme="light"] :is(.muted,.crumb,.login-card p){color:var(--ui-muted)!important}
 :root[data-theme="light"] body:not(:has(#app)) :is(table,tr,td,.canvas,.access,.field,.checks label){background:var(--ui-panel)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
 :root[data-theme="light"] body:not(:has(#app)) :is(th,.top,.btn:not(.primary):not(.danger)){background:var(--ui-raised)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
+
+/* Shared work surfaces */
+:root{--ui-bg:#101113;--ui-panel:#17181b;--ui-hover:#25272c;--ui-raised:#1d1e22;--ui-border:#303237;--ui-text:#f2f3f5;--ui-muted:#a8acb6;--ui-primary:#e5e7eb;--on-action:#141518;--danger:#ffa5ab;--gutter:clamp(18px,3.4vw,52px)}
+:root[data-theme="light"]{--ui-bg:#f6f7f9;--ui-panel:#fff;--ui-raised:#f3f4f6;--ui-hover:#eceef2;--ui-border:#dde0e5;--ui-text:#191a1e;--ui-muted:#565d6a;--on-action:white;--danger:#ad2936}
+body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ui-icon{display:inline-block;width:17px;height:17px;flex:none;vertical-align:middle;pointer-events:none}
+#app .btn,body .crm-dialog button{font:550 13px/1.3 system-ui,sans-serif!important;min-height:36px;padding:8px 12px!important;border-radius:8px!important;gap:7px;letter-spacing:normal!important}
+#app .btn-fan:not(:disabled),#app #newFile,body:not(:has(#app)) .btn.primary{background:var(--ui-primary)!important;color:var(--on-action)!important;border-color:transparent!important}
+#app .btn-fan:hover:not(:disabled){opacity:.88}
+#app .btn-ghost:hover:not(:disabled),#app .copy-file:hover{background:var(--ui-hover)!important;color:var(--ui-text)!important}
+#app button:focus-visible,body dialog button:focus-visible{outline:2px solid var(--ui-focus);outline-offset:-2px}
+#app button:disabled{cursor:not-allowed;opacity:.48}
+#app button[hidden],#menuShade[hidden]{display:none!important}
+#app .crm-header{min-height:60px!important;height:auto!important;padding:10px var(--gutter)!important;background:var(--ui-bg)!important;border-bottom:1px solid var(--ui-border)!important}
+.current-section,.file-actions,.library-title{display:flex;align-items:center;gap:10px;min-width:0}
+#app #pageTitle{font-size:15px!important;font-weight:600!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app #profileLabel{color:var(--ui-text);padding-left:14px;border-left:1px solid var(--ui-border)}
+#app #commandOpen,#app #themeToggle{display:inline-flex;align-items:center;justify-content:center;color:var(--ui-muted)!important}
+#app #commandOpen kbd{margin-left:15px;font-size:11px}
+#app #mobileNav,#app #themeToggle{padding:8px!important;background:transparent!important;border:none!important;color:var(--ui-text)}
+#mobileNav{display:none}
+#app>.crm-sidebar{flex-flow:column nowrap!important;align-items:stretch!important;justify-content:flex-start!important;margin:0!important;border-radius:0!important;overflow:auto!important;gap:18px!important;padding:12px!important;background:var(--ui-panel)!important}
+#app .crm-brand{font-size:16px;letter-spacing:-.03em}
+#app .crm-brand-mark{background:var(--ui-text);color:var(--ui-bg);border:0;font-size:12px;letter-spacing:-.06em}
+#app>.crm-sidebar #sidebarToggle{background:transparent!important;border:none!important;color:var(--ui-muted)!important;top:14px!important;right:12px!important;width:32px!important;height:32px!important}
+#app>.crm-sidebar #sidebarToggle:hover{background:var(--ui-hover)!important}
+#app .crm-sidebar :is(.btn,.tab-btn)::before{display:none!important;content:none!important}
+#app .crm-sidebar .crm-navigation .tab-btn,#app .crm-account .btn{align-items:center;gap:10px!important;width:100%;min-height:39px;padding:8px 10px!important;font-weight:500!important;letter-spacing:-.01em!important;border-color:transparent!important}
+#app .crm-account .btn{background:transparent!important;color:var(--ui-muted)!important}
+#app .crm-account .btn .ui-icon{margin-right:8px}
+#app .crm-sidebar .crm-navigation .active{font-weight:650!important}
+#app .crm-account{border-top:1px solid var(--ui-border);padding-top:12px}
+#app .crm-account #workspaceSwitcher{min-width:0;height:38px;padding:0 8px!important;margin:0 0 6px!important;font-size:12px!important}
+#app #saveIndicator{margin:6px 0!important;font-weight:450}
+@media(min-width:761px){
+  body.sidebar-collapsed #app .crm-brand,body.sidebar-collapsed #app #workspaceSwitcher{display:none!important}
+  body.sidebar-collapsed #app .crm-sidebar :is(.tab-btn,.btn){font-size:0!important;display:flex;justify-content:center;gap:0!important}
+  body.sidebar-collapsed #app .crm-account .btn .ui-icon{margin:0}
+}
+@media(max-width:760px){
+  :root{--gutter:16px}
+  #app.crm-frame,body.sidebar-collapsed #app.crm-frame{grid-template-columns:minmax(0,1fr)!important}
+  #app>.crm-sidebar{position:fixed!important;inset:0 auto 0 0!important;width:min(300px,88vw)!important;z-index:501!important;visibility:hidden;transform:translateX(-100%)}
+  body.nav-open #app>.crm-sidebar{visibility:visible;transform:none}
+  #app #menuShade{position:fixed;inset:0;z-index:500;background:#090a0d99;border:0}
+  #app #mobileNav{display:grid;place-items:center;min-width:40px;height:40px;cursor:pointer}
+  #app .crm-header{min-height:54px!important;padding:6px 10px!important;gap:4px}
+  #app .current-section{gap:4px}
+  #app #commandOpen{font-size:0!important;gap:0;padding:10px!important;border:0!important;background:transparent!important}
+  #app #commandOpen kbd{display:none}
+  body.sidebar-collapsed #app .crm-brand span{display:inline-grid}
+  body.sidebar-collapsed #app>.crm-sidebar #sidebarToggle{position:absolute!important;inset:14px 12px auto auto!important}
+  body.sidebar-collapsed #app .crm-navigation .tab-btn{width:100%;font-size:13px!important}
+  #app .crm-sidebar :is(.tab-btn,.btn){min-height:44px}
+  @media(prefers-reduced-motion:no-preference){body.nav-open #app>.crm-sidebar{transition:transform .18s ease-out}}
+}
+
+/* Personal and shared files */
+#app #creativeTextLibrary,#app #databaseView{width:min(100%,1250px)!important;max-width:100%!important;padding:32px var(--gutter)!important;box-sizing:border-box}
+.library-title{justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:24px}
+.library-title h2,#app .module-heading h2,#app .link-builder-head h2{font-size:25px!important;font-weight:660!important;letter-spacing:-.035em!important;margin:0;line-height:1.25}
+.library-title p{margin:6px 0 0;color:var(--ui-muted);font-size:13px;overflow-wrap:anywhere}
+#fileCount{margin-left:5px;font-size:15px;color:var(--ui-muted);letter-spacing:normal;font-weight:500}
+#app #newFile{display:inline-flex;align-items:center;padding:10px 16px!important}
+.file-filters,#app #databaseView .record-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:0 0 18px;padding:0;background:none;border:0}
+.file-filters label,#app #databaseView .record-controls label,#newFileDialog label{display:grid;gap:6px;font-weight:500;font-size:12px;color:var(--ui-muted);min-width:0}
+.file-query,#databaseView .record-controls label:first-child{flex:1 1 200px;position:relative}
+.file-query svg{position:absolute;top:11px;left:12px;color:var(--ui-muted)}
+#app :is(.file-filters,#databaseView .record-controls,#newFileDialog) :is(input,select,textarea),#app #clearCreativeTextDateFilterBtn{min-height:39px!important;width:100%;min-width:0;border-radius:8px!important;border:1px solid var(--ui-border)!important;padding:8px 12px!important;font:450 14px/1.4 system-ui!important;background:var(--ui-panel)!important}
+#app #clearCreativeTextDateFilterBtn{width:auto;font-size:13px!important}
+#app #creativeTextLibrary #fileQuery{padding-left:38px!important}
+#newFileDialog label{margin-top:18px}
+#newFileDialog #initialVariations{resize:vertical;max-height:32vh}
+#app #creativeTextLibrary .creative-files-table{max-width:none;margin:0}
+#app .record-table{font-size:14px;table-layout:auto;min-width:0}
+#app .record-table :is(th,td){border:0!important;border-bottom:1px solid var(--ui-border)!important;font-size:13px!important;padding:9px 16px!important;text-align:left;color:var(--ui-muted)!important;letter-spacing:normal;text-transform:none;font-weight:450!important}
+#app .record-table th{font-size:12px!important;font-weight:600!important;padding-block:12px!important}
+#app .record-table tr:last-child td{border-bottom:none!important}
+#app .record-table tbody tr:has(.record-link){cursor:pointer}
+#app .record-table .record-link{display:inline-flex;align-items:center;gap:11px;overflow-wrap:anywhere;font:600 14px/1.45 system-ui;color:var(--ui-text)!important;white-space:normal}
+.record-link svg,.creative-text-variation svg{color:var(--ui-muted)}
+#app .creative-files-table table{table-layout:fixed}
+.creative-files-table th:nth-child(2){width:39%}
+.creative-files-table th:nth-child(3){width:150px}
+.creative-files-table th:last-child{width:66px}
+.copy-file{display:grid;place-items:center;width:34px;height:34px;background:none;border:0;border-radius:6px;color:var(--ui-muted);cursor:pointer}
+.variant-preview{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+.variant-preview b{min-width:18px;font-weight:600;color:var(--ui-text)}
+.variant-preview span{padding:3px 7px;background:var(--ui-hover);border-radius:5px;overflow:hidden;text-overflow:ellipsis}
+#app .record-table .empty-files{text-align:center;padding:42px 12px!important}
+#assistantFiles{margin-bottom:24px;overflow:auto}
+#assistantFiles h3{font-size:15px}
+#assistantFiles table{margin:12px 0}
+#databaseDocument .module-heading{flex-wrap:wrap;gap:10px}
+#databaseDocumentTitle{flex:1 1 180px;margin:0;overflow-wrap:anywhere}
+@media(max-width:960px){
+  .variant-preview span{display:none}
+  .creative-files-table th:nth-child(2){width:110px}
+  .variant-preview{font-size:0}
+  .variant-preview b{font-size:13px}
+}
+@media(max-width:650px){
+  #app #creativeTextLibrary,#app #databaseView{padding-block:18px!important}
+  #app .record-table :is(th,td){padding:9px 6px!important;font-size:12px!important}
+  .creative-files-table th:nth-child(2){width:76px}
+  .creative-files-table th:nth-child(3){width:84px}
+  .creative-files-table th:last-child{width:44px}
+  #app .record-table .record-link{font-size:13px;gap:6px}
+  #app .record-table .record-link svg{display:none}
+  #app .record-table .variant-preview{justify-content:center}
+  #app .file-filters,#app #databaseView .record-controls{gap:8px}
+  .file-filters .file-query,#databaseView .record-controls label:first-child{flex-basis:100%}
+  .file-filters label:not(.file-query),#databaseView .record-controls label{flex:1 1 110px}
+  .library-title{margin-bottom:16px;gap:12px}
+  #app .file-filters #clearCreativeTextDateFilterBtn{font-size:12px!important;padding:6px!important}
+  #app .file-filters :is(input,select){font-size:13px!important;padding-inline:6px!important}
+  #app .module-heading{flex-wrap:wrap;gap:10px}
+}
+
+/* Editor */
+#app .crm-account #saveIndicator{align-self:center;width:auto}
+#app .document-header{padding:10px 20px;gap:12px}
+#app .document-header .btn,#app .document-paper>.story-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#app .document-header #deleteCreativeTextDocBtn{color:var(--danger)!important}
+#app .document-grid{grid-template-columns:210px minmax(0,1fr)}
+#app .document-nav-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#app .creative-text-variation{display:flex;align-items:center;gap:8px;min-height:36px}
+#app .document-paper{padding:16px 22px 22px;gap:14px}
+#app .document-paper>.story-toolbar{margin-bottom:0;gap:6px}
+#app .document-paper>.story-toolbar button{padding:7px 10px!important;font-size:12px!important}
+#app #creativeTextEditor{padding:18px 26px;min-height:235px}
+#app #creativeTextEditor textarea.creative-text-body{background:transparent!important;padding:12px 2px!important;border:0!important;border-radius:0!important;font:400 16px/1.65 system-ui!important;min-height:110px!important;outline:none}
+#app #creativeTextEditor:focus-within{border-color:var(--ui-focus)}
+#app #creativeTextEditor .creative-text-status{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;flex-wrap:wrap}
+#app #creativeTextEditor .creative-text-title{font-weight:600!important}
+#app #creativeTextEditor .creative-text-title[readonly]{background:transparent!important;border-color:transparent!important}
+#app .document-paper>.story-toolbar #shareText[hidden]{display:none!important}
+#app #notesOuter .notes-topbar{display:flex;gap:10px;flex-wrap:wrap;padding:12px var(--gutter)!important;color:var(--ui-muted)!important}
+#app #notesOuter .zoom-controls{margin-left:auto}
+#app #notesOuter .zoom-controls :is(button,span){color:var(--ui-text)!important;border-color:var(--ui-border)!important;background:var(--ui-panel)!important}
+#app #notesView .note-card{background:var(--ui-panel)!important;color:var(--ui-text)!important;border-color:var(--ui-border)!important}
+@media(max-width:1000px){
+  #app #notesOuter .notes-topbar>span:not(.notes-hint){display:none}
+}
+@media(max-width:760px){
+  #app .document-header{gap:6px;padding:8px}
+  #app .document-header .btn{padding:6px!important;font-size:12px!important}
+  #app .document-header input{min-width:0}
+  #app .document-grid{grid-template-columns:minmax(0,1fr)}
+  #app .document-nav{max-height:152px}
+  #app .document-nav-actions{display:flex;padding:8px 10px;border:0}
+  #app .document-nav-actions .btn{font-size:12px!important}
+  #app .document-nav .creative-text-variation-list{padding:0 10px 6px}
+  #app .creative-text-tree-title{display:none}
+  #app .document-paper{padding:10px;gap:10px}
+  #app .document-paper>.story-toolbar button{padding:6px!important;min-height:34px}
+  #app #creativeTextEditor{padding:12px;min-height:300px}
+  #app .document-paper .creative-text-status{font-size:11px}
+  #app .document-paper>.story-toolbar{gap:5px}
+  #app .document-paper>.story-toolbar svg{display:none}
+  #app #databaseView .record-table{min-width:0;table-layout:fixed}
+  #databaseView .record-table td{overflow-wrap:anywhere}
+  #databaseView .record-table th:nth-child(3){width:84px}
+  #databaseView .record-table th:last-child{width:78px}
+}
+/* Link forms */
+#app #linkBuilderView{padding:28px var(--gutter)!important}
+#app .link-builder-shell{max-width:1150px;margin-inline:auto}
+#app #linkBuilderMainPanel>.lb-template-card{margin-top:16px!important;border-radius:12px!important}
+#app #linkBuilderView .lb-template-grid{gap:16px!important;align-items:start;padding:18px 22px!important}
+#app #linkBuilderView .lb-template-grid>*{grid-column:auto!important;min-width:0;max-width:100%}
+#app #linkBuilderView .lb-template-grid :is(label,.lb-domain-field){font:550 13px/1.3 system-ui!important;text-transform:none!important;letter-spacing:0!important;gap:6px;color:var(--ui-muted)!important}
+#app #linkBuilderView .lb-template-grid :is(select,input){min-height:40px!important;height:40px!important;padding:8px 10px!important;font:450 14px/1.3 system-ui!important;border-radius:7px!important;min-width:0;max-width:100%!important;margin:0!important}
+#app #linkBuilderView #lbDefaultDomain{padding-right:42px!important}
+#app #linkBuilderView .lb-template-grid [data-refresh-dub]{align-self:end;height:40px}
+#app #linkBuilderView .lb-template-grid small{font:400 12px/1.3 system-ui!important;color:var(--ui-muted)!important}
+#app .lb-template-heading,#app .lb-template-footer{padding:16px 22px!important}
+#app #linkBuilderView .lb-results-heading{margin:26px 0 14px}
+#app .lb-eyebrow{display:none}
+#app .lb-domain-menu button:is(:hover,:focus),#app .shortener-tabs button.active{background:var(--ui-hover)!important}
+#app #linkBuilderView #lbFormat{overflow-wrap:anywhere}
+#app #linkBuilderView #lbFormat code{white-space:normal}
+@media(max-width:980px){#app #linkBuilderView .lb-template-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:600px){
+  #app #linkBuilderView .lb-template-grid{grid-template-columns:minmax(0,1fr)!important;padding:14px!important}
+  #app .lb-template-heading,#app .lb-template-footer{padding:14px!important}
+  #app .lb-template-footer button{width:100%}
+}
+/* Sign in and standalone team screens */
+.sign-in,.activity-page,body:has(.shell){--muted:var(--ui-muted);--raised:var(--ui-raised);--strong:var(--ui-border);font:14px/1.5 system-ui;margin:0}
+.sign-in *,.activity-page *{box-sizing:border-box}
+.sign-in{min-height:100dvh;display:grid;place-items:center;padding:16px}
+.sign-in main{background:var(--ui-panel);width:min(390px,100%);padding:28px;border-radius:14px;border:1px solid var(--ui-border)}
+.login-brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:650;letter-spacing:-.03em}
+.sign-in :is(p,.foot),.activity-page a{color:var(--ui-muted)}
+.sign-in label{display:grid;gap:6px;margin-top:18px;font-weight:550}
+.sign-in :is(input,button),.activity-page input{font:inherit;width:100%;min-height:44px;border:1px solid var(--ui-border);border-radius:8px;padding:8px 12px;color:var(--ui-text)}
+.sign-in button{margin:20px 0 12px;background:var(--ui-primary);color:var(--on-action);font-weight:600;cursor:pointer}
+.sign-in .foot{font-size:12px}
+.sign-in .error{color:var(--danger)}
+.activity-page main{max-width:1024px;margin:auto;padding:32px var(--gutter)}
+.activity-page h1{font-size:25px;letter-spacing:-.03em}
+#eventsList{margin-top:16px}
+#eventsList>div{display:grid;grid-template-columns:1fr 1.5fr auto;gap:14px;padding:14px 0;border-bottom:1px solid var(--ui-border);overflow-wrap:anywhere}
+#eventsList span:last-child{font-size:13px;color:var(--ui-muted)}
+@media(max-width:680px){#eventsList>div{grid-template-columns:1fr;gap:4px}}
+#app>.crm-sidebar .crm-account{flex-wrap:nowrap;max-width:100%;overflow:visible}
+#app .crm-sidebar .crm-navigation{grid-template-columns:minmax(0,1fr);margin:0;flex:none}
+#app>.crm-sidebar .crm-account>*{margin-inline:0!important;flex:none}
+#app .lb-template-heading{border-radius:12px 12px 0 0}
+#app .lb-template-footer{border-radius:0 0 12px 12px}
+#app .record-table th,#app .record-table thead{box-shadow:none!important}
+:root[data-theme="light"] .role:is(.buyer,.assistant,.admin){color:var(--ui-text);background:var(--ui-raised)}
+:root[data-theme="light"] .shell .danger{color:var(--danger)!important;background:#fff1f2!important}
+@media(max-width:760px){
+  #app #navigation .crm-navigation .tab-btn,body.sidebar-collapsed #app #navigation .crm-account .btn{font-size:14px!important;min-height:44px;justify-content:flex-start}
+  #app .record-table th.variation-col{font-size:11px!important}
+  #app #databaseView .record-table th{font-size:11px!important}
+}
+#app *{scrollbar-color:var(--ui-focus) transparent}
+#app *::-webkit-scrollbar-thumb{background:var(--ui-focus)!important}
+#app .btn.btn-danger{color:var(--danger)!important;border-color:color-mix(in srgb,var(--danger) 40%,transparent)!important;background:color-mix(in srgb,var(--danger) 8%,transparent)!important}
+#app .btn.btn-danger:hover{background:color-mix(in srgb,var(--danger) 16%,transparent)!important}
+#app #lbDictionaryPanel{container-type:inline-size}
+#app #lbDictionaryPanel .lb-dictionary-add>*{min-width:0}
+#app #lbDictionaryPanel .lb-dictionary-add label{font-size:11px}
+#app #lbDictionaryPanel :is(input,textarea){font-size:13px!important}
+#app #lbDictionaryPanel .lb-dictionary-hint{display:none}
+#app #lbDictionaryPanel:has([data-dictionary-kind=buyers].active) .lb-dictionary-hint{display:block}
+@container (max-width:720px){
+  #app #lbDictionaryPanel .lb-dictionary-add{grid-template-columns:minmax(0,1fr)}
+  #app #lbDictionaryPanel .lb-dictionary-item{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app #lbDictionaryPanel .lb-dictionary-item input{grid-column:1/-1}
+  #app #lbDictionaryPanel .lb-dictionary-item .btn-danger:last-child:nth-child(4){grid-column:1/-1}
+}

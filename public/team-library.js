@@ -14,15 +14,16 @@
   }
   window.copyTextLink=async(button,id)=>{
     const url=location.origin+'/#text='+encodeURIComponent(id);
-    const label=button.textContent;
+    const label=[...button.childNodes];
     button.disabled=true;
     try{
       await navigator.clipboard.writeText(url);
-      button.textContent='Ссылка скопирована';
+      if(button.classList.contains('copy-file'))button.innerHTML=window.crmIcon('check');
+      else button.textContent='Ссылка скопирована';
     }catch{
       prompt('Скопируй ссылку на текст',url);
     }finally{
-      setTimeout(()=>{button.textContent=label;button.disabled=false;},1500);
+      setTimeout(()=>{button.replaceChildren(...label);button.disabled=false;},1500);
     }
   };
   const share=get('shareDatabaseText');
@@ -116,7 +117,9 @@
       const link=node('button',doc.title,'record-link');
       link.type='button';
       link.onclick=()=>openDocument(doc);
+      link.insertAdjacentHTML('afterbegin',window.crmIcon('file'));
       row.insertCell().append(link);
+      row.onclick=event=>{if(!event.target.closest('button'))openDocument(doc);};
       if(doc.archived)row.cells[0].append(node('span','В архиве','record-badge'));
       row.insertCell().append(node('span',doc.author),node('small',roles[doc.role]));
       const date=new Date(doc.createdAt);
@@ -145,7 +148,7 @@
       const selected=author.value;
       const authors=[...new Map(documents.map(doc=>[doc.authorId,doc.author])).entries()]
         .sort((a,b)=>a[1].localeCompare(b[1],'ru'));
-      author.replaceChildren(new Option('Все юзеры',''),...authors.map(([id,name])=>new Option(name,id)));
+      author.replaceChildren(new Option('Все авторы',''),...authors.map(([id,name])=>new Option(name,id)));
       author.value=authors.some(([id])=>id===selected)?selected:'';
       render();
     }catch(error){status.textContent=error.message;}

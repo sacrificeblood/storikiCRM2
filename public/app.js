@@ -5229,14 +5229,12 @@
   }
   function activeTextVariation(doc){ return doc && (doc.variations||[]).find(item=>item.id===activeTextVariationId) || (doc&&doc.variations||[]).find(item=>!item.archivedAt) || null; }
   function variationTreeHtml(items,parentId='',depth=0){
-    return items.filter(item=>String(item.parentId||'')===parentId).map(item=>`<div class="creative-text-tree-node" style="--tree-depth:${depth}"><button class="creative-text-variation ${item.id===activeTextVariationId?'active':''}" data-text-variation-id="${item.id}" type="button"><span class="creative-text-tree-icon">▤</span>${escapeHtml(item.title||'Вариация')}</button><button ${isDefaultText(item)?'hidden disabled':''} class="creative-text-variation-delete" data-text-action="delete-variation" data-text-variation-id="${item.id}" type="button" title="Удалить вариацию">×</button></div>${variationTreeHtml(items,item.id,depth+1)}`).join('');
+    return items.filter(item=>String(item.parentId||'')===parentId).map(item=>`<div class="creative-text-tree-node" style="--tree-depth:${depth}"><button class="creative-text-variation ${item.id===activeTextVariationId?'active':''}" data-text-variation-id="${item.id}" type="button">${window.crmIcon('file')}${escapeHtml(item.title||'Вариация')}</button><button ${isDefaultText(item)?'hidden disabled':''} class="creative-text-variation-delete" data-text-action="delete-variation" data-text-variation-id="${item.id}" type="button" title="Удалить вариацию">×</button></div>${variationTreeHtml(items,item.id,depth+1)}`).join('');
   }
   setupVisuals(activeTextDoc,textDocById,()=>saveState(true));
   function renderCreativeTexts(){
     const docs=state.creativeTextDocs||[];
     document.getElementById('openCreativeTextArchiveBtn').hidden=window.currentUser?.role!=='admin';
-    const dateFilter=document.getElementById('creativeTextDateFilter').value;
-    const filteredDocs=docs.filter(item=>!dateFilter||textDocDateKey(item.createdAt)===dateFilter).sort((a,b)=>Number(b.createdAt||0)-Number(a.createdAt||0));
     const doc=activeTextDoc();
     if(doc) activeTextDocId=doc.id;
     if(doc&&creativeTextMode==='editor')ensureDefaultText(doc);
@@ -5254,13 +5252,7 @@
     document.getElementById('addCreativeTextChildBtn').disabled=!variation||isDefaultText(variation);
     document.getElementById('creativeTextLibrary').style.display=creativeTextMode==='library'?'block':'none';
     document.getElementById('creativeTextWorkspace').style.display=creativeTextMode==='editor'&&doc?'block':'none';
-    document.getElementById('creativeTextDocList').innerHTML=filteredDocs.length
-      ? filteredDocs.map(item=>`<tr>
-          <td><button class="record-link" data-text-doc-id="${escapeHtmlAttr(item.id)}" type="button">${escapeHtml(item.title||'Без названия')}</button></td>
-          <td>${textDocDateLabel(item.createdAt)}</td>
-          <td>${(item.variations||[]).length}</td>
-        </tr>`).join('')
-      : `<tr><td colspan="3" class="creative-text-muted">${docs.length?'По выбранной дате файлов нет.':'Создай первый файл для текстов.'}</td></tr>`;
+    if(creativeTextMode==='library')renderFileList();
     document.getElementById('creativeTextVariationList').innerHTML=doc ? `<div class="creative-text-tree-title">Вариации</div>${variationTreeHtml((doc.variations||[]).filter(item=>!item.archivedAt).map(item=>({...item,parentId:doc.variations.some(parent=>parent.id===item.parentId&&!parent.archivedAt)?item.parentId:''})))||'<p class="creative-text-muted">Добавь первую вариацию.</p>'}` : '';
     const archived=(doc?.variations||[]).filter(item=>item.archivedAt);
     if(archived.length){
@@ -5285,7 +5277,15 @@
     document.getElementById('pullStoryLink').disabled=!variation;
     const editor=document.getElementById('creativeTextEditor');
     renderStoryBuilder();
-    editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" ${isDefaultText(variation)?'readonly':''} value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="${isDefaultText(variation)?'Вставь оригинал на своём языке. Ссылки здесь не создаются.':'Вставь сюда текст для крео…'}">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">${isDefaultText(variation)?'Оригинал · без ссылок · ':''}Сохраняется автоматически в базе</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
+    editor.innerHTML=variation ? `<input class="creative-text-title" data-text-edit="title" ${isDefaultText(variation)?'readonly':''} value="${escapeHtml(variation.title||'Вариация')}" aria-label="Название вариации"><textarea class="creative-text-body" data-text-edit="content" placeholder="${isDefaultText(variation)?'Вставь оригинал на своём языке. Ссылки здесь не создаются.':'Вставь сюда текст для крео…'}">${escapeHtml(variation.content||'')}</textarea><div class="creative-text-status">${isDefaultText(variation)?'Оригинал · без ссылок · ':''}Автосохранение</div>` : '<div class="creative-text-empty"><strong>Выбери или создай вариацию</strong><span>Внутри можно хранить отдельный текст для каждого варианта крео.</span></div>';
+    const area=editor.querySelector('textarea');
+    if(area){
+      const count=document.createElement('span');
+      editor.querySelector('.creative-text-status').append(count);
+      const update=()=>count.textContent=area.value.length.toLocaleString('ru')+' симв.';
+      area.addEventListener('input',update);
+      update();
+    }
   }
   function addNamedVariations(doc,input){
     const seen=new Set(doc.variations.map(item=>item.title.trim().toLowerCase()));
@@ -5327,10 +5327,49 @@
     const item={id:uid(),title:`Подвариация ${doc.variations.filter(entry=>entry.parentId===parent.id).length+1}`,content:'',parentId:parent.id,updatedAt:Date.now()};
     doc.variations.push(item); activeTextVariationId=item.id; saveState(true); renderCreativeTexts();
   }
-  document.getElementById('addCreativeTextDocBtn').addEventListener('click',createTextDocument);
-  document.getElementById('newCreativeTextDocName').addEventListener('keydown',event=>{ if(event.key==='Enter') createTextDocument(); });
-  document.getElementById('creativeTextDateFilter').addEventListener('change',renderCreativeTexts);
-  document.getElementById('clearCreativeTextDateFilterBtn').addEventListener('click',()=>{ document.getElementById('creativeTextDateFilter').value=''; renderCreativeTexts(); });
+  const fileQuery=document.getElementById('fileQuery');
+  const fileOrder=document.getElementById('fileOrder');
+  const fileDate=document.getElementById('creativeTextDateFilter');
+  const newFileDialog=document.getElementById('newFileDialog');
+  const fileList=document.getElementById('creativeTextDocList');
+  function renderFileList(){
+    const docs=state.creativeTextDocs||[];
+    const query=fileQuery.value.trim().toLowerCase();
+    const filtered=docs.filter(doc=>
+      (!fileDate.value||textDocDateKey(doc.createdAt)===fileDate.value)&&
+      (!query||String(doc.title).toLowerCase().includes(query)||(doc.variations||[]).some(v=>String(v.title).toLowerCase().includes(query))));
+    filtered.sort((a,b)=>fileOrder.value==='title'
+      ?String(a.title).localeCompare(String(b.title),'ru',{numeric:true})
+      :(fileOrder.value==='old'?1:-1)*(Number(a.createdAt||0)-Number(b.createdAt||0)));
+    document.getElementById('fileCount').textContent=filtered.length===docs.length?docs.length:filtered.length+' из '+docs.length;
+    const canShare=['buyer','assistant'].includes(window.currentUser?.role);
+    fileList.innerHTML=filtered.map(doc=>{
+      const titles=(doc.variations||[]).map(v=>v.title||'Вариация');
+      const id=escapeHtmlAttr(doc.id);
+      const preview=titles.slice(0,3).map(t=>'<span>'+escapeHtml(t)+'</span>').join('');
+      return `<tr data-file="${id}">
+        <td><button class="record-link" data-text-doc-id="${id}" type="button">${window.crmIcon('file')}${escapeHtml(doc.title||'Без названия')}</button></td>
+        <td><div class="variant-preview" title="${escapeHtmlAttr(titles.join(', '))}"><b>${titles.length}</b>${preview}${titles.length>3?'+'+(titles.length-3):''}</div></td>
+        <td>${textDocDateLabel(doc.createdAt)}</td>
+        <td>${canShare?`<button class="copy-file" type="button" title="Скопировать ссылку" aria-label="Скопировать ссылку на ${escapeHtmlAttr(doc.title||'файл')}">${window.crmIcon('link')}</button>`:''}</td></tr>`;
+    }).join('')||`<tr><td colspan="4" class="empty-files">${docs.length?'Файлы не найдены. Измени запрос или сбрось фильтры.':'Здесь появятся твои тексты. Нажми «Новый файл», чтобы начать.'}</td></tr>`;
+  }
+  document.getElementById('newFile').onclick=()=>newFileDialog.showModal();
+  document.getElementById('cancelFile').onclick=()=>newFileDialog.close();
+  document.getElementById('newFileForm').onsubmit=event=>{
+    event.preventDefault();
+    const name=document.getElementById('newCreativeTextDocName');
+    if(!name.value.trim()){name.value='';name.reportValidity();return;}
+    newFileDialog.close();
+    createTextDocument();
+  };
+  fileQuery.oninput=renderFileList;
+  fileDate.onchange=fileOrder.onchange=renderFileList;
+  document.getElementById('clearCreativeTextDateFilterBtn').onclick=()=>{
+    fileQuery.value=fileDate.value='';
+    fileOrder.value='recent';
+    renderFileList();
+  };
   document.getElementById('addCreativeTextVariationBtn').addEventListener('click',()=>{
     const input=document.getElementById('namedVariations');
     input.value='';input.setCustomValidity('');variationDialog.showModal();input.focus();
@@ -5345,7 +5384,16 @@
     const doc=activeTextDoc(); if(!doc || !confirm(`Удалить файл «${doc.title||'Без названия'}» вместе со всеми вариациями?`)) return;
     state.creativeTextDocs=state.creativeTextDocs.filter(item=>item.id!==doc.id); activeTextDocId=null; activeTextVariationId=null; creativeTextMode='library'; saveState(true); renderCreativeTexts();
   });
-  document.getElementById('creativeTextDocList').addEventListener('click',event=>{ const btn=event.target.closest('[data-text-doc-id]'); if(!btn) return; activeTextDocId=btn.dataset.textDocId; activeTextVariationId=null; creativeTextMode='editor'; renderCreativeTexts(); });
+  fileList.onclick=event=>{
+    const row=event.target.closest('[data-file]');
+    if(!row)return;
+    const copy=event.target.closest('.copy-file');
+    if(copy)return window.copyTextLink(copy,'private:'+window.currentUser.id+':creativeTextDoc:'+row.dataset.file);
+    activeTextDocId=row.dataset.file;
+    activeTextVariationId=null;
+    creativeTextMode='editor';
+    renderCreativeTexts();
+  };
   document.getElementById('creativeTextVariationList').addEventListener('click',event=>{
     const btn=event.target.closest('[data-text-variation-id]'); if(!btn) return;
     const doc=activeTextDoc(); if(!doc) return;
@@ -5719,7 +5767,9 @@
   function shortUrl(item){return 'https://'+item.domain+'/'+item.slug;}
   function renderShortener(){const ds=document.getElementById('shortDomainSelect'),selected=ds.value;ds.innerHTML=shortenerDomains.length?shortenerDomains.map(d=>'<option value="'+escapeHtmlAttr(d.id)+'">'+escapeHtml(d.domain)+'</option>').join(''):'<option value="">Добавь домен ниже</option>';if(shortenerDomains.some(d=>d.id===selected))ds.value=selected;document.getElementById('shortenBtn').disabled=!ds.value;document.getElementById('shortDeleteDomainBtn').disabled=!ds.value;const sources=[];(state.linkBuilders||[]).filter(c=>c.id!=='__link_builder_settings__').forEach(c=>(c.rows||[]).forEach(row=>{const url=linkBuilderUrl(c,row);if(url)sources.push({url,label:(c.name||'Крео')+' · '+(row.geo||'GEO')+' · '+url});}));const sel=document.getElementById('shortReadyLinks'),old=sel.value;sel.innerHTML='<option value="">Крео и GEO</option>'+sources.map((x,i)=>'<option value="'+i+'">'+escapeHtml(x.label)+'</option>').join('');if(old&&Number(old)<sources.length)sel.value=old;sel.dataset.sources=JSON.stringify(sources);document.getElementById('shortLinksList').innerHTML=shortenerLinks.length?shortenerLinks.map(x=>'<div class="shortener-row" data-short-id="'+escapeHtmlAttr(x.id)+'"><a href="'+escapeHtmlAttr(shortUrl(x))+'" target="_blank" rel="noopener">'+escapeHtml(shortUrl(x))+'</a><small title="'+escapeHtmlAttr(x.target_url)+'">'+escapeHtml(x.target_url)+'</small><span>'+escapeHtml(x.domain)+'</span><span>↗ '+Number(x.click_count||0)+'</span><div class="shortener-row-actions"><button class="btn btn-ghost" data-short-action="copy" type="button">Копировать</button><button class="btn btn-ghost" data-short-action="delete" type="button">Удалить</button></div></div>').join(''):'<div class="shortener-empty">Пока ссылок нет. Создай первую выше.</div>';}
   async function loadShortener(){try{const [d,l]=await Promise.all([shortenerApi('domains'),shortenerApi('links')]);shortenerDomains=d.domains||[];shortenerLinks=l.links||[];renderShortener();}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}}
-  function setShortenerMode(value){shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode)loadShortener();}
+  function setShortenerMode(value){
+    document.getElementById('linkBuilderView').scrollTop=0;
+    shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode)loadShortener();}
   document.getElementById('linkBuilderModeBtn').addEventListener('click',()=>setShortenerMode(false));document.getElementById('shortenerModeBtn').addEventListener('click',()=>setShortenerMode(true));
   document.getElementById('shortAddDomainBtn').addEventListener('click',async()=>{const input=document.getElementById('shortNewDomain');try{await shortenerApi('domains',{method:'POST',body:JSON.stringify({domain:input.value})});input.value='';await loadShortener();showToast('Домен добавлен');}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}});
   document.getElementById('shortNewDomain').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('shortAddDomainBtn').click();});
@@ -5796,6 +5846,7 @@
   const sidebarToggle=document.getElementById('sidebarToggle');
   try{ if(localStorage.getItem('storiki-sidebar-collapsed')==='1') document.body.classList.add('sidebar-collapsed'); }catch(e){}
   sidebarToggle.addEventListener('click',()=>{
+    if(matchMedia('(max-width:760px)').matches)return;
     const collapsed=document.body.classList.toggle('sidebar-collapsed');
     sidebarToggle.setAttribute('aria-label',collapsed?'Развернуть меню':'Свернуть меню');
     try{ localStorage.setItem('storiki-sidebar-collapsed',collapsed?'1':'0'); }catch(e){}

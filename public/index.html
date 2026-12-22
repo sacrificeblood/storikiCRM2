@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/deolanos.svg?v=1">
 <link rel="apple-touch-icon" href="/deolanos.svg?v=1">
 <meta name="application-name" content="Деоланос">
-<script src="/appearance.js?v=2"></script>
+<script src="/appearance.js?v=3"></script>
 <style>
   .shortener-tabs{display:flex;gap:7px;margin:3px 0 18px;padding:5px;width:max-content;border:1px solid #dfe5ee;border-radius:12px;background:var(--ui-panel)}.shortener-tabs button{border:0;border-radius:8px;padding:10px 15px;background:transparent;color:#536179;cursor:pointer;font-size:13px;font-weight:650}.shortener-tabs button.active{background:var(--ui-panel);color:#172338;box-shadow:0 2px 8px #14213b16}.shortener-panel[hidden],#linkBuilderMainPanel[hidden],#shortResult[hidden]{display:none!important}.shortener-card,.shortener-result,.shortener-list{padding:16px;border:1px solid #e1e6ee;border-radius:14px;background:var(--ui-panel)}.shortener-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.shortener-grid label,.shortener-add-domain>label{display:grid;gap:7px;color:#3d4a60;font-size:12px;font-weight:700}.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{box-sizing:border-box;width:100%;min-height:40px;padding:9px 11px;border:1px solid #d5dce7;border-radius:9px;background:var(--ui-panel);color:#172338;font:500 13px inherit}.shortener-grid textarea{resize:vertical;line-height:1.45}.shortener-grid input:focus,.shortener-grid textarea:focus,.shortener-grid select:focus,.shortener-inline input:focus{outline:0;border-color:#6a69e8;box-shadow:0 0 0 3px #6a69e81b}.shortener-grid small,.shortener-add-domain small,.shortener-result small{color:#748197;font-size:10px;font-weight:500}.shortener-inline{display:flex;align-items:center;gap:8px}.shortener-add-domain{display:grid;gap:7px;margin-top:15px;padding-top:13px;border-top:1px solid #eef0f5}.shortener-add-domain input{max-width:380px}.shortener-actions{justify-content:flex-start;margin-top:14px}.shortener-message{min-height:16px;margin:7px 0 0;color:#ad3e4c;font-size:12px}.shortener-result{display:flex;align-items:center;justify-content:space-between;margin-top:13px}.shortener-result div{display:grid;gap:5px}.shortener-result a{overflow-wrap:anywhere;color:#403dcc;font-weight:700}.shortener-list{display:grid;gap:8px;margin-top:10px}.shortener-row{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(220px,1.4fr) 130px 60px auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #edf0f5}.shortener-row:last-child{border:0}.shortener-row a{overflow-wrap:anywhere;color:#403dcc;font-size:12px;font-weight:700}.shortener-row small{overflow:hidden;color:#738096;text-overflow:ellipsis;white-space:nowrap}.shortener-row-actions{display:flex;gap:5px}.shortener-row-actions button{min-height:29px;padding:4px 8px;font-size:11px}.shortener-help{color:#748197;font-size:11px}.shortener-empty{padding:18px;color:#748197;text-align:center;font-size:12px}@media(max-width:800px){.shortener-grid{grid-template-columns:1fr}.shortener-row{grid-template-columns:1fr 1fr}.shortener-row-actions{grid-column:span 2}}@media(max-width:520px){.shortener-tabs{width:100%}.shortener-tabs button{flex:1;padding:9px 7px}.shortener-inline{align-items:stretch;flex-direction:column}.shortener-add-domain input{max-width:none}.shortener-row{grid-template-columns:1fr}.shortener-row-actions{grid-column:auto}}
   :root{
@@ -727,7 +727,7 @@
   .modal{border:1px solid var(--border)!important;border-radius:12px!important;background:var(--surface)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-md)!important}.overlay{background:rgba(17,24,39,.34)!important;backdrop-filter:blur(3px)}.modal h3{font-size:16px!important}.toast{border:1px solid var(--border)!important;border-radius:var(--radius-md)!important;background:var(--surface)!important;color:var(--text-primary)!important;box-shadow:var(--shadow-md)!important}.empty-state,.unique-empty,.creative-text-empty{border-color:var(--border)!important;background:var(--surface)!important;color:var(--text-secondary)!important}
   #linkBuilderView,#metaReportView{background:var(--background)!important}.link-builder-card,.link-creative-card,.meta-report-card,.meta-report-result,.unique-panel,.creative-text-editor{border-color:var(--border)!important;background:var(--surface)!important;box-shadow:var(--shadow-sm)!important}.link-builder-card{box-shadow:var(--shadow-sm)!important}.link-row,.link-output,.meta-report-link,.meta-report-debug pre{background:var(--ui-panel)!important;border-color:var(--border)!important;color:var(--text-primary)!important}.creative-text-library,.creative-text-main{background:var(--background)!important}.creative-text-library .creative-text-doc,.creative-text-document-layout .creative-text-variation-list{border-color:var(--border)!important;background:var(--surface)!important}.creative-text-library .creative-text-doc:hover{background:var(--surface-hover)!important}.creative-text-doc.active,.creative-text-tree-node .creative-text-variation.active{background:var(--ui-panel)!important;color:#4546b6!important}
   body.sidebar-collapsed #app{grid-template-columns:72px minmax(0,1fr)}body.sidebar-collapsed header{width:72px;padding:18px 10px!important}body.sidebar-collapsed header h1{margin:0 auto!important;width:34px}body.sidebar-collapsed header h1::after{display:none!important}body.sidebar-collapsed .tabs{align-items:center}body.sidebar-collapsed .tab-btn{width:42px;padding:0!important;font-size:0!important}body.sidebar-collapsed .tab-btn::after{left:12px}body.sidebar-collapsed .toolbar{grid-template-columns:1fr}body.sidebar-collapsed .toolbar .btn,body.sidebar-collapsed .toolbar #saveIndicator{grid-column:1;font-size:0!important}body.sidebar-collapsed .toolbar .btn::before{content:"•";font-size:16px}body.sidebar-collapsed .sidebar-toggle{transform:rotate(180deg)}
-  @media(max-width:900px){#app{display:flex!important}.sidebar-toggle{display:none}header{position:sticky!important;inset:auto!important;width:auto;height:auto;max-height:none;padding:10px 14px!important;flex-direction:row;align-items:center!important;overflow:visible!important;border-right:0!important;border-bottom:1px solid var(--border)!important}header h1{margin:0!important;flex:none}.tabs{flex:1;flex-direction:row;overflow:auto}.tab-btn{min-width:max-content;padding:0 10px 0 30px!important}.tab-btn::after{left:9px}.toolbar{margin:0;padding:0;border:0;display:flex!important;grid-template-columns:none!important}.toolbar .btn{font-size:0!important;min-width:32px}.toolbar .btn::before{content:"•";font-size:14px}main{min-height:calc(100dvh - 58px)}.app-topbar{top:0;padding:12px 16px}.app-topbar-meta{display:none}#report-view,#table-view,#fanpage-view,#dashboardView,#tasksView{padding:16px!important}}
+  @media(max-width:900px){#report-view,#table-view,#fanpage-view,#dashboardView,#tasksView{padding:16px!important}}
   /* QA contrast and table-stability pass */
   :root{--primary:#16784f;--primary-hover:#0f623f;--success:#16784f;--text-secondary:#46515e;--text-muted:#66727f;--green:#16784f;--green-dim:rgba(22,120,79,.22);--green-glow:rgba(22,120,79,.14)}
   .tab-btn.active,.sheet-tab.active{background:var(--ui-panel)!important;border-color:#cce8d8!important;color:#125d3d!important}.tab-btn.active::after{color:#16784f!important}.btn-fan{background:#16784f!important;border-color:#16784f!important}.btn-fan:hover{background:#0f623f!important}.app-online-dot{background:#16784f!important;box-shadow:0 0 0 3px rgba(22,120,79,.12)!important}.app-topbar{background:var(--ui-panel)!important}.meta-report-note,.meta-report-note span,.meta-report-note strong{color:#354555!important;background:var(--ui-panel)!important;border-color:#cfe7d9!important}.meta-report-note strong{color:#173d2c!important}
@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=7">
+<link rel="stylesheet" href="/workspace.css?v=8">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1131,7 +1131,7 @@
 </style></head>
 <body>
 <div id="app" class="crm-frame">
-  <header class="crm-sidebar">
+  <header class="crm-sidebar" id="navigation">
     <div class="crm-brand"><span class="crm-brand-mark" aria-hidden="true">LC</span><span class="crm-brand-name">Lanos Club</span></div>
     <button class="sidebar-toggle" id="sidebarToggle" type="button" title="Свернуть меню" aria-label="Свернуть меню">‹</button>
     <nav class="tabs crm-navigation" aria-label="Разделы CRM">
@@ -1141,7 +1141,7 @@
       <button class="tab-btn" data-view="notes" id="tabNotesBtn">Заметки</button>
     </nav>
     <div class="toolbar crm-account">
-      <select id="workspaceSwitcher" style="display:none;max-width:180px;"></select>
+      <select id="workspaceSwitcher" aria-label="Рабочее пространство" style="display:none;max-width:180px;"></select>
       <button class="btn btn-ghost" id="trashBtn">История</button>
       <button class="btn btn-ghost" id="backupsBtn">Бэкапы</button>
       <button class="btn btn-ghost" id="activityBtn" style="display:none;">Активность</button>
@@ -1151,9 +1151,10 @@
     </div>
   </header>
 
+  <button type="button" id="menuShade" aria-label="Закрыть меню" hidden></button>
   <main class="crm-content">
-    <div class="app-topbar crm-header"><div><span class="crm-header-label">Рабочее пространство</span><h2 id="pageTitle">Тексты крео</h2></div><div class="app-topbar-meta"><button class="btn btn-ghost" id="commandOpen" type="button">Поиск <kbd>Ctrl K</kbd></button><button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Сменить тему">◐</button><span id="profileLabel"></span></div></div>
-    <div id="loadingBox" class="loading">Загрузка доски…</div>
+    <div class="app-topbar crm-header"><div class="current-section"><button id="mobileNav" type="button" aria-label="Меню" aria-controls="navigation" aria-expanded="false"></button><h2 id="pageTitle">Тексты крео</h2></div><div class="app-topbar-meta"><button class="btn btn-ghost" id="commandOpen" aria-label="Поиск по разделам" type="button">Разделы <kbd>Ctrl K</kbd></button><button class="btn btn-ghost" id="themeToggle" type="button" aria-label="Сменить тему">◐</button><span id="profileLabel"></span></div></div>
+    <div id="loadingBox" class="loading">Загрузка данных…</div>
 
     <div id="board-outer" style="display:none; flex:1; flex-direction:column; min-height:0;">
       <div class="board-topbar">
@@ -1175,7 +1176,7 @@
       <div class="notes-topbar">
         <button class="btn btn-fan" id="notesAddBtn" type="button">+ Новая заметка</button>
         <button class="btn btn-ghost" id="notesFocusAllBtn" type="button">Показать все</button>
-        <span>Перетаскивай карточки, тяни точку для красивой связи</span>
+        <span>Для связи перетащи точку на другую заметку</span>
         <span class="notes-hint" id="notesCount">0 заметок</span>
         <div class="zoom-controls">
           <button id="notesZoomOutBtn" title="Уменьшить" type="button">−</button>
@@ -1433,10 +1434,10 @@
 
     <div id="linkBuilderView" class="module-page" style="display:none;">
       <div class="link-builder-shell">
-        <div class="link-builder-head"><div><span class="lb-eyebrow">МОИ НАСТРОЙКИ</span><h2>Ссылки и справочники</h2><p>Создавай ссылки внутри вариации в «Тексты крео». Здесь находятся твои домены, баеры, sub9, пиксели и готовые ссылки.</p></div></div>
+        <div class="link-builder-head"><h2>Ссылки</h2></div>
 <div class="shortener-tabs" role="tablist"><button id="linkBuilderModeBtn" class="active" role="tab" type="button">Билдер ссылок</button><button id="shortenerModeBtn" role="tab" type="button">Шортилка</button></div><div id="linkBuilderMainPanel">
         <details class="lb-dictionary-card" id="lbDictionaryPanel">
-          <summary class="lb-dictionary-summary"><span><strong>Пресеты / справочник</strong><small>Домены · Байер · Sub9 · Pixel</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
+          <summary class="lb-dictionary-summary"><span><strong>Справочник</strong><small>Домены, баеры, sub9 и пиксели</small></span><span class="lb-dictionary-count" id="lbDictionaryCount">0 знач.</span><span class="lb-summary-caret">⌄</span></summary>
           <div class="lb-dictionary-content">
             <div class="lb-dictionary-tabs" id="lbDictionaryTabs" role="tablist" aria-label="Категории справочника">
               <button class="active" type="button" role="tab" aria-selected="true" data-dictionary-kind="domains">Домены LinkiGroup</button><button type="button" role="tab" data-dictionary-kind="sevenDomains">Домены 7kWTF</button>
@@ -1454,24 +1455,22 @@
           </div>
         </details>
         <section class="lb-template-card">
-          <div class="lb-template-heading"><div><span class="lb-step">01</span><div><h3>Создать крео и ссылки</h3><p>Укажи нейминг и GEO. Готовые ссылки можно подтянуть в текст позже.</p></div></div><span class="lb-live-badge"><i></i> Ссылки собираются автоматически</span></div>
+          <div class="lb-template-heading"><div><div><h3>Новый запуск</h3><p>Для каждого GEO создаётся отдельная ссылка.</p></div></div></div>
           <div class="lb-template-grid">
             <label class="lb-template-choice">Платформа<select id="lbPlatform"><option>LinkiGroup</option><option>7kWTF</option></select></label>
-            <label class="lb-template-variation">Нейминг крео<input id="linkCreativeName" placeholder="lobok_[story]" autocomplete="off"></label>
-            <label>Сторик и вариация<select id="lbStory"></select></label>
+            <label class="lb-template-variation">Название крео<input id="linkCreativeName" placeholder="Berlin_[story]" autocomplete="off"></label>
+            <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
+            <label class="lb-template-choice">Байер<select id="lbBuyerName" aria-label="Выбрать сохранённого байера"><option value="">Выбрать байера</option></select></label>
+            <label class="lb-template-choice">sub9<select id="lbDefaultSub9" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать sub9</option></select></label>
+            <label class="lb-template-assistant">Тег ассистента<input id="lbAssistantTag" placeholder="puzhuk" autocomplete="off"><small>Можно изменить для этого запуска</small></label>
+            <div class="lb-domain-field"><label for="lbDefaultDomain">Домен</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div></div>
             <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
             <button type="button" class="btn btn-ghost" data-refresh-dub>Обновить домены Dub</button>
-            <label class="lb-template-choice">Байер<select id="lbBuyerName" aria-label="Выбрать сохранённого байера"><option value="">Выбрать байера</option></select></label>
-            <label>GEO<input id="lbGeoList" placeholder="IT, ES, FR" autocomplete="off"><small>Через запятую, пробел или новую строку</small></label>
-            <div class="lb-domain-field"><label for="lbDefaultDomain">Домен</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div></div>
-            <label class="lb-template-choice">sub9<select id="lbDefaultSub9" aria-label="Выбрать сохранённый sub9"><option value="">Выбрать sub9</option></select></label>
-            <label class="lb-template-assistant">Тег ассиста<input id="lbAssistantTag" placeholder="puzhuk" autocomplete="off"><small>Подставится из баера; можно изменить для этого запуска</small></label>
-            <details class="lb-advanced"><summary>Дополнительные параметры</summary><div class="lb-advanced-grid">
+            <label>Сторик и вариация<select id="lbStory"></select></label>
               <label class="lb-template-choice">Pixel / fbp<select id="lbDefaultPixel" aria-label="Выбрать сохранённый пиксель"><option value="">Без пикселя</option></select></label>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
-            </div></details>
           </div>
-          <div class="lb-template-footer"><span id="lbFormat">Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button"><span>✦</span> Создать крео и ссылки</button></div>
+          <div class="lb-template-footer"><span id="lbFormat">Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button">Создать крео и ссылки</button></div>
         </section>
         <div class="lb-results-heading"><div><span class="lb-eyebrow">СОХРАНЁННЫЕ ЗАПУСКИ</span><h3>Готовые ссылки</h3></div><span>Нажми на запуск, чтобы раскрыть строки GEO</span></div>
         <div id="linkBuilderList"></div>
@@ -1505,22 +1504,42 @@
 
     <div id="creativeTextsView" style="display:none;">
       <section id="creativeTextLibrary" class="creative-text-library">
-        <div class="creative-text-library-head"><div><h2>Мои тексты крео</h2><p id="textAuthorInfo">Файлы и вариации принадлежат твоему логину.</p></div><button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив всех текстов</button></div>
+        <div class="library-title">
+          <div><h2>Мои тексты <span id="fileCount"></span></h2><p id="textAuthorInfo"></p></div>
+          <div class="file-actions">
+            <button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив команды</button>
+            <button class="btn btn-fan" type="button" id="newFile">Новый файл</button>
+          </div>
+        </div>
+        <dialog class="crm-dialog" id="newFileDialog" aria-labelledby="newFileHeading">
+          <form id="newFileForm">
+            <h3 id="newFileHeading">Новый файл</h3>
+            <label>Название файла<input id="newCreativeTextDocName" required autofocus placeholder="Например, Berlin"></label>
+            <label>Вариации<textarea rows="2" id="initialVariations" placeholder="PL, BG, NL"></textarea></label>
+            <p>Укажи названия через запятую или с новой строки. Можно добавить их позже.</p>
+            <footer><button type="button" class="btn btn-ghost" id="cancelFile">Отмена</button>
+              <button class="btn btn-fan" id="addCreativeTextDocBtn" type="submit">Создать файл</button></footer>
+          </form>
+        </dialog>
         <section id="assistantFiles" hidden></section>
-        <div class="creative-text-create-file"><input id="newCreativeTextDocName" placeholder="Название нового файла, например BG"><button class="btn btn-fan" id="addCreativeTextDocBtn" type="button">+ Создать файл</button></div>
-        <label class="bulk-variations">Названия вариаций <input id="initialVariations" placeholder="PL, BG, NL" autocomplete="off"></label><div class="creative-text-library-filter"><label for="creativeTextDateFilter">Дата создания</label><input id="creativeTextDateFilter" type="date"><button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button></div>
-        <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
+        <div class="file-filters">
+          <label class="file-query"><input id="fileQuery" type="search" aria-label="Поиск по названию файла и вариации" placeholder="Найти файл или вариацию"></label>
+          <label>Дата создания<input id="creativeTextDateFilter" type="date"></label>
+          <label>Порядок<select id="fileOrder"><option value="recent">Новые</option><option value="old">Старые</option><option value="title">По названию</option></select></label>
+          <button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button>
+        </div>
+        <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col" class="variation-col">Вариации</th><th scope="col">Создан</th><th scope="col" aria-label="Ссылка"></th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
         <section id="creativeTextArchive" class="story-archive" hidden><div class="story-archive-head"><h3>Архив текстов всех пользователей</h3><button class="btn btn-ghost" id="closeCreativeTextArchiveBtn" type="button">Закрыть</button></div><div id="creativeTextArchiveList"></div></section>
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
         <div class="document-header">
-          <button class="btn btn-ghost" id="backToCreativeTextLibraryBtn" type="button">← Файлы</button>
+          <button class="btn btn-ghost" id="backToCreativeTextLibraryBtn" type="button">Файлы</button>
           <input id="creativeTextDocTitle" aria-label="Название файла" placeholder="Название файла">
           <button class="btn btn-ghost" id="deleteCreativeTextDocBtn" type="button">Удалить файл</button>
         </div>
         <div class="document-grid">
           <aside class="document-nav">
-            <div class="document-nav-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">+ Добавить вариации</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">+ Подвариация</button></div>
+            <div class="document-nav-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">Добавить вариации</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">Подвариация</button></div>
             <nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav>
           </aside>
           <article class="document-paper">
@@ -1531,7 +1550,7 @@
               <div class="story-toolbar"><button class="btn btn-fan" id="visualChoose" type="button">+ Фото или видео</button><button class="btn btn-ghost" id="visualLink" type="button">+ Ссылка на оригинал</button></div>
               <p id="visualStatus" role="status"></p><div id="visualList"></div>
             </dialog>
-            <div class="story-toolbar"><button class="btn btn-ghost" id="showVisuals" type="button">Визуалы</button><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" id="pullStoryLink" type="button">Подтянуть ссылки во все вариации</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="shareText" type="button">Скопировать ссылку на текст</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
+            <div class="story-toolbar"><button class="btn btn-ghost" id="showVisuals" type="button">Визуалы</button><button class="btn btn-fan" id="openStoryLinks" type="button">Создать ссылку</button><button class="btn btn-ghost" title="Подтянуть ссылки во все вариации" id="pullStoryLink" type="button">Подтянуть ссылки</button><button class="btn btn-ghost" id="copyStory" type="button">Копировать текст</button><button class="btn btn-ghost" id="shareText" type="button" title="Скопировать ссылку на текст">Поделиться</button><button class="btn btn-ghost" id="archiveStoryVariation" type="button">В архив</button></div>
             <div id="creativeTextEditor" class="document-editor"></div>
             <dialog id="variationDialog" class="crm-dialog">
               <form method="dialog" id="variationForm"><h3>Добавить вариации</h3>
@@ -1543,7 +1562,7 @@
           <dialog id="storyLinksDrawer"><div class="story-toolbar"><strong>Ссылки и справочники</strong><button class="btn btn-ghost" id="closeStoryLinks" type="button">Закрыть</button></div><div id="storyDictionaryMount"></div>
           <section id="storyBuilder" class="story-builder" hidden><h3>Создать ссылки для этого текста</h3><div class="story-builder-grid">
             <label>Платформа<select id="storyBuilderPlatform"><option>LinkiGroup</option><option>7kWTF</option></select></label>
-            <label>Нейминг крео<input id="storyBuilderName" placeholder="Название крео"></label>
+            <label>Название крео<input id="storyBuilderName" placeholder="Название крео"></label>
             <label>GEO из вариаций<input id="storyBuilderGeos" readonly></label>
             <label>Баер<input id="storyBuilderBuyer" list="storyBuilderBuyers" placeholder="Баер"></label><datalist id="storyBuilderBuyers"></datalist>
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7238"></label><datalist id="storyBuilderSub9Options"></datalist>
@@ -1556,14 +1575,14 @@
     </div>
 
     <section id="databaseView" class="data-library module-page" hidden>
-      <div class="module-heading"><div><h2>Библиотека текстов команды</h2><p>Тексты юзеров и ассистентов доступны всем участникам CRM.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
+      <div class="module-heading"><div><h2>Тексты команды</h2><p>Общая библиотека для чтения и копирования.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
       <div class="record-controls">
         <label>Поиск<input id="databaseSearch" type="search" placeholder="Файл, автор или текст"></label>
-        <label>Юзер<select id="databaseAuthor"><option value="">Все юзеры</option></select></label>
+        <label>Автор<select id="databaseAuthor"><option value="">Все юзеры</option></select></label>
         <label>Сортировка<select id="databaseSort"><option value="date">Сначала новые</option><option value="title">По названию</option></select></label>
       </div>
       <p id="databaseStatus" role="status"></p>
-      <div class="record-scroll"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Автор</th><th scope="col">Создан</th><th scope="col">Вариации</th></tr></thead><tbody id="databaseRows"></tbody></table></div>
+      <div class="record-scroll"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col">Автор</th><th scope="col">Создан</th><th scope="col" class="variation-col">Вариации</th></tr></thead><tbody id="databaseRows"></tbody></table></div>
       <footer class="record-pagination"><button class="btn btn-ghost" id="databasePrev" type="button">Назад</button><span id="databasePage"></span><button class="btn btn-ghost" id="databaseNext" type="button">Далее</button></footer>
 
     </section>
@@ -1590,9 +1609,9 @@
 <div id="toast" class="toast"></div>
 
       <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
-<script src="team-library.js?v=5"></script>
+<script src="team-library.js?v=6"></script>
 <script src="visuals.js?v=1"></script>
-<script src="app.js?v=65"></script>
+<script src="app.js?v=66"></script>
 <script src="storage-shim.js?v=27"></script>
 </body>
 </html>
