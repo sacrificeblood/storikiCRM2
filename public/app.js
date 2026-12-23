@@ -4510,10 +4510,8 @@
     }else{
       closeBuilderDomainMenu();
       document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(platform==='7kWTF'?' · pixelId и sub9 обязательны':'');
-      const pixel=document.getElementById('lbDefaultPixel');
-      pixel.required=seven;
-      if(pixel.options.length)pixel.options[0].textContent=seven?'Выбери пиксель':'Без пикселя';
-      if(seven)pixel.closest('details').open=true;
+      pixelInput.required=seven;
+      if(pixelInput.options.length)pixelInput.options[0].textContent=seven?'Выбери пиксель':'Без пикселя';
     }
   }
   for(const prefix of ['lb','storyBuilder']){

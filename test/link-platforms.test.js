@@ -112,3 +112,24 @@ test('7kWTF uses pixelId, generated sub1 and buyer sub9, preserving Meta macros'
   assert.equal(require('../link-target')(target,{platform:row.platform,sub1}),sub1);
   assert.equal(target.search,'?'+params);
 });
+test('7kWTF and LinkiGroup switch with the pixel field directly in the launch form',()=>{
+  const label={firstChild:{}};
+  const pixel={closest:selector=>selector==='label'?label:null,options:[{}],value:'123456'};
+  const fields={lbDefaultPixel:pixel,lbDefaultDomain:{},lbPlatform:{},lbFormat:{}};
+  const scope={
+    document:{getElementById:id=>fields[id]},
+    linkBuilderOptions:()=>({sevenDomains:[],domains:[]}),
+    linkBuilderDefaults:()=>({}),
+    formDomain:platform=>platform+'.test',
+    closeBuilderDomainMenu(){}
+  };
+  vm.runInNewContext(snippet('public/app.js','const supportedPlatform=',"for(const prefix of ['lb','storyBuilder'])"),scope);
+  for(const platform of ['7kWTF','LinkiGroup']){
+    fields.lbPlatform.value=platform;
+    scope.syncPlatform('lb',true);
+    assert.equal(pixel.required,platform==='7kWTF');
+    assert.equal(pixel.value,'123456');
+    assert.equal(label.firstChild.textContent,platform==='7kWTF'?'Pixel / pixelId':'Pixel / fbp');
+    assert.equal(fields.lbDefaultDomain.value,platform+'.test');
+  }
+});
