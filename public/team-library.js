@@ -4,6 +4,7 @@
   const rows=get('databaseRows'),status=get('databaseStatus'),reader=get('databaseDocument');
   const prev=get('databasePrev'),next=get('databaseNext');
   const roles={buyer:'Юзер',assistant:'Ассистент'};
+  const geo=get('databaseGeo');
   const pageSize=15;
   let documents=[],page=0,loading=false;
   function node(tag,value,className){
@@ -55,28 +56,94 @@
     window.addEventListener('hashchange',()=>location.hash.startsWith('#text=')?openSharedText():reader.close());
     openSharedText();
   };
-  function openDocument(doc){
+  function geoKey(value){
+    return String(value||'').trim().toUpperCase();
+  }
+  function openDocument(doc,preferred=''){
     share.hidden=false;
     share.onclick=()=>window.copyTextLink(share,doc.id);
     get('databaseDocumentTitle').textContent=doc.title+' · '+doc.author;
-    const cards=doc.variations.map(variation=>{
-      const card=document.createElement('section');
-      const heading=node('h4',variation.title+(variation.archived?' · В архиве':''));
-      const copy=node('button','Копировать','btn btn-ghost');
+    const body=get('databaseDocumentBody');
+    body.replaceChildren();
+    if(!doc.variations.length){
+      body.textContent='Вариаций пока нет.';
+      reader.showModal();
+      return;
+    }
+
+    const sidebar=node('div','','geo-panel');
+    const input=document.createElement('input');
+    input.type='search';
+    input.placeholder='Найти GEO';
+    input.setAttribute('aria-label','Найти GEO или вариацию');
+    const options=node('div','','geo-options');
+    options.setAttribute('role','group');
+    options.setAttribute('aria-label','Вариации текста');
+    sidebar.append(input,options);
+    const pane=node('div','','geo-pane');
+    const toolbar=node('div','','geo-toolbar');
+    const heading=node('h4','');
+    heading.setAttribute('aria-live','polite');
+    const content=node('pre','');
+    content.tabIndex=0;
+    content.dir='auto';
+    pane.append(toolbar,content);
+    body.append(sidebar,pane);
+
+    const entries=doc.variations.map(variation=>{
+      const button=node('button',variation.title,'geo-choice');
+      button.setAttribute('aria-pressed','false');
+      button.type='button';
+      button.title=variation.title;
+      if(variation.archived)button.append(node('small','В архиве'));
+      const entry={button,variation,key:geoKey(variation.title)};
+      button.onclick=()=>select(entry);
+      return entry;
+    });
+    options.append(...entries.map(entry=>entry.button));
+    const initial=entries.find(e=>e.key===preferred&&!e.variation.archived)
+      ||entries.find(e=>e.key===preferred)
+      ||entries.find(e=>!e.variation.archived&&e.variation.content.trim())
+      ||entries.find(e=>!e.variation.archived)||entries[0];
+    let selected;
+    function select(entry){
+      selected?.button.setAttribute('aria-pressed','false');
+      selected=entry;
+      entry?.button.setAttribute('aria-pressed','true');
+      const variation=entry?.variation;
+      heading.textContent=variation?variation.title+(variation.archived?' · В архиве':''):'GEO не найдено';
+      const copy=node('button','Копировать текст','btn btn-ghost');
       copy.type='button';
-      copy.disabled=!variation.content;
+      copy.disabled=!variation?.content.trim();
       copy.onclick=async()=>{
         try{
           await navigator.clipboard.writeText(variation.content);
           copy.textContent='Скопировано';
         }catch{copy.textContent='Не удалось скопировать';}
+        setTimeout(()=>{copy.textContent='Копировать текст';},1500);
       };
-      card.append(heading,node('pre',variation.content),copy);
-      return card;
-    });
-    get('databaseDocumentBody').replaceChildren(...cards);
-    if(!cards.length)get('databaseDocumentBody').textContent='Вариаций пока нет.';
+      toolbar.replaceChildren(heading,copy);
+      content.textContent=variation?(variation.content.trim()?variation.content:'Текст пока пуст.'):'Измени запрос или очисти поиск.';
+      content.scrollTop=0;
+    }
+    input.oninput=()=>{
+      const q=geoKey(input.value);
+      const matches=entries.filter(entry=>{
+        entry.button.hidden=!entry.key.includes(q)||(entry.key==='DEFAULT'&&!!q&&q.length<3);
+        return !entry.button.hidden;
+      });
+      const match=matches.find(e=>e.key===q&&!e.variation.archived)
+        ||matches.find(e=>e.key===q)||matches.find(e=>e.key.startsWith(q))||matches[0];
+      select(q?match:(selected||initial));
+      selected?.button.scrollIntoView({block:'nearest'});
+    };
+    input.onkeydown=event=>{
+      if(event.key==='Enter'&&selected){event.preventDefault();content.focus();}
+    };
+    select(initial);
     reader.showModal();
+    initial.button.scrollIntoView({block:'nearest'});
+    if(matchMedia('(pointer:fine)').matches)input.focus({preventScroll:true});
   }
   window.renderAssistantFiles=files=>{
     const panel=get('assistantFiles');
@@ -108,7 +175,7 @@
   };
   function render(){
     const query=search.value.trim().toLocaleLowerCase();
-    const filtered=documents.filter(doc=>(!author.value||doc.authorId===author.value)&&(!query||doc.search.includes(query)));
+    const filtered=documents.filter(doc=>(!author.value||doc.authorId===author.value)&&(!geo.value||doc.geos.includes(geo.value))&&(!query||doc.search.includes(query)));
     if(sort.value==='title')filtered.sort((a,b)=>a.title.localeCompare(b.title,'ru'));
     const count=Math.max(1,Math.ceil(filtered.length/pageSize));
     page=Math.min(page,count-1);
@@ -116,10 +183,11 @@
       const row=document.createElement('tr');
       const link=node('button',doc.title,'record-link');
       link.type='button';
-      link.onclick=()=>openDocument(doc);
+      const open=()=>openDocument(doc,geo.value||geoKey(query));
+      link.onclick=open;
       link.insertAdjacentHTML('afterbegin',window.crmIcon('file'));
       row.insertCell().append(link);
-      row.onclick=event=>{if(!event.target.closest('button'))openDocument(doc);};
+      row.onclick=event=>{if(!event.target.closest('button'))open();};
       if(doc.archived)row.cells[0].append(node('span','В архиве','record-badge'));
       row.insertCell().append(node('span',doc.author),node('small',roles[doc.role]));
       const date=new Date(doc.createdAt);
@@ -143,8 +211,13 @@
       if(!response.ok)throw Error('Не удалось загрузить тексты. Попробуй обновить.');
       const data=await response.json();
       documents=data.documents.map(doc=>({
-        ...doc,search:[doc.title,doc.author,...doc.variations.flatMap(item=>[item.title,item.content])].join(' ').toLocaleLowerCase()
+        ...doc,geos:doc.variations.map(v=>geoKey(v.title)),search:[doc.title,doc.author,...doc.variations.flatMap(item=>[item.title,item.content])].join(' ').toLocaleLowerCase()
       }));
+      const selectedGeo=geo.value;
+      const geos=[...new Set(documents.flatMap(doc=>doc.geos))].filter(Boolean)
+        .sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}));
+      geo.replaceChildren(new Option('Все GEO',''),...geos.map(key=>new Option(key,key)));
+      geo.value=geos.includes(selectedGeo)?selectedGeo:'';
       const selected=author.value;
       const authors=[...new Map(documents.map(doc=>[doc.authorId,doc.author])).entries()]
         .sort((a,b)=>a[1].localeCompare(b[1],'ru'));
@@ -157,6 +230,6 @@
   get('refreshDatabase').onclick=window.refreshTeamDatabase;
   prev.onclick=()=>{page--;render();};
   next.onclick=()=>{page++;render();};
-  for(const field of [search,author,sort])field.addEventListener('input',()=>{page=0;render();});
+  for(const field of [search,geo,author,sort])field.addEventListener('input',()=>{page=0;render();});
   render();
 })();

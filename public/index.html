@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=8">
+<link rel="stylesheet" href="/workspace.css?v=9">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1578,6 +1578,7 @@
       <div class="module-heading"><div><h2>Тексты команды</h2><p>Общая библиотека для чтения и копирования.</p></div><button class="btn btn-ghost" id="refreshDatabase" type="button">Обновить</button></div>
       <div class="record-controls">
         <label>Поиск<input id="databaseSearch" type="search" placeholder="Файл, автор или текст"></label>
+        <label>GEO<select id="databaseGeo"><option value="">Все GEO</option></select></label>
         <label>Автор<select id="databaseAuthor"><option value="">Все юзеры</option></select></label>
         <label>Сортировка<select id="databaseSort"><option value="date">Сначала новые</option><option value="title">По названию</option></select></label>
       </div>
@@ -1608,8 +1609,8 @@
 <dialog id="commandMenu" aria-label="Поиск разделов"><input id="commandQuery" type="search" placeholder="Найти раздел…" aria-label="Найти раздел"><div id="commandResults"></div></dialog>
 <div id="toast" class="toast"></div>
 
-      <dialog id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
-<script src="team-library.js?v=6"></script>
+      <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
+<script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
 <script src="app.js?v=66"></script>
 <script src="storage-shim.js?v=27"></script>

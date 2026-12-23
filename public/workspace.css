@@ -440,3 +440,45 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #app #lbDictionaryPanel .lb-dictionary-item input{grid-column:1/-1}
   #app #lbDictionaryPanel .lb-dictionary-item .btn-danger:last-child:nth-child(4){grid-column:1/-1}
 }
+
+/* Team library: keep GEO navigation in view while reading long copy. */
+#databaseView .record-controls label:has(#databaseGeo){max-width:190px}
+#databaseView #databaseGeo{min-width:110px;max-width:100%}
+#databaseDocument[open]{
+  display:flex;flex-direction:column;width:min(1080px,96vw);height:min(850px,90dvh);
+  max-height:94dvh;padding:0;overflow:hidden;
+}
+#databaseDocument .module-heading{padding:16px 20px;margin:0;border-bottom:1px solid var(--ui-border)}
+#databaseDocumentTitle{font-size:17px;max-height:3em;overflow:auto}
+#databaseDocumentBody{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:0;flex:1}
+#databaseDocumentBody:not(:has(.geo-pane)){display:block;padding:24px}
+.geo-panel,.geo-pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.geo-panel{padding:14px;gap:12px;background:var(--ui-bg);border-right:1px solid var(--ui-border)}
+#databaseDocument .geo-panel input{font:inherit;font-size:14px;min-height:40px;width:100%;padding:8px 12px;border-radius:8px;border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-text)}
+.geo-options{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px;overflow:auto;overscroll-behavior:contain}
+.geo-choice{font:550 13px/1.3 system-ui;cursor:pointer;min-height:38px;overflow-wrap:anywhere;padding:8px 4px;border-radius:7px;border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-text)}
+.geo-choice small{display:block;margin-top:3px}
+.geo-choice:hover{background:var(--ui-hover)}
+.geo-choice[aria-pressed=true]{background:var(--ui-primary);color:var(--on-action);border-color:transparent}
+.geo-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 22px;border-bottom:1px solid var(--ui-border)}
+.geo-toolbar h4{font:650 16px/1.4 system-ui;overflow-wrap:anywhere;max-height:3em;overflow:auto}
+#databaseDocument .btn{cursor:pointer;background:var(--ui-raised)!important;color:var(--ui-text)!important;border:1px solid var(--ui-border)!important}
+#databaseDocument .btn:hover{background:var(--ui-hover)!important}
+#databaseDocument .btn:disabled{opacity:.5;cursor:default}
+#databaseDocument .geo-toolbar button{flex:none}
+#databaseDocument pre{min-height:0;margin:0;overflow:auto;overscroll-behavior:contain;flex:1;padding:22px clamp(16px,3vw,42px);font:400 16px/1.7 system-ui;unicode-bidi:plaintext;white-space:pre-wrap}
+@media(max-width:700px){
+  #app #databaseView .record-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app #databaseView .record-controls label:first-child{grid-column:1/-1}
+  #app #databaseView .record-controls label:last-child{grid-column:1/-1}
+  #app #databaseView .record-controls label:has(#databaseGeo){max-width:none}
+  #databaseDocument[open]{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:0;border-radius:0}
+  #databaseDocument .module-heading,.geo-toolbar{padding:10px 12px;gap:8px}
+  #databaseDocumentTitle{flex-basis:100%;font-size:15px}
+  #databaseDocument .module-heading form{margin-left:auto}
+  #databaseDocumentBody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .geo-panel{border:0;padding:10px 12px;gap:8px}
+  #databaseDocument .geo-panel input{font-size:16px}
+  .geo-options{grid-template-columns:repeat(auto-fit,minmax(70px,1fr));max-height:min(20dvh,132px)}
+  #databaseDocument pre{padding:14px}
+}
