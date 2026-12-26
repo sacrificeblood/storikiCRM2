@@ -133,3 +133,52 @@ test('7kWTF and LinkiGroup switch with the pixel field directly in the launch fo
     assert.equal(fields.lbDefaultDomain.value,platform+'.test');
   }
 });
+
+function domainContext(){
+  const settings={};
+  const ctx={linkBuilderSettings:()=>settings,saveState:()=>{},uid:()=>1,cleanAssistantTag:tag=>tag};
+  const source=(from,to)=>snippet('public/app.js',from,to);
+  vm.runInNewContext(
+    source('function domainNoteKey(','function renderGeoDomains(')+
+    source('function storyGeo(','function storyIndex(')+
+    source('function isDefaultText(','function ensureDefaultText(')+
+    source('function makeLinkRow(','function linkBuilderRowHtml('),ctx);
+  return ctx;
+}
+test('Destination notes are searchable labels, scoped to platform and independent of URL values',()=>{
+  const ctx=domainContext();
+  ctx.saveDomainNote('domains','link.test','link.test','  NL & DE  ');
+  ctx.saveDomainNote('sevenDomains','link.test','link.test','IT');
+  assert.equal(ctx.domainLabel('domains','https://LINK.test/'),'https://LINK.test/ — NL & DE');
+  ctx.saveDomainNote('domains','link.test','new.test','NL');
+  assert.equal(ctx.domainLabel('domains','link.test'),'link.test');
+  assert.equal(ctx.domainNote('domains','new.test'),'NL');
+  ctx.saveDomainNote('domains','new.test','new.test','  ');
+  assert.equal(ctx.domainNote('domains','new.test'),'');
+  assert.equal(ctx.domainNote('sevenDomains','link.test'),'IT');
+});
+test('Mixed GEO batches preserve default domains, skip originals, and isolate variations and launch drafts',()=>{
+  const ctx=domainContext(),platform='LinkiGroup';
+  const doc={id:'doc',variations:[{title:'Default'},{title:' NL '},{title:'nl'},{title:'de'},{title:'nleu'},{title:'PL',archivedAt:1}]};
+  const variants=ctx.storyVariants(doc);
+  assert.deepEqual([...variants.keys()],['NL','DE','NLEU']);
+  const item=variants.get('NL');
+  const values={domain:'main.test',buyer:'a',assistantTag:'b',date:'2026-12-20',pixel:'123',sub9:'456',platform};
+  const row=(geo,story=true)=>ctx.geoRow(geo,values,ctx.geoPreferences(story,doc,variants.get(geo),geo,platform));
+  ctx.saveGeoPreferences(true,doc,item,'NL',platform,{domain:'other.test',dubDomain:'go.test'});
+  ctx.saveDomainNote('domains','other.test','other.test','NL & DE');
+  assert.equal(row('NL').domain,'other.test');
+  assert.equal(row('NL').dubDomain,'go.test');
+  assert.equal(row('DE').domain,'main.test');
+  assert.equal(row('DE').dubDomain,undefined);
+  assert.equal(ctx.geoPreferences(true,doc,item,'NL','7kWTF').domain,undefined);
+  assert.equal(row('NL',false).domain,'other.test');
+  ctx.saveGeoPreferences(false,doc,item,'NL',platform,{domain:'',dubDomain:'short.test'});
+  assert.equal(row('NL',false).domain,'main.test');
+  assert.equal(row('NL',false).dubDomain,'short.test');
+  assert.equal(row('NL').dubDomain,'go.test');
+  ctx.saveGeoPreferences(true,doc,item,'NL',platform,{});
+  values.domain='updated.test';
+  assert.equal(row('NL').domain,'updated.test');
+  assert.equal(item.linkDomains,undefined);
+});

@@ -4506,7 +4506,7 @@
     const defaults=linkBuilderDefaults();
     if(reset)input.value=formDomain(platform,defaults);
     if(story){
-      document.getElementById('storyBuilderDomains').replaceChildren(...domains.map(d=>new Option(d,d)));
+      document.getElementById('storyBuilderDomains').replaceChildren(...domains.map(d=>new Option(domainLabel(domainKey(platform),d),d)));
     }else{
       closeBuilderDomainMenu();
       document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(platform==='7kWTF'?' · pixelId и sub9 обязательны':'');
@@ -4523,18 +4523,162 @@
       else document.getElementById('storyBuilderMessage').textContent='';
     };
   }
+  for(const [prefix,ids] of [['lb',['lbPlatform','lbStory','lbDefaultDomain','lbDubDomain']],['storyBuilder',['storyBuilderPlatform','storyBuilderDomain','storyBuilderDubDomain']]]){
+    for(const id of ids)document.getElementById(id).addEventListener('change',()=>renderGeoDomains(prefix));
+  }
+  for(const prefix of ['lb','storyBuilder']){
+    document.getElementById(prefix+'GeoDomains').addEventListener('toggle',()=>renderGeoDomains(prefix));
+  }
+  document.getElementById('lbGeoList').addEventListener('input',()=>renderGeoDomains('lb'));
   function closeBuilderDomainMenu(){
     const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
     if(menu)menu.hidden=true;
     if(input)input.setAttribute('aria-expanded','false');
+  }
+  // Saved with the buyer's dictionary. Notes are display-only, never URL components.
+  function domainNoteKey(kind,value){
+    return kind+':'+String(value||'').trim().replace(/^https?:\/\//i,'').replace(/\/$/,'').toLowerCase();
+  }
+  function domainNote(kind,value){
+    return linkBuilderSettings().domainNotes?.[domainNoteKey(kind,value)]||'';
+  }
+  function saveDomainNote(kind,previous,value,note){
+    const settings=linkBuilderSettings();
+    const notes=settings.domainNotes||={};
+    delete notes[domainNoteKey(kind,previous)];
+    if(note.trim())notes[domainNoteKey(kind,value)]=note.trim();
+  }
+  function domainLabel(kind,value){
+    const note=domainNote(kind,value);
+    return note?value+' — '+note:value;
+  }
+
+  // The standalone builder keeps changes for this launch only. A file keeps
+  // preferences on its own variations, independently for each platform.
+  const launchDomains=new Map();
+  function launchGeos(){
+    return [...new Set(document.getElementById('lbGeoList').value.split(/[,;\s]+/).filter(Boolean).map(storyGeo))];
+  }
+  function storyVariants(doc){
+    const variants=new Map();
+    for(const item of doc?.variations||[]){
+      const geo=storyGeo(item.title);
+      if(geo&&!isDefaultText(item)&&!item.archivedAt&&!variants.has(geo))variants.set(geo,item);
+    }
+    return variants;
+  }
+  function launchDoc(){
+    const story=document.getElementById('lbStory').value;
+    return story?textDocById(JSON.parse(story)[0]):null;
+  }
+  function launchDomainKey(doc,geo,platform){
+    return JSON.stringify([doc?.id||'',geo,platform]);
+  }
+  function geoPreferences(story,doc,item,geo,platform){
+    const draft=!story&&launchDomains.get(launchDomainKey(doc,geo,platform));
+    return draft||item?.linkDomains?.[platform]||{};
+  }
+  function saveGeoPreferences(story,doc,item,geo,platform,choice){
+    if(!story){
+      launchDomains.set(launchDomainKey(doc,geo,platform),choice);
+      return;
+    }
+    if(choice.domain||choice.dubDomain){
+      item.linkDomains||={};
+      item.linkDomains[platform]=choice;
+    }else if(item.linkDomains){
+      delete item.linkDomains[platform];
+      if(!Object.keys(item.linkDomains).length)delete item.linkDomains;
+    }
+    saveState(true);
+  }
+  function geoRow(geo,values,choice){
+    const row=makeLinkRow(geo,{...values,domain:choice.domain||values.domain});
+    if(choice.dubDomain)row.dubDomain=choice.dubDomain;
+    return row;
+  }
+  function renderGeoDomains(prefix){
+    const story=prefix==='storyBuilder',platform=platformOf(prefix);
+    const box=document.getElementById(prefix+'GeoDomains');
+    const kind=domainKey(platform);
+    const domain=document.getElementById(story?'storyBuilderDomain':'lbDefaultDomain').value.trim();
+    const dub=document.getElementById(prefix+'DubDomain').value||dubCatalog?.fallback||'';
+    document.getElementById(prefix+'DomainNote').textContent=domainNote(kind,domain);
+    const doc=story?activeTextDoc():launchDoc();
+    const variants=storyVariants(doc);
+    const geos=story?[...variants.keys()]:launchGeos();
+    box.hidden=!geos.length;
+    if(!geos.length){box.querySelector('.geo-domain-list').replaceChildren();return;}
+    const existing=doc?storyIndex(doc,platform):new Map();
+    const choices=new Map();
+    for(const geo of geos){
+      if(!existing.has(geo))choices.set(geo,geoPreferences(story,doc,variants.get(geo),geo,platform));
+    }
+    const list=box.querySelector('.geo-domain-list');
+    const oldScroll=list.scrollTop;
+    const summary=box.querySelector('summary');
+    function updateSummary(){
+      const custom=[...choices.values()].filter(choice=>choice.domain||choice.dubDomain).length;
+      summary.textContent='Домены по GEO · '+(custom?'настроено '+custom+' из ':'')+geos.length;
+    }
+    updateSummary();
+    if(!box.open){list.replaceChildren();return;}
+    const rows=[];
+    const domains=linkBuilderOptions()[kind];
+    const shortDomains=[...(dubCatalog?.domains||[]),dubCatalog?.fallback,dub];
+    function picker(label,options,selected,base,format){
+      const select=document.createElement('select');
+      select.setAttribute('aria-label',label);
+      select.add(new Option('По умолчанию'+(base?' · '+format(base):''),''));
+      for(const value of new Set([...options,selected].filter(Boolean)))select.add(new Option(format(value),value));
+      select.value=selected||'';
+      return select;
+    }
+    for(const geo of geos){
+      const item=variants.get(geo),link=existing.get(geo);
+      const row=document.createElement('div');
+      row.className='geo-domain-row';
+      rows.push(row);
+      const title=document.createElement('strong');
+      title.textContent=geo;
+      row.append(title);
+      if(link){
+        const info=document.createElement('span');
+        info.textContent=[link.url?'Уже создана':'В очереди Dub',link.row?.domain&&domainLabel(kind,link.row.domain),link.url].filter(Boolean).join(' · ');
+        row.append(info);
+        continue;
+      }
+      const choice=choices.get(geo);
+      const target=picker('Домен ссылки · '+geo,domains,choice.domain,domain,value=>domainLabel(kind,value));
+      const short=picker('Домен Dub · '+geo,shortDomains,choice.dubDomain,dub,value=>value);
+      const note=document.createElement('small');
+      function refresh(){
+        row.dataset.custom=String(!!(target.value||short.value));
+        target.title=target.selectedOptions[0].text;
+        short.title=short.selectedOptions[0].text;
+        note.textContent=domainNote(kind,target.value||domain);
+      }
+      target.onchange=short.onchange=()=>{
+        const next={domain:target.value,dubDomain:short.value};
+        choices.set(geo,next);
+        saveGeoPreferences(story,doc,item,geo,platform,next);
+        refresh();
+        updateSummary();
+      };
+      refresh();
+      row.append(target,short,note);
+    }
+    list.replaceChildren(...rows);
+    list.scrollTop=oldScroll;
   }
   function renderBuilderDomainMenu(query='',showAll=false){
     const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
     if(!menu||!input)return;
     const domains=linkBuilderOptions()[domainKey(platformOf('lb'))];
     const search=String(query||'').trim().toLowerCase();
-    const shown=showAll||!search?domains:domains.filter(value=>String(value).toLowerCase().includes(search));
-    menu.innerHTML=shown.length?shown.map(value=>'<button type="button" role="option" data-domain-value="'+escapeHtmlAttr(value)+'">'+escapeHtml(value)+'</button>').join(''):
+    const label=value=>domainLabel(domainKey(platformOf('lb')),value);
+    const shown=showAll||!search?domains:domains.filter(value=>label(value).toLowerCase().includes(search));
+    menu.innerHTML=shown.length?shown.map(value=>'<button type="button" role="option" data-domain-value="'+escapeHtmlAttr(value)+'">'+escapeHtml(label(value))+'</button>').join(''):
       '<p>Нет совпадений. Введи новый домен — он сохранится автоматически.</p>';
     menu.hidden=false;
     input.setAttribute('aria-expanded','true');
@@ -4690,7 +4834,7 @@
     const dubButton='<button type="button" class="btn btn-ghost" data-link-action="dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'" '+(!full||pending?'disabled':'')+'>'+ (pending?'Dub…':dubUrl?'Копировать Dub':'Создать Dub-ссылку')+'</button>';
     return '<tr data-row-id="'+row.id+'">'+
       '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
-      '<td><input list="'+(row.platform==='7kWTF'?'lbSevenDomains':'lbDomains')+'" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"></td>'+
+      '<td><input list="'+(row.platform==='7kWTF'?'lbSevenDomains':'lbDomains')+'" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"><small class="domain-note">'+escapeHtml(domainNote(domainKey(row.platform),row.domain))+'</small></td>'+
       '<td><input list="lbBuyers" data-link-field="buyer" value="'+escapeHtml(row.buyer||row.bundleName||row.tail||'')+'" placeholder="Баер" aria-label="Баер"></td>'+
       '<td><input list="lbSub9" data-link-field="sub9" value="'+escapeHtml(row.sub9||'')+'" placeholder="7017" aria-label="sub9"></td>'+
       '<td class="lb-output-cell"><div class="lb-output-line"><span class="lb-link-preview '+(full?'ready':'missing')+'">'+escapeHtml(short)+'</span><button class="btn btn-fan lb-copy" type="button" data-link-action="copy-full" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Копировать</button><button class="btn btn-ghost lb-copy-sub1" type="button" data-link-action="copy-sub1" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>sub1</button><button class="btn btn-ghost lb-copy-params" type="button" data-link-action="copy-params" data-creative-id="'+creative.id+'" data-row-id="'+row.id+'" '+(full?'':'disabled')+'>Параметры</button></div>'+
@@ -4724,11 +4868,13 @@
     const single=document.getElementById('lbDictionarySingle');
     if(single){single.placeholder=meta.placeholder;single.setAttribute('aria-label','Добавить '+meta.label);}
     const values=options[activeLinkDictionaryKind]||[];
+    const isDomain=['domains','sevenDomains'].includes(activeLinkDictionaryKind);
+    document.getElementById('lbDictionaryNewNote').hidden=!isDomain;
     const count=document.getElementById('lbDictionaryCount');
     const matching=values.map((value,index)=>({value,index})).filter(({value})=>{
       if(!linkDictionarySearchQuery)return true;
       const searchable=activeLinkDictionaryKind==='buyers'?
-        [value?.buyer,value?.sub9,value?.assistantTag,value?.pixel].join(' '):String(value||'');
+        [value?.buyer,value?.sub9,value?.assistantTag,value?.pixel].join(' '):isDomain?domainLabel(activeLinkDictionaryKind,value):String(value||'');
       return searchable.toLowerCase().includes(linkDictionarySearchQuery);
     });
     if(count)count.textContent=linkDictionarySearchQuery?matching.length+' из '+values.length:values.length+' знач.';
@@ -4741,6 +4887,7 @@
       }
       return '<div class="lb-dictionary-item" data-dictionary-index="'+index+'">'+
       '<input data-dictionary-edit value="'+escapeHtmlAttr(value)+'" aria-label="Значение '+meta.label+'">'+
+      (isDomain?'<input data-domain-note value="'+escapeHtmlAttr(domainNote(activeLinkDictionaryKind,value))+'" placeholder="Заметка о домене" aria-label="Заметка о домене '+escapeHtmlAttr(value)+'">':'')+
       '<button class="btn btn-ghost" type="button" data-dictionary-action="save" data-dictionary-index="'+index+'">Сохранить</button>'+
       '<button class="btn btn-ghost" type="button" data-dictionary-action="use" data-dictionary-index="'+index+'">Подставить</button>'+
       '<button class="btn btn-danger" type="button" data-dictionary-action="delete" data-dictionary-index="'+index+'">Удалить</button></div>';
@@ -4790,8 +4937,13 @@
     if(['sub9','buyers'].includes(activeLinkDictionaryKind)&&!document.getElementById('storyBuilder').hidden)syncStoryBuyer(true);
     saveState(true);
     renderLinkBuilder();
+    if(storyDrawer.open)renderStoryBuilder();
   }
   document.querySelectorAll('[data-dictionary-kind]').forEach(button=>button.addEventListener('click',()=>{
+    if(activeLinkDictionaryKind!==button.dataset.dictionaryKind){
+      document.getElementById('lbDictionarySingle').value='';
+      document.getElementById('lbDictionaryNewNote').value='';
+    }
     activeLinkDictionaryKind=button.dataset.dictionaryKind;
     linkDictionarySearchQuery='';
     document.getElementById('lbDictionarySearch').value='';
@@ -4802,11 +4954,17 @@
     renderLinkDictionary();
   });
   document.getElementById('lbDictionaryAddBtn').addEventListener('click',()=>{
-    const input=document.getElementById('lbDictionarySingle'),added=addLinkDictionaryValues(activeLinkDictionaryKind,input.value);
+    const input=document.getElementById('lbDictionarySingle'),note=document.getElementById('lbDictionaryNewNote');
+    const value=input.value.trim();
+    if(!note.hidden&&note.value.trim()&&/[,;\n]/.test(value)){
+      showToast('С заметкой можно добавить один домен за раз');return;
+    }
+    const added=addLinkDictionaryValues(activeLinkDictionaryKind,value);
     if(!added){showToast(input.value.trim()?'Это значение уже есть в справочнике':'Введи значение');input.focus();return;}
-    input.value='';saveLinkDictionary();showToast('Добавлено в справочник');
+    if(!note.hidden&&note.value.trim())saveDomainNote(activeLinkDictionaryKind,value,value,note.value);
+    note.value='';input.value='';saveLinkDictionary();showToast('Добавлено в справочник');
   });
-  document.getElementById('lbDictionarySingle').addEventListener('keydown',event=>{
+  for(const id of ['lbDictionarySingle','lbDictionaryNewNote'])document.getElementById(id).addEventListener('keydown',event=>{
     if(event.key==='Enter'){event.preventDefault();document.getElementById('lbDictionaryAddBtn').click();}
   });
   document.getElementById('lbDictionaryBulkAddBtn').addEventListener('click',()=>{
@@ -4841,6 +4999,10 @@
         defaults.pixel=syncTemplatePixel(values[index].buyer);
       }
       if(kind==='pixels')linkBuilderDefaults().pixel=values[index];
+      if(storyDrawer.open&&['domains','sevenDomains'].includes(kind)){
+        document.getElementById('storyBuilderPlatform').value=chosenPlatform;
+        document.getElementById('storyBuilderDomain').value=values[index];
+      }
       saveLinkDictionary();showToast(meta.label+' подставлен в шаблон');return;
     }
     if(button.dataset.dictionaryAction==='delete'){
@@ -4849,6 +5011,7 @@
         if(bound.length>1&&!confirm('Удалить sub9 '+values[index]+' у всех привязанных баеров: '+bound.map(pair=>pair.buyer).join(', ')+'?'))return;
       }
       const removed=values.splice(index,1)[0];
+      if(['domains','sevenDomains'].includes(kind))saveDomainNote(kind,removed,removed,'');
       if(kind==='buyers')reconcileSub9(removed);
       if(kind==='sub9'){
         for(const pair of settings.options.buyers)if(String(pair.sub9)===String(removed))pair.sub9='';
@@ -4865,6 +5028,8 @@
       const previous=values[index];
       const duplicate=values.some((item,itemIndex)=>itemIndex!==index&&String(item).toLowerCase()===value.toLowerCase());
       if(duplicate){showToast('Такое значение уже есть в справочнике');return;}
+      const note=button.closest('.lb-dictionary-item').querySelector('[data-domain-note]');
+      if(note)saveDomainNote(kind,previous,value,note.value);
       values[index]=value;
       if(kind==='sub9')for(const pair of settings.options.buyers)if(String(pair.sub9)===String(previous))pair.sub9=value;
       if(defaults[meta.defaultKey]===previous)defaults[meta.defaultKey]=value;
@@ -4903,11 +5068,11 @@
     const selectedBuyer=defaults.buyer||buyerName;
     document.getElementById('lbPlatform').value=formPlatform();
     syncPlatform('lb',false);
-    document.getElementById('lbSevenDomains').replaceChildren(...options.sevenDomains.map(d=>new Option(d,d)));
+    document.getElementById('lbSevenDomains').replaceChildren(...options.sevenDomains.map(d=>new Option(domainLabel('sevenDomains',d),d)));
     const formDefaults={lbBuyerName:selectedBuyer,lbAssistantTag:defaults.assistantTag??buyerAssistantTag(selectedBuyer),lbDefaultDomain:formDomain(formPlatform(),defaults),lbDefaultSub9:defaults.sub9,lbDefaultPixel:defaults.pixel||buyerPixel(selectedBuyer),lbDefaultDate:defaults.date||todayStr()};
     const dateInput=document.getElementById('lbDefaultDate');
     if(dateInput&&document.activeElement!==dateInput)dateInput.value=formDefaults.lbDefaultDate||'';
-    document.getElementById('lbDomains').innerHTML=options.domains.map(v=>'<option value="'+escapeHtml(v)+'"></option>').join('');
+    document.getElementById('lbDomains').replaceChildren(...options.domains.map(d=>new Option(domainLabel('domains',d),d)));
     document.getElementById('lbBuyers').innerHTML=[...new Set(options.buyers.map(pair=>String(pair.buyer||'').trim()).filter(Boolean))].map(buyer=>'<option value="'+escapeHtmlAttr(buyer)+'"></option>').join('');
     document.getElementById('lbSub9').innerHTML=[...new Set([...options.sub9,...options.buyers.map(pair=>pair.sub9)].map(value=>String(value||'').trim()).filter(Boolean))].map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
     document.getElementById('lbPixels').innerHTML=[...new Set([...options.pixels,...options.buyers.map(pair=>pair.pixel)].filter(Boolean))].map(v=>'<option value="'+escapeHtmlAttr(v)+'"></option>').join('');
@@ -4926,6 +5091,7 @@
     syncTemplateSub9Options(formDefaults.lbBuyerName,formDefaults.lbDefaultSub9);
     setPresetOptions('lbDefaultPixel',[...options.pixels,...options.buyers.map(pair=>pair.pixel)],formDefaults.lbDefaultPixel,isSeven(formPlatform())?'Выбери пиксель':'Без пикселя');
     renderLinkDictionary();
+    renderGeoDomains('lb');
     if(archiveWrap)archiveWrap.innerHTML='<details class="lb-archive-panel"><summary>Архив крео <span>'+archived.length+'</span></summary><div class="lb-archive-list">'+
       (archived.length?archived.map(creative=>'<div class="lb-archive-item"><div><strong>'+escapeHtml(creative.name||'Без названия')+'</strong><small>CBO'+escapeHtml(creative.code||'0000')+' · '+(creative.rows||[]).length+' GEO · в архиве с '+new Date(creative.archivedAt).toLocaleDateString('ru-RU')+'</small></div><button class="btn btn-ghost" type="button" data-link-restore="'+escapeHtmlAttr(creative.id)+'">Восстановить</button></div>').join(''):'<p class="lb-archive-empty">Здесь появятся крео без изменений более 3 дней.</p>')+
       '</div></details>';
@@ -4952,7 +5118,7 @@
   function readLinkTemplate(){
     const field=id=>document.getElementById(id)?.value||'';
     const name=field('linkCreativeName').trim();
-    const geos=Array.from(new Set(field('lbGeoList').split(/[,\n;\s]+/).map(value=>value.trim().toUpperCase()).filter(Boolean)));
+    const geos=launchGeos();
     const values={
       platform:alignDomain('lb'),buyer:field('lbBuyerName').trim(),
       assistantTag:cleanAssistantTag(field('lbAssistantTag')),
@@ -4964,7 +5130,6 @@
     if(!name){showToast('Укажи текст или вариацию крео');document.getElementById('linkCreativeName')?.focus();return null;}
     if(!geos.length){showToast('Добавь один или несколько GEO');document.getElementById('lbGeoList')?.focus();return null;}
     if(!values.buyer){showToast('Выбери баера в справочнике');return null;}
-    if(!values.domain){showToast('Укажи домен — без него ссылку собрать нельзя');document.getElementById('lbDefaultDomain')?.focus();return null;}
     if(isSeven(values.platform)&&!/^\d+$/.test(values.pixel)){showToast('Выбери числовой пиксель для '+values.platform);return null;}
     if(!values.sub9){showToast('Укажи sub9');document.getElementById('lbDefaultSub9')?.focus();return null;}
     return {name,geos,values};
@@ -5027,7 +5192,7 @@
     loadingDubDomains=true;
     try{dubCatalog=await shortenerApi('dub/domains');}
     catch(error){dubCatalog={domains:[]};showToast(error.message);}
-    finally{loadingDubDomains=false;renderDubControls();renderStoryBuilder();}
+    finally{loadingDubDomains=false;renderDubControls();renderGeoDomains('lb');renderStoryBuilder();}
   }
   for(const id of ['lbDubDomain','shortDubDomain']){
     document.getElementById(id).addEventListener('change',event=>{
@@ -5045,7 +5210,7 @@
     try{
       const canvas=shortenerCanvasQuery();
       const response=await fetch('/api/shortener/dub'+canvas,{
-        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetUrl,platform:row.platform||"LinkiGroup",sub1:linkBuilderSub1(creative,row),domain:creative.dubDomain??linkBuilderSettings().dubDomain,referenceId:row.id})
+        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetUrl,platform:row.platform||"LinkiGroup",sub1:linkBuilderSub1(creative,row),domain:row.dubDomain??creative.dubDomain??linkBuilderSettings().dubDomain,referenceId:row.id})
       });
       const data=await response.json();
       if(!response.ok || !data.shortUrl)throw new Error(data.error||'Не удалось получить ссылку Dub');
@@ -5067,7 +5232,9 @@
     const button=document.getElementById('createLinkBatchBtn');
     if(button.disabled)return;
     const form=readLinkTemplate();if(!form)return;
-    const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows:form.geos.map(geo=>makeLinkRow(geo,form.values)),updatedAt:Date.now()};
+    const linked=launchDoc(),variants=storyVariants(linked);
+    const rows=form.geos.map(geo=>geoRow(geo,form.values,geoPreferences(false,linked,variants.get(geo),geo,form.values.platform)));
+    const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows,updatedAt:Date.now()};
     creative.story=document.getElementById('lbStory').value;
     if(creative.story){
       const doc=textDocById(JSON.parse(creative.story)[0]);
@@ -5076,10 +5243,16 @@
       creative.rows=creative.rows.filter(row=>!existing.has(storyGeo(row.geo)));
       if(!creative.rows.length)return showToast('Все GEO уже есть для этой платформы');
     }
+    if(creative.rows.some(row=>!row.domain)){
+      showToast('Укажи домен по умолчанию или выбери домен для каждого GEO');
+      document.getElementById('lbDefaultDomain').focus();return;
+    }
     creative.dubDomain=linkBuilderSettings().dubDomain||'';
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
     const nameField=document.getElementById('linkCreativeName'),geoField=document.getElementById('lbGeoList');
     if(nameField)nameField.value='';if(geoField)geoField.value='';
+    launchDomains.clear();
+    renderGeoDomains('lb');
     showToast('Создано ссылок: '+creative.rows.length);
     button.disabled=true;
     try{for(const row of creative.rows.slice())await shortenCreativeRow(creative,row);}
@@ -5096,7 +5269,7 @@
   document.getElementById('lbDomainMenu').addEventListener('click',event=>{
     const choice=event.target.closest('[data-domain-value]');if(!choice)return;
     document.getElementById('lbDefaultDomain').value=choice.dataset.domainValue;
-    closeBuilderDomainMenu();saveTemplateFieldDefaults();
+    closeBuilderDomainMenu();saveTemplateFieldDefaults();renderGeoDomains('lb');
   });
   document.addEventListener('click',event=>{if(!event.target.closest('.lb-domain-combobox'))closeBuilderDomainMenu();});
   ['lbAssistantTag','lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
@@ -5495,7 +5668,7 @@
     panel.hidden=creativeTextMode!=='editor'||!variation||(window.currentUser?.role!=='admin'&&window.currentUser?.permissions?.creatives===false);
     if(panel.hidden)return;
     const ref=JSON.stringify([doc.id,variation.id]);
-    document.getElementById('storyBuilderGeos').value=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt).map(item=>item.title).join(', ');
+    document.getElementById('storyBuilderGeos').value=[...storyVariants(doc).keys()].join(', ');
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     const reset=panel.dataset.story!==ref;
     if(reset){
@@ -5516,6 +5689,7 @@
     for(const value of new Set(dubCatalog?.domains||[]))domain.add(new Option(value,value));
     if(selected&&!Array.from(domain.options).some(option=>option.value===selected))domain.add(new Option(selected,selected));
     domain.value=selected;
+    if(storyDrawer.open)renderGeoDomains('storyBuilder');
     if(dubCatalog===null&&!loadingDubDomains)loadDubDomains();
   }
   document.getElementById('storyBuilderBuyer').addEventListener('input',()=>{
@@ -5531,13 +5705,13 @@
     if(!doc||!variation)return;
     const field=id=>document.getElementById(id).value.trim();
     const name=field('storyBuilderName');
-    const variants=doc.variations.filter(item=>!isDefaultText(item)&&!item.archivedAt&&item.title.trim());
+    const variants=storyVariants(doc);
     const platform=alignDomain('storyBuilder');
     const existing=storyIndex(doc,platform),pending=[],jobs=[];
     let reused=0,changed=false;
-    for(const geo of new Set(variants.map(item=>storyGeo(item.title)))){
+    for(const [geo,item] of variants){
       const link=existing.get(geo);
-      if(!link)pending.push(variants.find(item=>storyGeo(item.title)===geo));
+      if(!link)pending.push(item);
       else if(link.url){
         reused++;
         if(fillStory(doc,geo,link.url))changed=true;
@@ -5551,12 +5725,13 @@
     if(pending.length){
       const buyer=field('storyBuilderBuyer');
       const values={platform:platformOf('storyBuilder'),domain:field('storyBuilderDomain'),buyer,sub9:field('storyBuilderSub9'),pixel:field('storyBuilderPixel'),date:todayStr(),assistantTag:buyerAssistantTag(buyer)};
-      if(!name||!values.domain||!buyer||(!values.sub9)||!/^\d+$/.test(values.pixel)){
-        const [id,hint]=!name?['Name','название крео']:!values.domain?['Domain','домен ссылки']:!buyer?['Buyer','баера']:!values.sub9?['Sub9','sub9']:['Pixel','числовой ID пикселя'];
+      const missingDomain=!values.domain&&pending.some(item=>!item.linkDomains?.[platform]?.domain);
+      if(!name||missingDomain||!buyer||(!values.sub9)||!/^\d+$/.test(values.pixel)){
+        const [id,hint]=!name?['Name','название крео']:missingDomain?['Domain','домен ссылки']:!buyer?['Buyer','баера']:!values.sub9?['Sub9','sub9']:['Pixel','числовой ID пикселя'];
         message.textContent='Укажи '+hint+'.';
         document.getElementById('storyBuilder'+id).focus();return;
       }
-      const creative={id:uid(),code:newLinkBuilderCode(),name,storyDocId:doc.id,dubDomain:field('storyBuilderDubDomain'),rows:pending.map(item=>({...makeLinkRow(item.title,values),storyVariationId:item.id})),updatedAt:Date.now()};
+      const creative={id:uid(),code:newLinkBuilderCode(),name,storyDocId:doc.id,dubDomain:field('storyBuilderDubDomain'),rows:pending.map(item=>({...geoRow(item.title,values,item.linkDomains?.[platform]||{}),storyVariationId:item.id})),updatedAt:Date.now()};
       rememberBuyerPixel(values);
       const defaults=linkBuilderDefaults();Object.assign(defaults,values);
       rememberLinkBuilderValue('domain',values.domain,values.platform);rememberLinkBuilderValue('sub9',values.sub9);
@@ -5583,7 +5758,10 @@
         message.textContent='Готово: '+(jobs.length-failed.length)+'. Уже были: '+reused+'.'+
           (failed.length?' Не удалось сократить: '+failed.map(job=>job.row.geo).join(', ')+'. Повтори создание.':'');
       }
-    }finally{button.disabled=false;selector.disabled=false;}
+    }finally{
+      button.disabled=false;selector.disabled=false;
+      if(storyDrawer.open)renderGeoDomains('storyBuilder');
+    }
   }
   document.getElementById('createStoryLinksBtn').addEventListener('click',createStoryLinks);
   function cleanDubLink(url){return String(url||'').split(/[?#]/,1)[0];}
@@ -5690,6 +5868,7 @@
     document.getElementById('storyBuilder').removeAttribute('data-story');
     renderLinkDictionary();renderStoryBuilder();
     storyDrawer.showModal();
+    renderGeoDomains('storyBuilder');
   });
   document.getElementById('closeStoryLinks').addEventListener('click',()=>storyDrawer.close());
   storyDrawer.addEventListener('close',()=>dictionaryHome.prepend(storyDictionary));

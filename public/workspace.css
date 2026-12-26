@@ -482,3 +482,49 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   .geo-options{grid-template-columns:repeat(auto-fit,minmax(70px,1fr));max-height:min(20dvh,132px)}
   #databaseDocument pre{padding:14px}
 }
+
+/* Destination notes and per-variation routing */
+#app .domain-note,#app .geo-domain-row small{
+  display:block;margin-top:4px;font:400 12px/1.4 system-ui;color:var(--ui-muted);
+  letter-spacing:normal;text-transform:none;white-space:normal;overflow-wrap:anywhere;
+}
+#app .domain-note:empty,#app .geo-domain-row small:empty,#app .geo-domains[hidden]{display:none}
+@container (min-width:721px){
+  #app #lbDictionaryPanel .lb-dictionary-item:has([data-domain-note]){
+    grid-template-columns:repeat(2,minmax(0,1fr)) auto auto auto;
+  }
+}
+@container (max-width:720px){
+  #app #lbDictionaryPanel .lb-dictionary-item:has([data-domain-note]) .btn-danger{grid-column:1/-1}
+}
+#app .geo-domains{
+  container-type:inline-size;min-width:0;border:1px solid var(--ui-border);
+  border-radius:8px;margin:12px 0;color:var(--ui-text);background:var(--ui-panel);
+}
+#app #lbGeoDomains{margin:0 clamp(14px,2vw,22px) 16px}
+#app .geo-domains summary{padding:12px;cursor:pointer;font:600 13px/1.4 system-ui}
+#app .geo-domains summary:hover{background:var(--ui-raised)}
+#app .geo-domain-list{max-height:min(38dvh,340px);overflow:auto;scrollbar-gutter:stable}
+#app .geo-domain-head,#app .geo-domain-row{
+  display:grid;grid-template-columns:68px repeat(2,minmax(0,1fr));align-items:center;
+  gap:4px 10px;padding:9px 12px;border-top:1px solid var(--ui-border);
+  font:400 13px/1.4 system-ui;overflow-wrap:anywhere;
+}
+#app .geo-domain-head{background:var(--ui-raised);font-size:12px;color:var(--ui-muted)}
+#app .geo-domain-row select{
+  width:100%;min-width:0;max-width:100%;height:36px;padding:6px 8px;border-radius:6px;
+  font:400 13px/1.3 system-ui;text-overflow:ellipsis;border:1px solid var(--ui-border);
+  color:var(--ui-text);background:var(--ui-bg);
+}
+#app .geo-domain-row[data-custom=true] strong{border-left:2px solid currentColor;padding-left:6px}
+#app .geo-domain-row :is(small,span){grid-column:2/-1;color:var(--ui-muted);font-size:12px}
+@container (max-width:435px){
+  #app .geo-domain-head,#app .geo-domain-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px}
+  #app .geo-domain-head span:first-child{display:none}
+  #app .geo-domain-row :is(strong,span,small){grid-column:1/-1}
+}
+#app #lbDictionaryNewNote[hidden]{display:none}
+#app #lbDictionaryNewNote:not([hidden]){grid-column:1}
+#app #lbDictionaryNewNote:not([hidden]) + button{grid-column:2;grid-row:1/3;align-self:end}
+#app .lb-dictionary-single:has(#lbDictionaryNewNote:not([hidden])){grid-template-rows:auto auto}
+#app #storyBuilder .story-builder-grid label:has(#storyBuilderPixel){grid-column:1/-1}
