@@ -182,3 +182,25 @@ test('Mixed GEO batches preserve default domains, skip originals, and isolate va
   assert.equal(row('NL').domain,'updated.test');
   assert.equal(item.linkDomains,undefined);
 });
+
+test('Opening the domain picker shows all platform domains before filtering by note or address',()=>{
+  const ctx=domainContext();
+  const options={domains:['linki.test'],sevenDomains:['main.test','second.test']};
+  ctx.linkBuilderOptions=()=>options;
+  ctx.isLinkiHost=()=>false;
+  ctx.state={linkBuilders:[{rows:[
+    {domain:'third.test',platform:'7kWTF'},{domain:'MAIN.TEST',platform:'7kWTF'}
+  ]},{rows:[{domain:'retired.test',platform:'SkakApp'}]}]};
+  const source=(from,to)=>snippet('public/app.js',from,to);
+  vm.runInNewContext(source('const supportedPlatform=', 'const platformOf=')+
+    source('function domainChoices(','function bindDomainPicker(')+
+    source('function collectLaunchDomains(','function renderLinkBuilder('),ctx);
+  ctx.saveDomainNote('sevenDomains','second.test','second.test','Tier-3');
+  ctx.collectLaunchDomains();
+  ctx.collectLaunchDomains();
+  const values=(platform,query)=>Array.from(ctx.domainChoices(platform,query),o=>o.value);
+  assert.deepEqual(values('7kWTF'),['main.test','second.test','third.test']);
+  assert.deepEqual(values('7kWTF','tier-3'),['second.test']);
+  assert.deepEqual(values('7kWTF','THIRD'),['third.test']);
+  assert.deepEqual(values('LinkiGroup'),['linki.test']);
+});

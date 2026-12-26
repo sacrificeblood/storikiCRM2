@@ -4502,13 +4502,9 @@
     const input=document.getElementById(story?'storyBuilderDomain':'lbDefaultDomain');
     const pixelInput=document.getElementById(story?'storyBuilderPixel':'lbDefaultPixel');
     pixelInput.closest('label').firstChild.textContent=platform==='7kWTF'?'Pixel / pixelId':'Pixel / fbp';
-    const domains=linkBuilderOptions()[domainKey(platform)];
-    const defaults=linkBuilderDefaults();
-    if(reset)input.value=formDomain(platform,defaults);
-    if(story){
-      document.getElementById('storyBuilderDomains').replaceChildren(...domains.map(d=>new Option(domainLabel(domainKey(platform),d),d)));
-    }else{
-      closeBuilderDomainMenu();
+    if(reset)input.value=formDomain(platform,linkBuilderDefaults());
+    if(reset||!story)closeBuilderDomainMenu(prefix);
+    if(!story){
       document.getElementById('lbFormat').textContent=platform+' · sub1=GEO_CBO0000_крео_geo_баер_ассист_дата'+(platform==='7kWTF'?' · pixelId и sub9 обязательны':'');
       pixelInput.required=seven;
       if(pixelInput.options.length)pixelInput.options[0].textContent=seven?'Выбери пиксель':'Без пикселя';
@@ -4530,10 +4526,15 @@
     document.getElementById(prefix+'GeoDomains').addEventListener('toggle',()=>renderGeoDomains(prefix));
   }
   document.getElementById('lbGeoList').addEventListener('input',()=>renderGeoDomains('lb'));
-  function closeBuilderDomainMenu(){
-    const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
-    if(menu)menu.hidden=true;
-    if(input)input.setAttribute('aria-expanded','false');
+  function domainPicker(prefix){
+    const input=document.getElementById(prefix==='lb'?'lbDefaultDomain':'storyBuilderDomain');
+    return {input,menu:document.getElementById(prefix+'DomainMenu'),toggle:document.getElementById(prefix+'DomainToggle')};
+  }
+  function closeBuilderDomainMenu(prefix){
+    const {input,menu}=domainPicker(prefix);
+    menu.hidden=true;
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
   }
   // Saved with the buyer's dictionary. Notes are display-only, never URL components.
   function domainNoteKey(kind,value){
@@ -4671,17 +4672,84 @@
     list.replaceChildren(...rows);
     list.scrollTop=oldScroll;
   }
-  function renderBuilderDomainMenu(query='',showAll=false){
-    const menu=document.getElementById('lbDomainMenu'),input=document.getElementById('lbDefaultDomain');
-    if(!menu||!input)return;
-    const domains=linkBuilderOptions()[domainKey(platformOf('lb'))];
-    const search=String(query||'').trim().toLowerCase();
-    const label=value=>domainLabel(domainKey(platformOf('lb')),value);
-    const shown=showAll||!search?domains:domains.filter(value=>label(value).toLowerCase().includes(search));
-    menu.innerHTML=shown.length?shown.map(value=>'<button type="button" role="option" data-domain-value="'+escapeHtmlAttr(value)+'">'+escapeHtml(label(value))+'</button>').join(''):
-      '<p>Нет совпадений. Введи новый домен — он сохранится автоматически.</p>';
-    menu.hidden=false;
-    input.setAttribute('aria-expanded','true');
+  function domainChoices(platform,query=''){
+    const kind=domainKey(platform);
+    const search=query.trim().toLowerCase();
+    return linkBuilderOptions()[kind].map(value=>({value,label:domainLabel(kind,value)}))
+      .filter(option=>!search||option.label.toLowerCase().includes(search));
+  }
+  function bindDomainPicker(prefix){
+    const {input,menu,toggle}=domainPicker(prefix);
+    const close=()=>closeBuilderDomainMenu(prefix);
+    let active=-1,filtered=false,initial=input.value;
+    // Only actual typing filters the list. Opening it with a preset must show all domains.
+    function open(query=''){
+      const choices=domainChoices(platformOf(prefix),query);
+      filtered=!!query.trim();
+      active=-1;
+      input.removeAttribute('aria-activedescendant');
+      menu.innerHTML=choices.length?choices.map(({value,label},i)=>
+        '<button type="button" tabindex="-1" role="option" id="'+menu.id+'-'+i+'" aria-selected="'+(value===input.value)+'" data-domain-value="'+escapeHtmlAttr(value)+'">'+escapeHtml(label)+'</button>'
+      ).join(''):'<p>'+(query?'Нет совпадений. Можно ввести новый домен.':'В справочнике нет доменов этой платформы. Можно ввести адрес вручную.')+'</p>';
+      const rect=input.getBoundingClientRect();
+      const below=window.innerHeight-rect.bottom;
+      const above=rect.top;
+      const up=below<340&&above>below;
+      menu.classList.toggle('opens-up',up);
+      menu.style.maxHeight=Math.max(100,Math.min(320,(up?above:below)-24))+'px';
+      menu.hidden=false;
+      menu.scrollTop=0;
+      input.setAttribute('aria-expanded','true');
+    }
+    function choose(option){
+      input.value=initial=option.dataset.domainValue;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      close();
+    }
+    input.addEventListener('focus',()=>{initial=input.value;open();});
+    // A partial search or a matching note must never become the destination URL.
+    input.addEventListener('change',()=>{
+      const value=input.value.trim();
+      if(filtered&&value&&!value.includes('.')&&domainChoices(platformOf(prefix),value).length){
+        input.value=initial;
+      }
+    },true);
+    input.addEventListener('click',()=>{if(menu.hidden)open();});
+    input.addEventListener('input',()=>open(input.value));
+    input.addEventListener('blur',close);
+    input.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!menu.hidden){
+        event.preventDefault();event.stopPropagation();input.value=initial;close();return;
+      }
+      if(event.key==='Enter'&&!menu.hidden){
+        event.preventDefault();
+        if(active>=0)choose(menu.children[active]);
+        else close();
+        return;
+      }
+      if(!['ArrowDown','ArrowUp'].includes(event.key))return;
+      event.preventDefault();
+      if(menu.hidden)open();
+      const options=menu.querySelectorAll('[role=option]');
+      if(!options.length)return;
+      options[active]?.classList.remove('highlighted');
+      active=event.key==='ArrowDown'?(active+1)%options.length:active<=0?options.length-1:active-1;
+      const option=options[active];
+      option.classList.add('highlighted');
+      input.setAttribute('aria-activedescendant',option.id);
+      option.scrollIntoView({block:'nearest'});
+    });
+    // Keep the input focused until the choice is committed, including after a search.
+    for(const el of [toggle,menu])el.addEventListener('mousedown',event=>event.preventDefault());
+    toggle.addEventListener('click',()=>{
+      if(!menu.hidden&&!filtered)return close();
+      if(document.activeElement!==input)input.focus({preventScroll:true});
+      else open();
+    });
+    menu.addEventListener('click',event=>{
+      const option=event.target.closest('[data-domain-value]');
+      if(option)choose(option);
+    });
   }
   function buyerSub9Values(buyer){
     const key=String(buyer||'').trim().toLowerCase();
@@ -4917,7 +4985,7 @@
     const values=linkBuilderOptions()[kind],seen=new Set(values.map(value=>String(value).toLowerCase()));
     let added=0;
     incoming.forEach(value=>{const key=value.toLowerCase();if(seen.has(key))return;values.unshift(value);seen.add(key);added++;});
-    linkBuilderOptions()[kind]=values.slice(0,500);
+    if(!['domains','sevenDomains'].includes(kind))linkBuilderOptions()[kind]=values.slice(0,500);
     return added;
   }
   function reconcileSub9(previous,replacement){
@@ -5037,16 +5105,30 @@
     }
   });
 
+  function collectLaunchDomains(){
+    // Preserve dictionary order: the first entry is the fallback for that platform.
+    const options=linkBuilderOptions();
+    const seen={};
+    for(const kind of ['domains','sevenDomains']){
+      seen[kind]=new Set(options[kind].map(value=>String(value).trim().toLowerCase()));
+    }
+    for(const creative of (state.linkBuilders||[]).filter(activeBuilder)){
+      for(const row of creative.rows||[]){
+        const value=String(row.domain||'').trim();
+        const kind=domainKey(isLinkiHost(value)?'LinkiGroup':row.platform);
+        if(!value||seen[kind].has(value.toLowerCase()))continue;
+        seen[kind].add(value.toLowerCase());
+        options[kind].push(value);
+      }
+    }
+  }
   function renderLinkBuilder(){
     renderDubControls();
     const wrap=document.getElementById('linkBuilderList');
     const archiveWrap=document.getElementById('linkBuilderArchive');
     const priorSettings=(state.linkBuilders||[]).find(entry=>entry.id==='__link_builder_settings__');
     const priorOptions=JSON.stringify(priorSettings?.settings?.options||null);
-    (state.linkBuilders||[]).filter(activeBuilder).forEach(creative=>(creative.rows||[]).forEach(row=>{
-      rememberLinkBuilderValue('domain',row.domain,row.platform);
-
-    }));
+    collectLaunchDomains();
     const options=linkBuilderOptions(),defaults=linkBuilderDefaults();
     const buyerName=presetBuyer();
     let changed=priorOptions!==JSON.stringify(options);
@@ -5259,19 +5341,8 @@
     finally{button.disabled=false;}
   }
   document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);syncTemplateAssistantTag(event.target.value);syncTemplatePixel(event.target.value);saveTemplateFieldDefaults();});
-  document.getElementById('lbDefaultDomain').addEventListener('focus',()=>renderBuilderDomainMenu('',true));
-  document.getElementById('lbDefaultDomain').addEventListener('input',event=>renderBuilderDomainMenu(event.target.value));
-  document.getElementById('lbDefaultDomain').addEventListener('keydown',event=>{if(event.key==='Escape')closeBuilderDomainMenu();});
-  document.getElementById('lbDomainToggle').addEventListener('click',()=>{
-    const menu=document.getElementById('lbDomainMenu');
-    if(menu.hidden)renderBuilderDomainMenu('',true);else closeBuilderDomainMenu();
-  });
-  document.getElementById('lbDomainMenu').addEventListener('click',event=>{
-    const choice=event.target.closest('[data-domain-value]');if(!choice)return;
-    document.getElementById('lbDefaultDomain').value=choice.dataset.domainValue;
-    closeBuilderDomainMenu();saveTemplateFieldDefaults();renderGeoDomains('lb');
-  });
-  document.addEventListener('click',event=>{if(!event.target.closest('.lb-domain-combobox'))closeBuilderDomainMenu();});
+  bindDomainPicker('lb');
+  bindDomainPicker('storyBuilder');
   ['lbAssistantTag','lbDefaultDomain','lbDefaultSub9','lbDefaultPixel','lbDefaultDate'].forEach(id=>{
     document.getElementById(id).addEventListener('change',()=>saveTemplateFieldDefaults(id==='lbDefaultPixel'));
   });
@@ -5866,6 +5937,7 @@
   document.getElementById('openStoryLinks').addEventListener('click',()=>{
     document.getElementById('storyDictionaryMount').appendChild(storyDictionary);
     document.getElementById('storyBuilder').removeAttribute('data-story');
+    collectLaunchDomains();
     renderLinkDictionary();renderStoryBuilder();
     storyDrawer.showModal();
     renderGeoDomains('storyBuilder');

@@ -528,3 +528,11 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #app #lbDictionaryNewNote:not([hidden]) + button{grid-column:2;grid-row:1/3;align-self:end}
 #app .lb-dictionary-single:has(#lbDictionaryNewNote:not([hidden])){grid-template-rows:auto auto}
 #app #storyBuilder .story-builder-grid label:has(#storyBuilderPixel){grid-column:1/-1}
+#storyLinksDrawer .lb-domain-field{display:grid;min-width:0;gap:6px;align-content:start}
+#app .lb-domain-combobox>button{top:50%;transform:translateY(-50%);height:calc(100% - 6px);font-size:16px}
+#app .lb-domain-menu.opens-up{top:auto;bottom:calc(100% + 5px)}
+#app .lb-domain-menu{overscroll-behavior:contain;text-transform:none;letter-spacing:normal}
+#app .lb-domain-menu button{font:400 13px/1.45 system-ui;white-space:normal}
+#app .lb-domain-menu button[aria-selected=true]{font-weight:650;background:var(--ui-raised)}
+#app .lb-domain-menu button.highlighted{background:var(--ui-hover)!important;outline:1px solid var(--ui-focus)}
+#app .lb-domain-menu p{color:var(--ui-muted)}
