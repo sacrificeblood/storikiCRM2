@@ -204,3 +204,54 @@ test('Opening the domain picker shows all platform domains before filtering by n
   assert.deepEqual(values('7kWTF','THIRD'),['third.test']);
   assert.deepEqual(values('LinkiGroup'),['linki.test']);
 });
+
+function pullContext(builders){
+  const ctx={state:{linkBuilders:builders},linkBuilderUrl:()=> 'target',isDefaultText:item=>item.isDefault};
+  const source=(from,to)=>snippet('public/app.js',from,to);
+  vm.runInNewContext(source('const supportedPlatform=', 'const platformOf=')+
+    source('function cleanDubLink(','function storyIndex(')+
+    source('function storyMacro(','// Older automatic')+
+    source('function storyPullPlan(','function pullStoryLinks('),ctx);
+  return ctx;
+}
+test('Pull resolves ready links across platforms by file and exact GEO, ignoring pending rows',()=>{
+  const doc={id:'story',title:'Example',variations:['mx','CL','AR','PE','BO','MXEU'].map(title=>({title,id:title,content:'{{ LINK\u00a0}}'}))};
+  const row=(geo,platform,url)=>({id:geo,geo,platform,dubUrl:url,dubTarget:'target'});
+  const ctx=pullContext([
+    {storyDocId:'story',name:'custom naming',rows:[
+      row('MX','7kWTF','https://go.test/mx?tracking=1'),row('CL','7kWTF',''),
+      row('PE','LinkiGroup',''),{...row('BO','7kWTF','https://go.test/bo'),dubTarget:'old'}
+    ]},
+    {name:' example ',rows:[row('CL','LinkiGroup','https://go.test/cl'),row('MX','LinkiGroup','https://go.test/other'),row('MXEU','SkakApp','https://go.test/retired')]},
+    {settings:{manualDubLinks:[{story:JSON.stringify(['story','AR']),name:'custom',geo:'AR',url:'https://go.test/ar'}]}}
+  ]);
+  const plan=ctx.storyPullPlan(doc);
+  assert.equal(plan.groups.get('MX').selected.url,'https://go.test/mx');
+  assert.equal(plan.groups.get('CL').selected.url,'https://go.test/cl');
+  assert.equal(plan.groups.get('AR').selected.url,'https://go.test/ar');
+  assert.deepEqual([...plan.missing],['MXEU']);
+  assert.deepEqual([...plan.pending],['PE']);
+  assert.deepEqual([...plan.changed],['BO']);
+});
+test('Pull asks about distinct URLs and same-named files, respecting previous choices and skipped texts',()=>{
+  const doc={id:'d',title:'Story',variations:[
+    {id:'default',isDefault:true,title:'Default',content:'{{link}}'},
+    {id:'old',archivedAt:123,title:'NL',content:'{{link}}'},
+    {id:'one',title:'MX',content:'{{link}}'},{id:'two',title:'CL',content:'{{LINK}}'},
+    {id:'three',title:'CO',content:'text'},{id:'four',title:'UK',content:'https://go.test/x',linkInserted:true}
+  ]};
+  const row=(id,geo,platform)=>({id,geo,platform,dubUrl:'https://go.test/'+id,dubTarget:'target'});
+  const ctx=pullContext([
+    {storyDocId:'d',rows:[row('a','MX','LinkiGroup'),row('b','MX','7kWTF'),row('b','MX','7kWTF')]},
+    {storyDocId:'other',name:'Story',rows:[row('c','CL','LinkiGroup')]}
+  ]);
+  const plan=ctx.storyPullPlan(doc);
+  assert.equal(plan.groups.get('MX').links.size,2);
+  assert.equal(plan.groups.get('MX').selected,undefined);
+  assert.equal(plan.groups.get('CL').selected,undefined);
+  assert.equal(plan.inserted,1);
+  assert.equal(plan.withoutMacro,1);
+  assert.equal(plan.missing.length,0);
+  doc.variations[2].savedLinkId='b';
+  assert.equal(ctx.storyPullPlan(doc).groups.get('MX').selected.id,'b');
+});

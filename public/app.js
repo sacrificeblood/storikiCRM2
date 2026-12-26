@@ -140,11 +140,13 @@
     }
   }
 
-  function showToast(msg){
+  let toastTimer;
+  function showToast(msg,duration=1800){
     const t = document.getElementById('toast');
     t.textContent = msg;
     t.classList.add('show');
-    setTimeout(()=>t.classList.remove('show'), 1800);
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>t.classList.remove('show'),duration);
   }
 
   // ---------- NOTES BOARD ----------
@@ -5836,14 +5838,16 @@
   }
   document.getElementById('createStoryLinksBtn').addEventListener('click',createStoryLinks);
   function cleanDubLink(url){return String(url||'').split(/[?#]/,1)[0];}
-  function savedStoryLinks(){
+  function savedStoryLinks(includeUnavailable=false){
     const items=[];
     for(const creative of state.linkBuilders||[]){
       for(const row of creative.rows||[]){
         const target=linkBuilderUrl(creative,row);
-        if(target&&row.dubTarget===target&&row.dubUrl)items.push({
-          id:row.id,platform:row.platform,name:linkBuilderSub1(creative,row)||creative.name,creativeName:creative.name,
-          geo:row.geo,target,url:cleanDubLink(row.dubUrl)
+        const url=target&&row.dubTarget===target?cleanDubLink(row.dubUrl):'';
+        if(url||includeUnavailable)items.push({
+          id:row.id,platform:row.platform,creativeName:creative.name,
+          storyDocId:creative.storyDocId,story:creative.story,date:row.date,
+          geo:row.geo,target,url,changed:!!row.dubUrl&&!url
         });
       }
       for(const item of creative.settings?.manualDubLinks||[]){
@@ -5876,7 +5880,7 @@
     if(savedIds.size)for(const item of savedStoryLinks())if(savedIds.has(item.id))add(item);
     return index;
   }
-  function storyMacro(){return /\{\{[ \t]*link[ \t]*\}\}/gi;}
+  function storyMacro(){return /\{\{[ \t\u00a0\u200b]*link[ \t\u00a0\u200b]*\}\}/gi;}
   // Older automatic insertions stored only the URL. Check before editing it away.
   const checkedLinks=new WeakSet();
   function detectPreviousLink(item){
@@ -5952,35 +5956,109 @@
     if(variation.archivedAt)activeTextVariationId=null;
     saveState(true);renderCreativeTexts();
   });
+  // Pull is a file-wide action. The last platform opened in a builder is not
+  // evidence of which platform owns an existing link.
+  function storyPullPlan(doc){
+    const refs=new Set(doc.variations.map(item=>JSON.stringify([doc.id,item.id])));
+    const title=storyGeo(doc.title);
+    const groups=new Map();
+    const result={groups,inserted:0,withoutMacro:0,missing:[],pending:[],changed:[]};
+    for(const item of doc.variations){
+      if(item.archivedAt||isDefaultText(item))continue;
+      if(!storyMacro().test(item.content||'')){
+        if((item.linkInserted||item.savedLinkId)&&/https?:\/\//i.test(item.content||''))result.inserted++;
+        else result.withoutMacro++;
+        continue;
+      }
+      const geo=storyGeo(item.title);
+      if(!geo){result.missing.push('без GEO');continue;}
+      if(!groups.has(geo))groups.set(geo,{items:[],links:new Map(),priority:0});
+      groups.get(geo).items.push(item);
+    }
+    if(!groups.size)return result;
+    for(const link of savedStoryLinks(true)){
+      const group=groups.get(storyGeo(link.geo));
+      if(!group||!supportedPlatform(link.platform))continue;
+      const saved=link.id&&group.items.some(item=>item.savedLinkId===link.id);
+      const bound=(link.storyDocId&&link.storyDocId===doc.id)||refs.has(link.story);
+      const named=title&&storyGeo(link.creativeName)===title;
+      if(!saved&&!bound&&!named)continue;
+      if(!link.url){
+        if(link.changed)group.changed=true;
+        else group.pending=true;
+        continue;
+      }
+      // A matching name on a different file needs explicit confirmation.
+      const priority=saved?4:bound?3:link.storyDocId||link.story?1:2;
+      if(priority<group.priority)continue;
+      if(priority>group.priority)group.links.clear();
+      group.priority=priority;
+      group.links.set(link.url,link);
+    }
+    for(const [geo,group] of groups){
+      if(!group.links.size){
+        (group.changed?result.changed:group.pending?result.pending:result.missing).push(geo);
+        groups.delete(geo);
+      }else if(group.links.size===1&&group.priority>1){
+        group.selected=group.links.values().next().value;
+      }
+    }
+    return result;
+  }
   function pullStoryLinks(){
     const doc=activeTextDoc();
     if(!doc)return;
-    const platform=formPlatform(),index=storyIndex(doc,platform);
-    const fallback=new Map();
-    for(const link of savedStoryLinks()){
-      if((link.platform||'LinkiGroup')!==platform)continue;
-      if(storyGeo(link.creativeName)!==storyGeo(doc.title))continue;
-      const geo=storyGeo(link.geo);
-      if(!fallback.has(geo))fallback.set(geo,new Map());
-      fallback.get(geo).set(link.url,link);
-    }
-    let updated=0,withoutMacro=0;
-    const missing=new Set();
-    for(const item of doc.variations){
-      if(item.archivedAt||isDefaultText(item))continue;
-      if(!storyMacro().test(item.content||'')){withoutMacro++;continue;}
-      const geo=storyGeo(item.title);
-      const candidates=fallback.get(geo);
-      const link=index.get(geo) || (candidates?.size===1&&candidates.values().next().value);
-      if(!geo||!link?.url){missing.add(geo||'без GEO');continue;}
-      if(applyStoryUrl(doc,item,link.url,true)){
-        item.savedLinkId=link.id;
-        updated++;
+    const plan=storyPullPlan(doc);
+    function apply(){
+      if(activeTextDoc()!==doc)return showToast('Файл изменился. Подтяни ссылки ещё раз.');
+      let updated=0,skipped=0;
+      for(const group of plan.groups.values()){
+        const link=group.selected;
+        if(!link){skipped+=group.items.length;continue;}
+        for(const item of group.items){
+          if(applyStoryUrl(doc,item,link.url,true)){
+            item.savedLinkId=link.id;
+            updated++;
+          }
+        }
       }
+      if(updated)saveState(true);
+      const lines=['Обновлено текстов: '+updated];
+      if(plan.inserted)lines.push('Уже со ссылкой: '+plan.inserted);
+      if(plan.withoutMacro)lines.push('Без {{link}}: '+plan.withoutMacro);
+      if(skipped)lines.push('Пропущено: '+skipped);
+      if(plan.missing.length)lines.push('Нет ссылки для этого файла: '+plan.missing.join(', '));
+      if(plan.pending.length)lines.push('Dub ещё не готов: '+plan.pending.join(', '));
+      if(plan.changed.length)lines.push('Адрес изменился после сокращения: '+plan.changed.join(', '));
+      showToast(lines.join(' · '),lines.length>1?6000:2200);
     }
-    if(updated)saveState(true);
-    showToast('Обновлено текстов: '+updated+' · Без метки: '+withoutMacro+
-      (missing.size?' · Нет однозначной ссылки: '+[...missing].join(', '):''));
+    const choices=[...plan.groups].filter(([,group])=>!group.selected);
+    if(!choices.length)return apply();
+    const dialog=document.getElementById('storyLinkChoices');
+    const list=dialog.querySelector('.story-link-choices');
+    list.replaceChildren();
+    for(const [geo,group] of choices){
+      const label=document.createElement('label');
+      label.textContent=geo+(group.priority===1?' · одноимённый файл':'');
+      const select=document.createElement('select');
+      select.add(new Option('Пропустить',''));
+      for(const link of group.links.values()){
+        const caption=[link.platform||'LinkiGroup',link.url,domainHost(link.target),link.date].filter(Boolean);
+        select.add(new Option(caption.join(' · '),link.url));
+      }
+      select.onchange=()=>{group.selected=group.links.get(select.value);};
+      label.append(select);
+      list.append(label);
+    }
+    const ready=plan.groups.size-choices.length;
+    dialog.querySelector('p').textContent=(ready?'Ссылки для '+ready+' GEO подставятся автоматически. ':'')+
+      'Выбери ссылку для каждого GEO ниже или оставь «Пропустить». Изменятся только метки {{link}}.';
+    dialog.returnValue='';
+    dialog.onclose=()=>{
+      dialog.onclose=null;
+      if(dialog.returnValue==='apply')apply();
+    };
+    dialog.showModal();
   }
   document.getElementById('pullStoryLink').addEventListener('click',pullStoryLinks);
   document.getElementById('copyStory').addEventListener('click',()=>{

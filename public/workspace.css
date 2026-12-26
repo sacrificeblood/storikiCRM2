@@ -536,3 +536,9 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #app .lb-domain-menu button[aria-selected=true]{font-weight:650;background:var(--ui-raised)}
 #app .lb-domain-menu button.highlighted{background:var(--ui-hover)!important;outline:1px solid var(--ui-focus)}
 #app .lb-domain-menu p{color:var(--ui-muted)}
+#storyLinkChoices{width:min(620px,94vw);max-height:90dvh;overflow:auto}
+#storyLinkChoices .story-link-choices{display:grid;gap:14px;max-height:48dvh;overflow:auto;margin:0 -4px 20px;padding:4px}
+#storyLinkChoices label{min-width:0;font:600 13px/1.4 system-ui}
+#storyLinkChoices select{width:100%;min-width:0;border:1px solid var(--ui-border);border-radius:7px;padding:9px;font:400 14px system-ui}
+#storyLinkChoices footer{flex-wrap:wrap}
+#toast{width:max-content;max-width:min(640px,92vw);box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
