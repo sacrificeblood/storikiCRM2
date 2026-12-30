@@ -6094,14 +6094,58 @@
   function shortUrl(item){return 'https://'+item.domain+'/'+item.slug;}
   function renderShortener(){const ds=document.getElementById('shortDomainSelect'),selected=ds.value;ds.innerHTML=shortenerDomains.length?shortenerDomains.map(d=>'<option value="'+escapeHtmlAttr(d.id)+'">'+escapeHtml(d.domain)+'</option>').join(''):'<option value="">Добавь домен ниже</option>';if(shortenerDomains.some(d=>d.id===selected))ds.value=selected;document.getElementById('shortenBtn').disabled=!ds.value;document.getElementById('shortDeleteDomainBtn').disabled=!ds.value;const sources=[];(state.linkBuilders||[]).filter(c=>c.id!=='__link_builder_settings__').forEach(c=>(c.rows||[]).forEach(row=>{const url=linkBuilderUrl(c,row);if(url)sources.push({url,label:(c.name||'Крео')+' · '+(row.geo||'GEO')+' · '+url});}));const sel=document.getElementById('shortReadyLinks'),old=sel.value;sel.innerHTML='<option value="">Крео и GEO</option>'+sources.map((x,i)=>'<option value="'+i+'">'+escapeHtml(x.label)+'</option>').join('');if(old&&Number(old)<sources.length)sel.value=old;sel.dataset.sources=JSON.stringify(sources);document.getElementById('shortLinksList').innerHTML=shortenerLinks.length?shortenerLinks.map(x=>'<div class="shortener-row" data-short-id="'+escapeHtmlAttr(x.id)+'"><a href="'+escapeHtmlAttr(shortUrl(x))+'" target="_blank" rel="noopener">'+escapeHtml(shortUrl(x))+'</a><small title="'+escapeHtmlAttr(x.target_url)+'">'+escapeHtml(x.target_url)+'</small><span>'+escapeHtml(x.domain)+'</span><span>↗ '+Number(x.click_count||0)+'</span><div class="shortener-row-actions"><button class="btn btn-ghost" data-short-action="copy" type="button">Копировать</button><button class="btn btn-ghost" data-short-action="delete" type="button">Удалить</button></div></div>').join(''):'<div class="shortener-empty">Пока ссылок нет. Создай первую выше.</div>';}
   async function loadShortener(){try{const [d,l]=await Promise.all([shortenerApi('domains'),shortenerApi('links')]);shortenerDomains=d.domains||[];shortenerLinks=l.links||[];renderShortener();}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}}
+  // The trial is manual and isolated from Dub, drafts and story auto-fill.
+  const tbPanel=document.getElementById('tbTrial');
+  const tbCreate=document.getElementById('tbCreate');
+  const tbStatus=document.getElementById('tbStatus');
+  const tbResult=document.getElementById('tbResult');
+  const tbShort=document.getElementById('tbShort');
+  let tbBusy=false;
+  async function loadTraffBraza(){
+    tbPanel.hidden=window.currentUser?.role!=='admin';
+    if(tbPanel.hidden||tbBusy)return;
+    tbCreate.disabled=true;
+    tbStatus.textContent='Проверяю настройки…';
+    try{
+      const info=await shortenerApi('traffbraza/status');
+      tbStatus.textContent=info.message;
+      tbCreate.disabled=!info.configured;
+    }catch(error){tbStatus.textContent=error.message;}
+  }
+  function resetTrialResult(){
+    tbResult.hidden=true;
+    tbShort.removeAttribute('href');
+    tbShort.textContent='';
+  }
+  document.getElementById('shortTargetUrl').addEventListener('input',resetTrialResult);
+  tbCreate.addEventListener('click',async()=>{
+    const field=document.getElementById('shortTargetUrl');
+    const targetUrl=field.value.trim();
+    if(!targetUrl){tbStatus.textContent='Сначала вставь длинную ссылку или выбери готовую выше.';field.focus();return;}
+    if(tbBusy)return;
+    tbBusy=true;
+    tbCreate.disabled=true;
+    resetTrialResult();
+    tbStatus.textContent='Создаю ссылку в TraffBraza…';
+    try{
+      const {shortUrl}=await shortenerApi('traffbraza',{method:'POST',body:JSON.stringify({targetUrl})});
+      if(!shortUrl||new URL(shortUrl).protocol!=='https:')throw Error('TraffBraza не вернула короткую ссылку.');
+      tbShort.href=shortUrl;
+      tbShort.textContent=shortUrl;
+      tbResult.hidden=false;
+      tbStatus.textContent=targetUrl===field.value.trim()?'Ссылка создана.':'Ссылка создана для предыдущего адреса.';
+    }catch(error){tbStatus.textContent=error.message;}
+    finally{tbBusy=false;tbCreate.disabled=false;}
+  });
+  document.getElementById('tbCopy').addEventListener('click',event=>copyShort(tbShort.textContent,event.currentTarget));
   function setShortenerMode(value){
     document.getElementById('linkBuilderView').scrollTop=0;
-    shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode)loadShortener();}
+    shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode){loadShortener();loadTraffBraza();}}
   document.getElementById('linkBuilderModeBtn').addEventListener('click',()=>setShortenerMode(false));document.getElementById('shortenerModeBtn').addEventListener('click',()=>setShortenerMode(true));
   document.getElementById('shortAddDomainBtn').addEventListener('click',async()=>{const input=document.getElementById('shortNewDomain');try{await shortenerApi('domains',{method:'POST',body:JSON.stringify({domain:input.value})});input.value='';await loadShortener();showToast('Домен добавлен');}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}});
   document.getElementById('shortNewDomain').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('shortAddDomainBtn').click();});
   document.getElementById('shortDeleteDomainBtn').addEventListener('click',async()=>{const id=document.getElementById('shortDomainSelect').value;if(!id||!confirm('Удалить домен и его короткие ссылки?'))return;try{await shortenerApi('domains/'+encodeURIComponent(id),{method:'DELETE'});await loadShortener();}catch(e){showToast(e.message);}});
-  document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v)document.getElementById('shortTargetUrl').value=v.url;else showToast('Выбери готовую ссылку');});
+  document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=s.value&&JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v){resetTrialResult();document.getElementById('shortTargetUrl').value=v.url;}else showToast('Выбери готовую ссылку');});
   document.getElementById('shortenBtn').addEventListener('click',async()=>{const message=document.getElementById('shortenerMessage');message.textContent='';try{const r=await shortenerApi('links',{method:'POST',body:JSON.stringify({targetUrl:document.getElementById('shortTargetUrl').value,domainId:document.getElementById('shortDomainSelect').value,slug:document.getElementById('shortSlug').value})});const url=shortUrl(r.link),a=document.getElementById('shortResultUrl');a.href=url;a.textContent=url;document.getElementById('shortResult').hidden=false;document.getElementById('shortSlug').value='';shortenerLinks.unshift(r.link);renderShortener();showToast('Ссылка сокращена');}catch(e){message.textContent=e.message;}});
   async function copyShort(value,button){try{await navigator.clipboard.writeText(value);if(button){button.textContent='Скопировано ✓';setTimeout(()=>button.textContent='Копировать',1300);}showToast('Ссылка скопирована ✓');}catch(e){await copyBuilderText(value,'Ссылка');}}
   document.getElementById('shortCopyResultBtn').addEventListener('click',()=>copyShort(document.getElementById('shortResultUrl').textContent,document.getElementById('shortCopyResultBtn')));document.getElementById('shortRefreshBtn').addEventListener('click',loadShortener);

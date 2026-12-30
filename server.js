@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { pool, initSchema } = require('./db');
 const prepareLinkTarget=require('./link-target');
+const traffbraza=require('./traffbraza');
 
 const visuals=require('./visual-storage');
 const app = express();
@@ -644,6 +645,14 @@ app.use('/api/entities/linkBuilder/:id',(req,res,next)=>{
 app.use('/api/shortener',(req,res,next)=>{
   if(!linkWorkspace(req)||!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
   next();
+});
+// Manual admin trial only. Never fall back to a second provider on failure.
+app.get('/api/shortener/traffbraza/status',requireRole('admin'),(req,res)=>{
+  res.set('Cache-Control','no-store').json(traffbraza.status());
+});
+app.post('/api/shortener/traffbraza',requireRole('admin'),async(req,res)=>{
+  const {status,...body}=await traffbraza.shorten(req.body?.targetUrl);
+  res.set('Cache-Control','no-store').status(status).json(body);
 });
 app.get('/api/shortener/dub/domains', async (req,res)=>{
   if (!canEditEntity(req,'linkBuilder')) return res.sendStatus(403);

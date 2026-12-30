@@ -542,3 +542,13 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #storyLinkChoices select{width:100%;min-width:0;border:1px solid var(--ui-border);border-radius:7px;padding:9px;font:400 14px system-ui}
 #storyLinkChoices footer{flex-wrap:wrap}
 #toast{width:max-content;max-width:min(640px,92vw);box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;pointer-events:none}
+
+#tbTrial{grid-column:1/-1;border:1px solid var(--ui-border);border-radius:9px;padding:14px;min-width:0}
+#tbTrial .tb-controls,#tbResult{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+#tbTrial .tb-controls>div,#tbShort{flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+#tbTrial strong{font:600 14px system-ui;color:var(--ui-text)}
+#tbStatus{margin:4px 0 0;font:400 13px/1.45 system-ui;color:var(--ui-muted)}
+#tbResult{margin-top:12px;padding-top:12px;border-top:1px solid var(--ui-border)}
+#tbTrial[hidden],#tbResult[hidden]{display:none!important}
+#tbShort{color:var(--ui-link);font-weight:550}
+#tbCreate:disabled{opacity:.55;cursor:not-allowed}
