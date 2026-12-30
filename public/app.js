@@ -6100,7 +6100,13 @@
   const tbStatus=document.getElementById('tbStatus');
   const tbResult=document.getElementById('tbResult');
   const tbShort=document.getElementById('tbShort');
-  let tbBusy=false;
+  const tbTeam=document.getElementById('tbTeam');
+  const tbTeamField=document.getElementById('tbTeamField');
+  let tbBusy=false,tbRequest=0;
+  tbTeam.addEventListener('change',()=>{
+    resetTrialResult();
+    loadTraffBraza();
+  });
   async function loadTraffBraza(){
     tbPanel.hidden=window.currentUser?.role!=='admin';
     if(tbPanel.hidden||tbBusy)return;
@@ -6110,9 +6116,16 @@
     const manual=document.getElementById('tbManual');
     domains.hidden=true;
     manual.hidden=false;
+    const request=++tbRequest;
+    const teamId=tbTeam.value;
     tbStatus.textContent='Проверяю ключ и домены команды…';
     try{
-      const info=await shortenerApi('traffbraza/status');
+      const info=await shortenerApi('traffbraza/status',teamId?{headers:{'X-TB-Team':teamId}}:{});
+      if(request!==tbRequest)return;
+      const teams=info.teams||[];
+      tbTeamField.hidden=teams.length<2;
+      tbTeam.replaceChildren(new Option('Выбери команду',''),...teams.map(t=>new Option(t.name+' · '+t.id,String(t.id))));
+      tbTeam.value=String(info.teamId||'');
       tbStatus.textContent=info.message;
       tbCreate.disabled=tbCreate.hidden=!info.configured;
       manual.hidden=!!info.configured;
@@ -6123,7 +6136,7 @@
         li.textContent=name;
         return li;
       }));
-    }catch(error){tbStatus.textContent=error.message;}
+    }catch(error){if(request===tbRequest)tbStatus.textContent=error.message;}
   }
   document.getElementById('tbCopyLong').addEventListener('click',event=>{
     const field=document.getElementById('shortTargetUrl');
@@ -6142,18 +6155,19 @@
     if(!targetUrl){tbStatus.textContent='Сначала вставь длинную ссылку или выбери готовую выше.';field.focus();return;}
     if(tbBusy)return;
     tbBusy=true;
+    tbTeam.disabled=true;
     tbCreate.disabled=true;
     resetTrialResult();
     tbStatus.textContent='Создаю ссылку в TraffBraza…';
     try{
-      const {shortUrl}=await shortenerApi('traffbraza',{method:'POST',body:JSON.stringify({targetUrl})});
+      const {shortUrl}=await shortenerApi('traffbraza',{method:'POST',body:JSON.stringify({targetUrl,teamId:tbTeam.value})});
       if(!shortUrl||new URL(shortUrl).protocol!=='https:')throw Error('TraffBraza не вернула короткую ссылку.');
       tbShort.href=shortUrl;
       tbShort.textContent=shortUrl;
       tbResult.hidden=false;
       tbStatus.textContent=targetUrl===field.value.trim()?'Ссылка создана.':'Ссылка создана для предыдущего адреса.';
     }catch(error){tbStatus.textContent=error.message;}
-    finally{tbBusy=false;tbCreate.disabled=false;}
+    finally{tbBusy=false;tbTeam.disabled=false;tbCreate.disabled=false;}
   });
   document.getElementById('tbCopy').addEventListener('click',event=>copyShort(tbShort.textContent,event.currentTarget));
   function setShortenerMode(value){

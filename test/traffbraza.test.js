@@ -83,7 +83,7 @@ test('Multiple teams require a selection and never load domains from an arbitrar
   assert.equal(info.connected,true);
   assert.equal(info.stage,'teams');
   assert.equal(info.configured,false);
-  assert.match(info.message,/TRAFFBRAZA_TEAM_ID/);
+  assert.match(info.message,/Выбери команду/);
 });
 test('Access errors report the stage and status without leaking API details',async()=>{
   const result=await tb.inspectConnection(env,async()=>new Response(env.TRAFFBRAZA_API_KEY,{status:401}));
@@ -97,4 +97,22 @@ test('Access errors report the stage and status without leaking API details',asy
   assert.equal(denied.stage,'domains');
   assert.equal(denied.configured,false);
   assert.equal(denied.code,403);
+});
+
+test('Team selector checks membership, respects a pinned team and scopes domains',async()=>{
+  const calls=[];
+  const send=async(url,options)=>{
+    if(url.endsWith('/me'))return Response.json({user:{id:9},teams:{1:{id:1,name:'One'},2:{id:2,name:'Two'}}});
+    calls.push(options.headers['X-Team-Id']);
+    return Response.json({domains:[{name:'two.test',purpose:3}]});
+  };
+  const ok=await tb.inspectConnection(env,send,'2');
+  assert.deepEqual(ok.domains,['two.test']);
+  assert.equal(ok.teamId,2);
+  const invalid=await tb.inspectConnection(env,send,'9');
+  assert.equal(invalid.configured,false);
+  const forbidden=await tb.inspectConnection({...env,TRAFFBRAZA_TEAM_ID:'1'},send,'2');
+  assert.equal(forbidden.configured,false);
+  assert.deepEqual(forbidden.teams,[{id:1,name:'One'}]);
+  assert.deepEqual(calls,['2']);
 });

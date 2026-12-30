@@ -66,7 +66,7 @@ async function shorten(targetUrl,env=process.env,send=fetch,teamId){
 // Public CRM-TB API v1.1.0: https://api-external.prod.4tm.im/docs.json
 // Read-only lookups. No endpoint, headers or credentials come from the browser.
 const apiOrigin='https://api-external.prod.4tm.im';
-async function inspectConnection(env=process.env,send=fetch){
+async function inspectConnection(env=process.env,send=fetch,requestedTeam=''){
   const key=env.TRAFFBRAZA_API_KEY?.trim();
   const info={connected:false,configured:false,teams:[],domains:[]};
   if(!key)return {...info,message:'Добавь TRAFFBRAZA_API_KEY в Railway.'};
@@ -88,10 +88,13 @@ async function inspectConnection(env=process.env,send=fetch){
     if(!teams.length)teams=(await read('/urm/my/get-my-teams',{page:1,pageSize:100})).list||[];
     info.teams=teams.filter(team=>Number.isSafeInteger(team.id)&&team.id>0)
       .map(({id,name})=>({id,name:String(name||id)}));
-    const selected=env.TRAFFBRAZA_TEAM_ID?.trim();
+    const pinned=env.TRAFFBRAZA_TEAM_ID?.trim();
+    if(pinned)info.teams=info.teams.filter(t=>String(t.id)===pinned);
+    const selected=String(requestedTeam||'');
     const team=selected?info.teams.find(t=>String(t.id)===selected):info.teams.length===1?info.teams[0]:null;
-    if(!team)return {...info,stage,message:!info.teams.length?'Ключ принят. У ключа нет доступных команд.':
-      'Ключ принят. Укажи TRAFFBRAZA_TEAM_ID в Railway. Доступные команды: '+info.teams.map(t=>t.name+' ('+t.id+')').join(', ')};
+    if(!team)return {...info,stage,message:!info.teams.length?
+      (pinned?'Ключ принят. Проверь TRAFFBRAZA_TEAM_ID в Railway.':'Ключ принят. У ключа нет доступных команд.'):
+      selected?'Команда недоступна. Выбери команду заново.':'Ключ принят. Выбери команду для загрузки доменов.'};
     info.team=team.name;
     info.teamId=team.id;
     stage='domains';
@@ -118,12 +121,18 @@ async function inspectConnection(env=process.env,send=fetch){
 }
 
 // Share the startup check with the admin panel, including concurrent requests.
-let lastCheck,validUntil=0;
-function connection(){
-  if(!lastCheck||Date.now()>=validUntil){
-    validUntil=Date.now()+60000;
-    lastCheck=inspectConnection();
+const checks=new Map();
+async function connection(requestedTeam=''){
+  const id=String(requestedTeam||'');
+  if(id){
+    const base=await connection();
+    if(!base.teams.some(t=>String(t.id)===id))
+      return {...base,configured:false,stage:'teams',domains:[],message:'Команда недоступна. Обнови список команд.'};
+    if(String(base.teamId)===id)return base;
   }
-  return lastCheck;
+  const now=Date.now();
+  for(const [key,entry] of checks)if(entry.until<=now)checks.delete(key);
+  if(!checks.has(id))checks.set(id,{until:now+60000,value:inspectConnection(process.env,fetch,id)});
+  return checks.get(id).value;
 }
 module.exports={status,shorten,inspectConnection,connection};

@@ -648,10 +648,10 @@ app.use('/api/shortener',(req,res,next)=>{
 });
 // Manual admin trial only. Never fall back to a second provider on failure.
 app.get('/api/shortener/traffbraza/status',requireRole('admin'),async(req,res)=>{
-  res.set('Cache-Control','no-store').json(await traffbraza.connection());
+  res.set('Cache-Control','no-store').json(await traffbraza.connection(req.get('X-TB-Team')));
 });
 app.post('/api/shortener/traffbraza',requireRole('admin'),async(req,res)=>{
-  const check=await traffbraza.connection();
+  const check=await traffbraza.connection(req.body?.teamId);
   if(!check.configured)return res.status(503).json({error:check.message});
   const {status,...body}=await traffbraza.shorten(req.body?.targetUrl,process.env,fetch,check.teamId);
   res.set('Cache-Control','no-store').status(status).json(body);

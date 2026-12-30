@@ -558,3 +558,5 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #tbDomains{margin-top:12px;font-size:13px}
 #tbDomains summary{cursor:pointer}
 #tbDomains ul{margin:8px 0 0;padding-left:20px;max-height:150px;overflow:auto;overflow-wrap:anywhere}
+#tbTeamField{display:grid;gap:5px;margin-top:12px;max-width:360px;font-size:13px}
+#tbTeam{width:100%;min-width:0}
