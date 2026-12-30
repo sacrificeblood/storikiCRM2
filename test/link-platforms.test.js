@@ -255,3 +255,17 @@ test('Pull asks about distinct URLs and same-named files, respecting previous ch
   doc.variations[2].savedLinkId='b';
   assert.equal(ctx.storyPullPlan(doc).groups.get('MX').selected.id,'b');
 });
+test('The story restores a destination independently of a short domain and checks GEO overrides',()=>{
+  const options={domains:['shrtlink.top','landing.test'],sevenDomains:['seven.test']};
+  const ctx={URL,linkBuilderOptions:()=>options};
+  vm.runInNewContext(snippet('public/app.js','function domainHost(','  function alignDomain(')+snippet('public/app.js','const supportedPlatform=', 'const platformOf='),ctx);
+  const defaults={platform:'7kWTF',domain:'seven.test'};
+  assert.equal(ctx.formPlatform(defaults),'7kWTF');
+  assert.equal(ctx.storyDestination('LinkiGroup',defaults,['shrtlink.top']),'landing.test');
+  const item={title:'1',linkDomains:{LinkiGroup:{mmDomain:'shrtlink.top'}}};
+  assert.equal(ctx.missingDestinations([item],'LinkiGroup','').length,1);
+  assert.equal(ctx.missingDestinations([item],'LinkiGroup','landing.test').length,0);
+  item.linkDomains.LinkiGroup.domain='override.test';
+  assert.equal(ctx.missingDestinations([item],'LinkiGroup','').length,0);
+  assert.equal(ctx.missingDestinations([item],'7kWTF','').length,1);
+});
