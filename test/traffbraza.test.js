@@ -116,3 +116,24 @@ test('Team selector checks membership, respects a pinned team and scopes domains
   assert.deepEqual(forbidden.teams,[{id:1,name:'One'}]);
   assert.deepEqual(calls,['2']);
 });
+test('Story catalog defaults to MM Team only and omits admin data',async()=>{
+  const teams=[{id:1,name:'Another'},{id:2,name:'MM Team'}];
+  const send=async(url,options)=>{
+    if(url.endsWith('/me'))return Response.json({user:{id:1},teams});
+    const name=options.headers['X-Team-Id']==='2'?'mm.test':'other.test';
+    return Response.json({domains:[{name,purpose:3}]});
+  };
+  assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send)),{domains:['mm.test']});
+  assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send,'1')).domains,[]);
+  teams.push({id:3,name:'MM Team'});
+  assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send)).domains,[]);
+  assert.deepEqual(tb.storyDomains(await tb.inspectConnection({...env,TRAFFBRAZA_TEAM_ID:'2'},send)),{domains:['mm.test']});
+  teams.splice(1);
+  assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send)).domains,[]);
+});
+test('Prefer coinstrike-app.online only when supplied by the authorized catalog',()=>{
+  const team={name:'MM Team',id:7};
+  const info={stage:'ready',connected:true,teams:[team],teamId:team.id,domains:['a.test','coinstrike-app.online','z.test']};
+  assert.deepEqual(tb.storyDomains(info).domains,['coinstrike-app.online','a.test','z.test']);
+  assert.deepEqual(tb.storyDomains({...info,domains:['a.test']}).domains,['a.test']);
+});

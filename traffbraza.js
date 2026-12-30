@@ -90,7 +90,8 @@ async function inspectConnection(env=process.env,send=fetch,requestedTeam=''){
       .map(({id,name})=>({id,name:String(name||id)}));
     const pinned=env.TRAFFBRAZA_TEAM_ID?.trim();
     if(pinned)info.teams=info.teams.filter(t=>String(t.id)===pinned);
-    const selected=String(requestedTeam||'');
+    const mm=info.teams.filter(t=>t.name.trim().toLowerCase()==='mm team');
+    const selected=String(requestedTeam||(mm.length===1?mm[0].id:''));
     const team=selected?info.teams.find(t=>String(t.id)===selected):info.teams.length===1?info.teams[0]:null;
     if(!team)return {...info,stage,message:!info.teams.length?
       (pinned?'Ключ принят. Проверь TRAFFBRAZA_TEAM_ID в Railway.':'Ключ принят. У ключа нет доступных команд.'):
@@ -135,4 +136,16 @@ async function connection(requestedTeam=''){
   if(!checks.has(id))checks.set(id,{until:now+60000,value:inspectConnection(process.env,fetch,id)});
   return checks.get(id).value;
 }
-module.exports={status,shorten,inspectConnection,connection};
+// The editor only gets the MM Team catalog, never the admin's team list.
+function storyDomains(info){
+  const matches=info.teams.filter(t=>t.name.trim().toLowerCase()==='mm team');
+  if(!info.connected)return {domains:[],error:'Нет соединения с CRM-TB. Обнови домены.'};
+  if(matches.length!==1||info.teamId!==matches[0].id)
+    return {domains:[],error:'Не удалось однозначно определить MM Team. Проверь команду в настройках Railway.'};
+  if(info.stage!=='ready')return {domains:[],error:'Не удалось получить домены MM Team. Проверь доступ к доменам.'};
+  const domains=info.domains.map(s=>s.toLowerCase().trim()).filter(s=>/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(s));
+  const preferred=domains.indexOf('coinstrike-app.online');
+  if(preferred>0)domains.unshift(...domains.splice(preferred,1));
+  return domains.length?{domains}:{domains:[],error:'В MM Team нет доменов для коротких ссылок.'};
+}
+module.exports={status,shorten,inspectConnection,connection,storyDomains};
