@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=15">
+<link rel="stylesheet" href="/workspace.css?v=16">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1597,13 +1597,21 @@
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7238"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Выбери или введи ID" aria-describedby="storyPixelHint"><span id="storyPixelHint" aria-live="polite"></span></label><datalist id="storyBuilderPixels"></datalist>
             <div class="lb-domain-field"><label for="storyBuilderDomain">Домен по умолчанию</label><div class="lb-domain-combobox"><input id="storyBuilderDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="storyBuilderDomainMenu" aria-expanded="false"><button id="storyBuilderDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="storyBuilderDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div><small id="storyBuilderDomainNote" class="domain-note"></small></div>
-            <label>Домен Dub по умолчанию<select id="storyBuilderDubDomain"></select></label>
+            <label>Шортилка<select id="storyProvider"><option value="mm">TraffBraza · MM Team</option><option value="dub">Dub</option></select></label>
+            <label>Короткий домен<select id="storyBuilderDubDomain"></select></label>
+          </div><div id="mmTools">
+            <div class="mm-line"><span id="mmStatus" role="status"></span><button class="btn btn-ghost" id="mmReload" type="button">Обновить</button></div>
+            <small id="mmUnavailable"></small>
+            <details id="mmHelp"><summary>Как создавать автоматически в Chrome</summary>
+              <p><a href="/mm-team-chrome.zip" download>Скачай расширение MM Team</a> и распакуй архив. Открой <code>chrome://extensions</code>, включи режим разработчика и нажми «Загрузить распакованное расширение». Выбери папку с manifest.json.</p>
+              <p>Войди в CRM-TB, выбери MM Team и обнови страницу редактора. Для каждого GEO откроется форма CRM-TB. После подтверждения адрес вернётся в текст.</p>
+            </details>
           </div><details id="storyBuilderGeoDomains" class="geo-domains" hidden>
             <summary>Домены по GEO</summary>
-            <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Домен Dub</span></div>
+            <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Короткий домен</span></div>
             <div class="geo-domain-list"></div>
           </details>
-          <button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки для файла</button><p id="storyBuilderMessage" role="status"></p></section>
+          <button class="btn btn-fan" id="createStoryLinksBtn" type="button">Создать ссылки для файла</button><p id="storyBuilderMessage" role="status"></p><div id="mmQueue" hidden></div></section>
           </dialog></article></div>
       </section>
     </div>
@@ -1646,7 +1654,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="app.js?v=73"></script>
+<script src="app.js?v=74"></script>
 <script src="storage-shim.js?v=27"></script>
 </body>
 </html>

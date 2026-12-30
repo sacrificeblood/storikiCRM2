@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Lanos Club · MM Team",
+  "version": "1.0.0",
+  "description": "Создание коротких ссылок для текстов Lanos Club через открытую форму MM Team.",
+  "background": {"service_worker":"worker.js"},
+  "content_scripts": [
+    {"matches":["https://storikicrm2-production-b33b.up.railway.app/*"],"js":["editor.js"]},
+    {"matches":["https://pmp.prod.4tm.im/short-links*"],"run_at":"document_start","js":["form.js"]}
+  ]
+}

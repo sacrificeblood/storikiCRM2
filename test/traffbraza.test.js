@@ -121,7 +121,7 @@ test('Story catalog defaults to MM Team only and omits admin data',async()=>{
   const send=async(url,options)=>{
     if(url.endsWith('/me'))return Response.json({user:{id:1},teams});
     const name=options.headers['X-Team-Id']==='2'?'mm.test':'other.test';
-    return Response.json({domains:[{name,purpose:3}]});
+    return Response.json({domains:[{name,purpose:3,status:'active'}]});
   };
   assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send)),{domains:['mm.test']});
   assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send,'1')).domains,[]);
@@ -133,7 +133,9 @@ test('Story catalog defaults to MM Team only and omits admin data',async()=>{
 });
 test('Prefer coinstrike-app.online only when supplied by the authorized catalog',()=>{
   const team={name:'MM Team',id:7};
-  const info={stage:'ready',connected:true,teams:[team],teamId:team.id,domains:['a.test','coinstrike-app.online','z.test']};
+  const info={stage:'ready',connected:true,teams:[team],teamId:team.id,domains:['a.test','coinstrike-app.online','z.test'],domainStatus:{'a.test':'active','coinstrike-app.online':'active','z.test':'active'}};
   assert.deepEqual(tb.storyDomains(info).domains,['coinstrike-app.online','a.test','z.test']);
   assert.deepEqual(tb.storyDomains({...info,domains:['a.test']}).domains,['a.test']);
+  info.domainStatus['coinstrike-app.online']='awaiting_ns';
+  assert.deepEqual(tb.storyDomains(info),{domains:['a.test','z.test'],unavailable:[{host:'coinstrike-app.online',why:'ожидает NS'}]});
 });

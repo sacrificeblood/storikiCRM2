@@ -99,17 +99,18 @@ async function inspectConnection(env=process.env,send=fetch,requestedTeam=''){
     info.team=team.name;
     info.teamId=team.id;
     stage='domains';
-    const domains=new Set();
+    const domains=new Map();
     for(let page=1;page<=50;page++){
       const result=await read('/tracker/domains/list',{page,pageSize:100,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}},team.id);
       if(!Array.isArray(result.domains)&&result.pagination?.total!==0)throw Error();
       for(const domain of result.domains||[]){
-        if(!domain.archivedAt&&domain.name&&['DOMAIN_PURPOSE_SHORT_LINK',3].includes(domain.purpose))domains.add(String(domain.name));
+        if(!domain.archivedAt&&domain.name&&['DOMAIN_PURPOSE_SHORT_LINK',3].includes(domain.purpose))domains.set(String(domain.name),String(domain.status||'').toLowerCase().trim());
       }
       if(page>=(result.pagination?.totalPages||1))break;
       if(page===50)throw Error();
     }
-    info.domains=[...domains].sort();
+    info.domains=[...domains.keys()].sort();
+    info.domainStatus=Object.fromEntries(domains);
     const config=status(env);
     return {...info,stage:'ready',configured:config.configured,message:'Ключ принят. Команда '+team.name+'. Домены для коротких ссылок: '+info.domains.length+'. '+
       (config.configured?'':env.TRAFFBRAZA_SHORTLINK_URL?config.message:'Создание доступно в интерфейсе CRM-TB.')};
@@ -143,9 +144,16 @@ function storyDomains(info){
   if(matches.length!==1||info.teamId!==matches[0].id)
     return {domains:[],error:'Не удалось однозначно определить MM Team. Проверь команду в настройках Railway.'};
   if(info.stage!=='ready')return {domains:[],error:'Не удалось получить домены MM Team. Проверь доступ к доменам.'};
-  const domains=info.domains.map(s=>s.toLowerCase().trim()).filter(s=>/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(s));
+  const domains=[],unavailable=[];
+  for(const raw of info.domains){
+    const host=raw.toLowerCase().trim();
+    if(!/^(?:[a-z0-9-]+\.)+[a-z]{2,63}$/.test(host))continue;
+    const status=info.domainStatus?.[raw]||'';
+    if(/^(?:domain_status_)?active$/.test(status))domains.push(host);
+    else unavailable.push({host,why:/ns|nameserver/.test(status)?'ожидает NS':'не активен'});
+  }
   const preferred=domains.indexOf('coinstrike-app.online');
   if(preferred>0)domains.unshift(...domains.splice(preferred,1));
-  return domains.length?{domains}:{domains:[],error:'В MM Team нет доменов для коротких ссылок.'};
+  return unavailable.length?{domains,unavailable}:domains.length?{domains}:{domains:[],error:'В MM Team нет доменов для коротких ссылок.'};
 }
 module.exports={status,shorten,inspectConnection,connection,storyDomains};
