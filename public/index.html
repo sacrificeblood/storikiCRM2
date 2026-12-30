@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=13">
+<link rel="stylesheet" href="/workspace.css?v=14">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1490,7 +1490,12 @@
               <section id="tbTrial" aria-label="Тест TraffBraza" hidden>
                 <div class="tb-controls">
                   <div><strong>TraffBraza · тест</strong><p id="tbStatus" role="status"></p></div>
-                  <button class="btn btn-ghost" id="tbCreate" type="button" disabled>Сократить через TraffBraza</button>
+                  <button class="btn btn-ghost" id="tbCreate" type="button" hidden disabled>Сократить через TraffBraza</button>
+                </div>
+                <details id="tbDomains" hidden><summary>Домены команды</summary><ul></ul></details>
+                <div id="tbManual" hidden>
+                  <button type="button" id="tbCopyLong" class="btn btn-ghost">Копировать длинную ссылку</button>
+                  <a href="https://pmp.prod.4tm.im/short-links" target="_blank" rel="noopener noreferrer">Открыть шортилку CRM-TB ↗</a>
                 </div>
                 <div id="tbResult" hidden>
                   <a id="tbShort" target="_blank" rel="noopener noreferrer"></a>
@@ -1640,7 +1645,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="app.js?v=71"></script>
+<script src="app.js?v=72"></script>
 <script src="storage-shim.js?v=27"></script>
 </body>
 </html>

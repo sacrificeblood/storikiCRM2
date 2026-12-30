@@ -29,7 +29,7 @@ function status(env=process.env){
   return error?{configured:false,message:error}:{configured:true,message:'Настройки загружены. Проверка API при создании ссылки.'};
 }
 
-async function shorten(targetUrl,env=process.env,send=fetch){
+async function shorten(targetUrl,env=process.env,send=fetch,teamId){
   const config=configuration(env);
   if(config.error)return {status:503,error:config.error};
   const {key,endpoint,header,field,result}=config;
@@ -43,6 +43,7 @@ async function shorten(targetUrl,env=process.env,send=fetch){
     const response=await send(endpoint,{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{'Content-Type':'application/json',Accept:'application/json',
+        ...(teamId?{'X-Team-Id':String(teamId)}:{}),
         [header]:header.toLowerCase()==='authorization'?'Bearer '+key:key},
       // Preserve raw Meta placeholders, parameter order and existing percent escapes.
       body:JSON.stringify({[field]:targetUrl})
@@ -62,4 +63,67 @@ async function shorten(targetUrl,env=process.env,send=fetch){
     return {status:502,error:'Нет подтверждения от TraffBraza. Проверь историю перед повтором.'};
   }
 }
-module.exports={status,shorten};
+// Public CRM-TB API v1.1.0: https://api-external.prod.4tm.im/docs.json
+// Read-only lookups. No endpoint, headers or credentials come from the browser.
+const apiOrigin='https://api-external.prod.4tm.im';
+async function inspectConnection(env=process.env,send=fetch){
+  const key=env.TRAFFBRAZA_API_KEY?.trim();
+  const info={connected:false,configured:false,teams:[],domains:[]};
+  if(!key)return {...info,message:'Добавь TRAFFBRAZA_API_KEY в Railway.'};
+  const signal=AbortSignal.timeout(12000);
+  let stage='account';
+  async function read(path,body,team){
+    const headers={Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'application/json'};
+    if(team)headers['X-Team-Id']=String(team);
+    const response=await send(apiOrigin+path,{method:'POST',headers,body:JSON.stringify(body),redirect:'error',signal});
+    if(!response.ok)throw {status:response.status};
+    return response.json();
+  }
+  try{
+    const me=await read('/urm/me',{});
+    if(!me?.user?.id)throw Error();
+    info.connected=true;
+    stage='teams';
+    let teams=Object.values(me.teams||{});
+    if(!teams.length)teams=(await read('/urm/my/get-my-teams',{page:1,pageSize:100})).list||[];
+    info.teams=teams.filter(team=>Number.isSafeInteger(team.id)&&team.id>0)
+      .map(({id,name})=>({id,name:String(name||id)}));
+    const selected=env.TRAFFBRAZA_TEAM_ID?.trim();
+    const team=selected?info.teams.find(t=>String(t.id)===selected):info.teams.length===1?info.teams[0]:null;
+    if(!team)return {...info,stage,message:!info.teams.length?'Ключ принят. У ключа нет доступных команд.':
+      'Ключ принят. Укажи TRAFFBRAZA_TEAM_ID в Railway. Доступные команды: '+info.teams.map(t=>t.name+' ('+t.id+')').join(', ')};
+    info.team=team.name;
+    info.teamId=team.id;
+    stage='domains';
+    const domains=new Set();
+    for(let page=1;page<=50;page++){
+      const result=await read('/tracker/domains/list',{page,pageSize:100,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}},team.id);
+      if(!Array.isArray(result.domains)&&result.pagination?.total!==0)throw Error();
+      for(const domain of result.domains||[]){
+        if(!domain.archivedAt&&domain.name&&['DOMAIN_PURPOSE_SHORT_LINK',3].includes(domain.purpose))domains.add(String(domain.name));
+      }
+      if(page>=(result.pagination?.totalPages||1))break;
+      if(page===50)throw Error();
+    }
+    info.domains=[...domains].sort();
+    const config=status(env);
+    return {...info,stage:'ready',configured:config.configured,message:'Ключ принят. Команда '+team.name+'. Домены для коротких ссылок: '+info.domains.length+'. '+
+      (config.configured?'':env.TRAFFBRAZA_SHORTLINK_URL?config.message:'Создание доступно в интерфейсе CRM-TB.')};
+  }catch(error){
+    const code=Number.isInteger(error?.status)?error.status:0;
+    const reason=code===401?'Проверь TRAFFBRAZA_API_KEY.':code===403?'Проверь права ключа.':code===429?'Лимит запросов. Повтори позже.':'Проверь подключение к CRM-TB.';
+    const label={account:'Не удалось проверить ключ.',teams:'Ключ принят. Нет списка команд.',domains:'Ключ принят. Не удалось получить домены.'};
+    return {...info,stage,code,message:label[stage]+(code?' HTTP '+code+'. ':' ')+reason};
+  }
+}
+
+// Share the startup check with the admin panel, including concurrent requests.
+let lastCheck,validUntil=0;
+function connection(){
+  if(!lastCheck||Date.now()>=validUntil){
+    validUntil=Date.now()+60000;
+    lastCheck=inspectConnection();
+  }
+  return lastCheck;
+}
+module.exports={status,shorten,inspectConnection,connection};

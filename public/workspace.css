@@ -552,3 +552,9 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #tbTrial[hidden],#tbResult[hidden]{display:none!important}
 #tbShort{color:var(--ui-link);font-weight:550}
 #tbCreate:disabled{opacity:.55;cursor:not-allowed}
+#tbManual:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+#tbManual a{color:var(--ui-link);font-size:13px}
+#tbTrial [hidden]{display:none!important}
+#tbDomains{margin-top:12px;font-size:13px}
+#tbDomains summary{cursor:pointer}
+#tbDomains ul{margin:8px 0 0;padding-left:20px;max-height:150px;overflow:auto;overflow-wrap:anywhere}

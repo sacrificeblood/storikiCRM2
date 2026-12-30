@@ -52,3 +52,49 @@ test('TraffBraza errors do not expose upstream data, accept unsafe URLs or retry
     assert.equal(result.shortUrl,undefined);
   }
 });
+
+test('CRM-TB checks its documented API and lists only short-link domains from the selected team',async()=>{
+  const calls=[];
+  const replies=[
+    {user:{id:101,email:'private@example.test'},teams:{42:{id:42,name:'Test'}}},
+    {domains:[{name:'a.test',purpose:'DOMAIN_PURPOSE_SHORT_LINK'},{name:'b.test',purpose:'DOMAIN_PURPOSE_TRACKER'}],pagination:{totalPages:2}},
+    {domains:[{name:'c.test',purpose:3},{name:'old.test',purpose:3,archivedAt:'2026-01-01'}],pagination:{totalPages:2}}
+  ];
+  const info=await tb.inspectConnection({TRAFFBRAZA_API_KEY:env.TRAFFBRAZA_API_KEY},async(url,options)=>{
+    calls.push({url,...options});
+    return Response.json(replies.shift());
+  });
+  assert.equal(info.connected,true);
+  assert.equal(info.configured,false);
+  assert.equal(info.stage,'ready');
+  assert.deepEqual(info.domains,['a.test','c.test']);
+  assert.equal(calls[0].url,'https://api-external.prod.4tm.im/urm/me');
+  assert.equal(calls[1].url,'https://api-external.prod.4tm.im/tracker/domains/list');
+  assert.equal(calls[1].headers['X-Team-Id'],'42');
+  assert.equal(calls[1].headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
+  assert.equal(calls[1].redirect,'error');
+  assert.equal(calls[0].method,'POST');
+  assert.deepEqual(JSON.parse(calls[2].body),{page:2,pageSize:100,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}});
+  assert.doesNotMatch(JSON.stringify(info),/fake-secret|private@/);
+});
+test('Multiple teams require a selection and never load domains from an arbitrary team',async()=>{
+  const results=[{user:{id:9}},{list:[{id:1,name:'One'},{id:2,name:'Two'}]}];
+  const info=await tb.inspectConnection(env,async()=>Response.json(results.shift()));
+  assert.equal(info.connected,true);
+  assert.equal(info.stage,'teams');
+  assert.equal(info.configured,false);
+  assert.match(info.message,/TRAFFBRAZA_TEAM_ID/);
+});
+test('Access errors report the stage and status without leaking API details',async()=>{
+  const result=await tb.inspectConnection(env,async()=>new Response(env.TRAFFBRAZA_API_KEY,{status:401}));
+  assert.equal(result.connected,false);
+  assert.equal(result.code,401);
+  assert.equal(result.stage,'account');
+  assert.doesNotMatch(JSON.stringify(result),/fake-secret/);
+  const denied=await tb.inspectConnection(env,async url=>url.endsWith('/me')?
+    Response.json({user:{id:1},teams:{1:{id:1,name:'One'}}}):new Response('',{status:403}));
+  assert.equal(denied.connected,true);
+  assert.equal(denied.stage,'domains');
+  assert.equal(denied.configured,false);
+  assert.equal(denied.code,403);
+});

@@ -647,11 +647,13 @@ app.use('/api/shortener',(req,res,next)=>{
   next();
 });
 // Manual admin trial only. Never fall back to a second provider on failure.
-app.get('/api/shortener/traffbraza/status',requireRole('admin'),(req,res)=>{
-  res.set('Cache-Control','no-store').json(traffbraza.status());
+app.get('/api/shortener/traffbraza/status',requireRole('admin'),async(req,res)=>{
+  res.set('Cache-Control','no-store').json(await traffbraza.connection());
 });
 app.post('/api/shortener/traffbraza',requireRole('admin'),async(req,res)=>{
-  const {status,...body}=await traffbraza.shorten(req.body?.targetUrl);
+  const check=await traffbraza.connection();
+  if(!check.configured)return res.status(503).json({error:check.message});
+  const {status,...body}=await traffbraza.shorten(req.body?.targetUrl,process.env,fetch,check.teamId);
   res.set('Cache-Control','no-store').status(status).json(body);
 });
 app.get('/api/shortener/dub/domains', async (req,res)=>{
@@ -1156,6 +1158,11 @@ initSchema()
     await seedAdmin();
     await seedDefaultDailyTasks();
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
+    if(process.env.TRAFFBRAZA_API_KEY){
+      traffbraza.connection().then(check=>{
+        console.log(`TraffBraza check connected=${check.connected} stage=${check.stage} code=${check.code||0} teams=${check.teams.length} domains=${check.domains.length}`);
+      }).catch(()=>console.warn('TraffBraza check unavailable'));
+    }
     deliverDueTaskReminders().catch(e => console.error('task reminder check failed:', e.message));
     deliverDueNoteReminders().catch(e => console.error('note reminder check failed:', e.message));
     setInterval(() => {

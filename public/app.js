@@ -6105,13 +6105,31 @@
     tbPanel.hidden=window.currentUser?.role!=='admin';
     if(tbPanel.hidden||tbBusy)return;
     tbCreate.disabled=true;
-    tbStatus.textContent='Проверяю настройки…';
+    tbCreate.hidden=true;
+    const domains=document.getElementById('tbDomains');
+    const manual=document.getElementById('tbManual');
+    domains.hidden=true;
+    manual.hidden=false;
+    tbStatus.textContent='Проверяю ключ и домены команды…';
     try{
       const info=await shortenerApi('traffbraza/status');
       tbStatus.textContent=info.message;
-      tbCreate.disabled=!info.configured;
+      tbCreate.disabled=tbCreate.hidden=!info.configured;
+      manual.hidden=!!info.configured;
+      const names=info.domains||[];
+      domains.hidden=!names.length;
+      domains.querySelector('ul').replaceChildren(...names.map(name=>{
+        const li=document.createElement('li');
+        li.textContent=name;
+        return li;
+      }));
     }catch(error){tbStatus.textContent=error.message;}
   }
+  document.getElementById('tbCopyLong').addEventListener('click',event=>{
+    const field=document.getElementById('shortTargetUrl');
+    if(!field.value.trim()){field.focus();return showToast('Вставь или выбери длинную ссылку');}
+    copyShort(field.value.trim(),event.currentTarget);
+  });
   function resetTrialResult(){
     tbResult.hidden=true;
     tbShort.removeAttribute('href');
@@ -6147,7 +6165,7 @@
   document.getElementById('shortDeleteDomainBtn').addEventListener('click',async()=>{const id=document.getElementById('shortDomainSelect').value;if(!id||!confirm('Удалить домен и его короткие ссылки?'))return;try{await shortenerApi('domains/'+encodeURIComponent(id),{method:'DELETE'});await loadShortener();}catch(e){showToast(e.message);}});
   document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=s.value&&JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v){resetTrialResult();document.getElementById('shortTargetUrl').value=v.url;}else showToast('Выбери готовую ссылку');});
   document.getElementById('shortenBtn').addEventListener('click',async()=>{const message=document.getElementById('shortenerMessage');message.textContent='';try{const r=await shortenerApi('links',{method:'POST',body:JSON.stringify({targetUrl:document.getElementById('shortTargetUrl').value,domainId:document.getElementById('shortDomainSelect').value,slug:document.getElementById('shortSlug').value})});const url=shortUrl(r.link),a=document.getElementById('shortResultUrl');a.href=url;a.textContent=url;document.getElementById('shortResult').hidden=false;document.getElementById('shortSlug').value='';shortenerLinks.unshift(r.link);renderShortener();showToast('Ссылка сокращена');}catch(e){message.textContent=e.message;}});
-  async function copyShort(value,button){try{await navigator.clipboard.writeText(value);if(button){button.textContent='Скопировано ✓';setTimeout(()=>button.textContent='Копировать',1300);}showToast('Ссылка скопирована ✓');}catch(e){await copyBuilderText(value,'Ссылка');}}
+  async function copyShort(value,button){try{await navigator.clipboard.writeText(value);if(button){button.dataset.copyLabel ||= button.textContent;button.textContent='Скопировано ✓';setTimeout(()=>button.textContent=button.dataset.copyLabel,1300);}showToast('Ссылка скопирована ✓');}catch(e){await copyBuilderText(value,'Ссылка');}}
   document.getElementById('shortCopyResultBtn').addEventListener('click',()=>copyShort(document.getElementById('shortResultUrl').textContent,document.getElementById('shortCopyResultBtn')));document.getElementById('shortRefreshBtn').addEventListener('click',loadShortener);
   document.getElementById('shortLinksList').addEventListener('click',async e=>{const b=e.target.closest('[data-short-action]');if(!b)return;const row=b.closest('[data-short-id]'),item=shortenerLinks.find(x=>x.id===row?.dataset.shortId);if(!item)return;if(b.dataset.shortAction==='copy')return copyShort(shortUrl(item),b);if(!confirm('Удалить короткую ссылку?'))return;try{await shortenerApi('links/'+encodeURIComponent(item.id),{method:'DELETE'});shortenerLinks=shortenerLinks.filter(x=>x.id!==item.id);renderShortener();}catch(err){showToast(err.message);}});
 
