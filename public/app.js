@@ -5311,6 +5311,8 @@
     field.replaceChildren(...mmDomains.map(host=>new Option(host,host)));
     if(mmDomains.includes(preferred))field.value=preferred;
     if(!mmDomains.length)field.add(new Option(mmLoading?'Загрузка…':'Нет активных доменов',''));
+    field.disabled=mmLoading||!mmDomains.length;
+    document.getElementById('refreshDubList').disabled=mmLoading;
     document.getElementById('lbShortStatus').textContent=mmError||mmUnavailable.map(d=>d.host+' · '+d.why).join(', ');
   }
   document.getElementById('lbProvider').onchange=()=>{
@@ -5323,13 +5325,14 @@
     for(const id of ['lbDubDomain','shortDubDomain']){
       if(id==='lbDubDomain'&&launchMM()){renderLaunchDomains();continue;}
       const select=document.getElementById(id);
+      if(id==='lbDubDomain'){select.disabled=false;document.getElementById('refreshDubList').disabled=false;document.getElementById('lbShortStatus').textContent='';}
       select.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
       for(const domain of new Set([...(dubCatalog?.domains||[]),...(saved?[saved]:[])]))select.add(new Option(domain,domain));
       select.value=saved;
     }
     for(const id of ['lbStory','shortStory'])storyChoices(document.getElementById(id));
     renderManualDubHistory();
-    if(launchMM()&&!mmLoading&&!mmDomains.length&&!mmError)loadMMDomains();
+    if(launchMM()&&!mmLoading&&!mmDomains.length&&!mmUnavailable.length&&!mmError)loadMMDomains();
     if((!launchMM()||shortenerMode)&&dubCatalog===null&&!loadingDubDomains)loadDubDomains();
   }
   async function loadDubDomains(){
@@ -5826,6 +5829,7 @@
   async function loadMMDomains(refresh=false){
     if(mmLoading)return;
     mmLoading=true;mmError='';
+    if(launchMM())renderLaunchDomains();
     renderStoryShortDomains();
     try{
       const data=await shortenerApi('traffbraza/domains',refresh?{headers:{'X-Refresh-Domains':'1'}}:{});
