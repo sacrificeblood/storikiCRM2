@@ -15,4 +15,12 @@ function state(value){
   if(['7','9','PENDING_RISK_REVIEW','IN_GRACE_PERIOD','RESTRICTED'].includes(code))return 'review';
   return 'unknown';
 }
-module.exports={normalized,issue,state};
+// Polling the CRM is not evidence that Facebook has refreshed an account.
+const staleAfter=24*60*60*1000;
+function effectiveKind({kind,missing,synced,lastSpendAt},now){
+  if(kind!=='active')return kind;
+  if(missing)return 'stale';
+  const fresh=[synced,lastSpendAt].some(t=>t>0&&t<=now+300000&&now-t<staleAfter);
+  return fresh?'active':'stale';
+}
+module.exports={normalized,issue,state,effectiveKind};

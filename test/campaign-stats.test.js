@@ -165,15 +165,15 @@ test('Sub1 placements use effective status, deduplicate paid campaigns and remai
  assert.equal('accounts' in teamBreakdown(rows).rows[0],false);
 });
 test('A banned cabinet disables only its campaigns, preserving spend and the cached report',()=>{
- const {applyBans}=require('../campaign-stats');
+ const {applyAccountStatus}=require('../campaign-stats');
  const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
  const cached=aggregate([],[ad,{...ad,campaignId:'2',status:'UNKNOWN'},{...ad,adAccountId:'302'}]);
- const result=applyBans(cached,new Set(['301']));
+ const result=applyAccountStatus(cached,[{account_id:'301',kind:'banned'}]);
  assert.equal(result.rows[0].spend,21);
  assert.equal(result.rows[0].count,3);
  assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,0]]);
  assert.equal(cached.rows[0].accounts[0].active,1);
- assert.equal(applyBans(cached,new Set()).rows[0].accounts[0].unknown,1);
+ assert.equal(applyAccountStatus(cached,[]).rows[0].accounts[0].unknown,1);
  for(const accountStatus of ['DISABLED','BANNED','AD_ACCOUNT_STATUS_DISABLED',2]){
    const r=aggregate([],[ad,{...ad,campaignId:'2',accountStatus},{...ad,campaignId:'3'}]);
    assert.equal(r.rows[0].accounts[0].active,0);
@@ -200,4 +200,16 @@ test('Metric order is saved for the logged in user only, with a complete permuta
  assert.equal(db.size,2);
  assert.equal(db.get('a')[0],'roi');
  assert.equal(db.get('b')[0],'cpr');
+});
+test('Frozen FB status stops contributing active campaigns but keeps historical spend',()=>{
+ const {applyAccountStatus}=require('../campaign-stats');
+ const now=Date.parse('2026-12-31T01:00:00Z');
+ const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
+ const cached=aggregate([],[ad,{...ad,adAccountId:'302'}]);
+ const stale={account_id:'301',kind:'active',synced:Date.parse('2026-11-14T07:15:00Z')};
+ const result=applyAccountStatus(cached,[stale,{account_id:'302',kind:'active',synced:now}],now);
+ assert.equal(result.rows[0].spend,14);
+ assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,1]]);
+ assert.equal(result.rows[0].accounts[1].stale,true);
+ assert.equal(applyAccountStatus(cached,[{...stale,synced:now}],now).rows[0].accounts[0].active,1);
 });

@@ -7,13 +7,13 @@ const dollars=new Intl.NumberFormat('en-US',{currency:'USD',style:'currency'});
 const date=v=>v?dates.format(v):'—';
 const money=n=>dollars.format(n);
 const el=(tag,text,cls='')=>{const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;};
-const labels={gone:'Недоступен',error:'Ошибка объявления',rejected:'Отклонено',active:'Активен',banned:'Забанен',payment:'Ошибка оплаты',closed:'Закрыт',review:'Проверка',unknown:'Нет статуса',page:'Бан фанпейджа'};
+const labels={stale:'Нет свежих данных',gone:'Недоступен',error:'Ошибка объявления',rejected:'Отклонено',active:'Активен',banned:'Забанен',payment:'Ошибка оплаты',closed:'Закрыт',review:'Проверка',unknown:'Нет статуса',page:'Бан фанпейджа'};
 const badge=(text,kind)=>el('span',text,'fmBadge '+kind);
 const total=rows=>rows.reduce((n,c)=>n+c.spend,0);
 const idle=(a,c)=>!a.missing&&!c.issue&&a.kind==='active'&&c.delivery==='idle';
 let accounts=[],archive=false,timer,busy=false,seq=0,stamp=0;
 function priority(a,c){
-  if(a.missing)return 0;
+  if(a.missing||a.kind==='stale')return 0;
   if(c.issue||['WITH_ISSUES','DISAPPROVED'].includes(c.status))return 3;
   if(c.status==='ACTIVE'&&c.ads?.issues.some(i=>i.code!=='review'))return 3;
   return idle(a,c)?2:0;
@@ -22,6 +22,7 @@ function groupOf(a){
   // Use the entire authorized canvas even if search or the idle filter hides spend.
   const rows=a.campaigns;
   if(a.archived)return 'archive';
+  if(a.kind==='stale')return 'stale';
   if(a.kind==='banned')return 'ban';
   if(!a.missing&&a.kind==='active'&&rows.some(c=>c.spend>0&&
     (c.delivery==='growing'||c.delivery==='observing')))return 'live';
@@ -31,7 +32,7 @@ function groupOf(a){
 }
 const groups={
   live:'Активные',idle:'Проверить расход',ban:'Недавние блокировки',
-  error:'Требуют вмешательства',other:'Остальные кабинеты',archive:'Блокировка от 72 часов'
+  error:'Требуют вмешательства',other:'Остальные кабинеты',stale:'Нет свежих данных FB',archive:'Блокировка от 72 часов'
 };
 const expanded=new Map();
 function branch(key,items,filtered){
@@ -48,7 +49,7 @@ function branch(key,items,filtered){
     if(on&&!panel.childElementCount)panel.append(...items.map(({a,rows})=>createAccount(a,rows)));
   }
   wrap.append(head,panel);
-  toggle(filtered||(expanded.get(key)??(key!=='other'&&key!=='ban')),false);
+  toggle(filtered||(expanded.get(key)??(key!=='other'&&key!=='ban'&&key!=='stale')),false);
   return wrap;
 }
 function campaignRow(a,c){
@@ -60,7 +61,7 @@ function campaignRow(a,c){
   const reason=c.issue||(['banned','payment','closed','gone'].includes(a.kind)?a.kind:'');
   const issue=reason==='banned'?'Бан кабинета':labels[reason];
   const activity=el('div','');
-  if(a.missing){status.append(badge('Нет свежих данных','unknown'));}
+  if(a.kind==='stale'||a.missing){status.append(badge(labels.stale,'unknown'));}
   else if(issue){status.append(badge(issue,'banned'));}
   else if(!active){
     const state={PAUSED:'На паузе',DELETED:'Удалена',ARCHIVED:'В архиве',WITH_ISSUES:'Ошибка',DISAPPROVED:'Отклонена',PENDING_REVIEW:'На проверке',UNKNOWN:'Нет статуса'};
@@ -74,7 +75,7 @@ function campaignRow(a,c){
   }else{
     status.append(badge('Активна','unknown'));activity.textContent='Наблюдаем с '+date(c.since);
   }
-  if(issue&&!a.missing)activity.textContent=a.kind==='banned'?'Неактивна':active?'Активна в FB':c.status;
+  if(issue&&!a.missing&&a.kind!=='stale')activity.textContent=a.kind==='banned'?'Неактивна':active?'Активна в FB':c.status;
   if(c.ads){
     const info=c.ads;
     name.append(el('small','Объявления · активны '+info.active+' из '+info.count));
@@ -94,7 +95,8 @@ function createAccount(a,rows){
   title.append(el('small',[a.id,...new Set(rows.map(c=>c.buyer||'Без привязки'))].join(' · ')));
   const kind=el('span','');
   kind.append(badge(a.kind==='unknown'&&a.status?a.status:labels[a.kind],a.kind));
-  if(a.missing)kind.append(el('small','Нет свежих данных'));
+  if(a.kind==='stale')kind.append(el('small',a.synced?'FB · '+date(a.synced):'Нет даты синхронизации'));
+  else if(a.missing)kind.append(el('small',labels.stale));
   else if(a.synced)kind.title='Синхронизация FB · '+date(a.synced);
   const added=el('span',date(a.added));
   if(a.observed)added.append(el('small','Замечен в CRM'));
@@ -111,7 +113,7 @@ function createAccount(a,rows){
   header.append(title,kind,added,ban,count,el('strong',a.missing?'—':money(total(rows))));
   const panel=el('div','','fmChildren');
   async function checkAds(){
-    if(a.missing||a.adsChecked||a.checking)return;
+    if(a.kind==='stale'||a.missing||a.adsChecked||a.checking)return;
     a.checking=true;
     const note=el('small','Проверяю объявления…','fmCheck');
     panel.prepend(note);
@@ -160,7 +162,7 @@ function draw(){
     if(!rows.length)continue;
     if(a.archived)archived++;else active++;
     if(archive!==a.archived)continue;
-    if(status==='other'?['active','banned','payment'].includes(a.kind):status&&a.kind!==status)continue;
+    if(status==='other'?['active','banned','payment','stale'].includes(a.kind):status&&a.kind!==status)continue;
     items.push({a,rows,spend:a.missing?0:total(rows)});
   }
   $('fmCurrent').textContent='Кабинеты · '+active;$('fmArchive').textContent='Архив · '+archived;
@@ -172,6 +174,7 @@ function draw(){
   const sections=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]));
   for(const item of items)sections[groupOf(item.a)].push(item);
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);
+  sections.stale.sort((x,y)=>(y.a.synced||0)-(x.a.synced||0));
   const filtered=!!(q||status||$('fmIdle').checked);
   list.replaceChildren(...Object.entries(sections).filter(([,entries])=>entries.length).map(([key,entries])=>branch(key,entries,filtered)));
   if(!items.length)list.append(el('p',archive?'В архиве нет подходящих кабинетов':'Нет кабинетов по этим фильтрам','fmEmpty'));
@@ -191,7 +194,7 @@ async function load(force=false){
     }
     const data=await res.json();
     if(current!==seq)return;
-    const nextStamp=JSON.stringify([data.at,data.accounts.map(a=>[a.id,a.archived,a.campaigns.map(c=>c.id)])]);
+    const nextStamp=JSON.stringify([data.at,data.accounts.map(a=>[a.id,a.kind,a.archived,a.campaigns.map(c=>c.id)])]);
     const changed=stamp!==nextStamp;
     stamp=nextStamp;
     if(changed||force||!accounts.length)accounts=data.accounts;

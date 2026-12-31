@@ -1,4 +1,4 @@
-const {state}=require('./fb-status');
+const {state,effectiveKind}=require('./fb-status');
 const metrics=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
 function validColumns(keys){
   return Array.isArray(keys)&&keys.length===metrics.length&&metrics.every(k=>keys.includes(k));
@@ -214,11 +214,17 @@ function teamBreakdown({rows,audit,loadedAt}){
   }
   return {rows:[...groups.values()],audit,loadedAt};
 }
-// Apply fresh account bans after scoping, never mutate the shared period cache.
-function applyBans(report,banned){
-  return {...report,rows:report.rows.map(row=>({...row,accounts:row.accounts.map(a=>
-    banned.has(a.id.replace(/^act_/i,''))?{...a,active:0,unknown:0,banned:true}:a
-  ).sort((a,b)=>b.active-a.active||b.count-a.count)}))};
+// Apply current account status after scoping, never mutate the period cache.
+function applyAccountStatus(report,accounts,now=Date.now()){
+  const status=new Map(accounts.map(a=>[a.account_id,effectiveKind(a,now)]));
+  function update(a){
+    const kind=status.get(a.id.replace(/^act_/i,''));
+    if(kind==='banned'||a.banned)return {...a,active:0,unknown:0,banned:true};
+    if(kind==='stale'||kind==='gone')return {...a,active:0,unknown:a.unknown+a.active,stale:true};
+    return a;
+  }
+  return {...report,rows:report.rows.map(row=>({...row,accounts:row.accounts.map(update)
+    .sort((a,b)=>b.active-a.active||b.count-a.count)}))};
 }
 function register(app,pool,monitor){
   app.put('/api/campaign-stats/columns',async(req,res)=>{
@@ -258,15 +264,17 @@ function register(app,pool,monitor){
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');
       if(req.query.refresh==='1')monitor?.trigger();
       const data=await report(info.teamId,from,to,req.query.refresh==='1',req.query.preview==='1');
-      const [prefs,people,disabled]=await Promise.all([
+      const [prefs,people,monitorRows]=await Promise.all([
         pool.query('SELECT stats_columns FROM users WHERE id=$1',[req.user.id]),
         teamView?null:users(),
-        teamView?null:pool.query("SELECT account_id FROM fb_account_monitor WHERE team_id=$1 AND data->>'kind'='banned'",[String(info.teamId)])
+        teamView?null:pool.query(`SELECT account_id, data->>'kind' AS kind, data->'missing' AS missing,
+          data->'synced' AS synced, data->'lastSpendAt' AS "lastSpendAt"
+          FROM fb_account_monitor WHERE team_id=$1 AND account_id<>'@sync'`,[String(info.teamId)])
       ]);
       const columns=prefs.rows[0]?.stats_columns;
-      const result=teamView?teamBreakdown(data):applyBans(scope(data,req.user,people),new Set(disabled.rows.map(a=>a.account_id)));
+      const result=teamView?teamBreakdown(data):applyAccountStatus(scope(data,req.user,people),monitorRows.rows);
       res.set('Cache-Control','no-store').json({...result,columns:validColumns(columns)?columns:metrics,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={applyBans,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};
+module.exports={applyAccountStatus,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};

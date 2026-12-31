@@ -1,7 +1,7 @@
 const stats=require('./campaign-stats');
 const tb=require('./traffbraza');
 const minute=60000,interval=5*minute,archiveAfter=72*60*minute,stallAfter=30*minute;
-const {normalized,issue,state}=require('./fb-status');
+const {normalized,issue,state,effectiveKind}=require('./fb-status');
 const accountId=v=>String(v||'').replace(/^act_/i,'');
 const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
 function observe(c,prev,day,now){
@@ -58,10 +58,13 @@ function merge(previous,accounts,campaigns,day,now){
     const kind=state(raw);
     const prior=new Map(old?.campaigns.map(c=>[c.id,c])||[]);
     const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):old.campaigns;
+    // Keep the last measured increase across midnight. An unchanged positive
+    // total from an old snapshot must not renew the activity window.
+    const lastSpendAt=rows.reduce((last,c)=>Math.max(last,c.growth||0),old?.lastSpendAt||0)||null;
     result.push({id,name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
       status:String(raw),kind,...banHistory(old,a,kind,now),
       added:timestamp(a?.firstSeenAt)||old?.added||now,observed:!timestamp(a?.firstSeenAt)&&(old?.observed??true),
-      synced:timestamp(a?.lastSyncedAt),missing:!group,campaigns:rows});
+      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,missing:!group,campaigns:rows});
   }
   return result;
 }
@@ -70,8 +73,10 @@ function visible(accounts,user,users,at,now){
   for(const a of accounts){
     const allowed=stats.scope({rows:a.campaigns},user,users).rows;
     if(!allowed.length)continue;
-    const campaigns=allowed.map(c=>({...c,delivery:a.kind==='banned'?'off':a.missing?'unknown':delivery(c,at)}));
-    result.push({...a,campaigns,archived:a.kind==='banned'&&!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
+    const kind=effectiveKind(a,now);
+    const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
+    const {lastSpendAt,...account}=a;
+    result.push({...account,kind,campaigns,archived:kind==='banned'&&!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
   }
   return result;
 }

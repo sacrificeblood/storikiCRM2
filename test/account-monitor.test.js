@@ -128,3 +128,33 @@ test('One spending campaign keeps a mixed cabinet live, even with diagnostics or
  assert.equal(group([paid],{missing:true}),'other');
  assert.ok(ctx.priority({kind:'active'},zero)>ctx.priority({kind:'active'},paid));
 });
+test('Stale ACTIVE is not a ban or an idle campaign and recovers with fresh Facebook data',()=>{
+ const stale={...account,lastSyncedAt:new Date(start-24*hour).toISOString()};
+ const fresh={...account,lastSyncedAt:new Date(start).toISOString()};
+ const read=rows=>visible(rows,admin,[],start,start)[0];
+ const rows=merge([],[stale],[campaign],day,start);
+ assert.equal(read(rows).kind,'stale');
+ assert.equal(read(rows).archived,false);
+ assert.equal(read(rows).bannedAt,null);
+ assert.equal(read(rows).campaigns[0].delivery,'unknown');
+ assert.equal(rows[0].kind,'active');
+ const restored=merge(rows,[fresh],[campaign],day,start);
+ assert.equal(read(restored).kind,'active');
+ assert.equal(read(restored).campaigns[0].delivery,'idle');
+ assert.equal(read(merge(restored,[],[],day,start)).kind,'stale');
+ assert.equal(read(merge(rows,[{...stale,status:'DISABLED'}],[campaign],day,start)).kind,'banned');
+});
+test('Polling a frozen total does not renew freshness, observed spend does, including over midnight',()=>{
+ const old={...account,lastSyncedAt:'2026-11-14T07:15:00Z'};
+ const paid={...campaign,spend:4};
+ let rows=merge([],[old],[paid],day,start);
+ const read=now=>visible(rows,admin,[],now,now)[0];
+ rows=merge(rows,[old],[paid],day,start+hour);
+ assert.equal(read(start+hour).kind,'stale');
+ rows=merge(rows,[old],[{...paid,spend:5}],day,start+2*hour);
+ assert.equal(read(start+2*hour).kind,'active');
+ assert.equal(read(start+2*hour).campaigns[0].delivery,'growing');
+ rows=merge(rows,[old],[campaign],'2027-01-01',start+23*hour);
+ assert.equal(read(start+23*hour).kind,'active');
+ assert.equal(read(start+26*hour).kind,'stale');
+});

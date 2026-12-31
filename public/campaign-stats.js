@@ -118,6 +118,7 @@ function sub1Cell(first,r){
       if(account.name&&account.id)label.append(el('small',account.id));
       const counts=el('span',account.active+' из '+account.count+' активны');
       if(account.banned)counts.append(el('small','Бан кабинета','negative'));
+      else if(account.stale)counts.append(el('small','Нет свежих данных FB'));
       else if(account.unknown)counts.append(el('small','Неизвестно · '+account.unknown));
       item.append(label,counts);pop.append(item);
     }
