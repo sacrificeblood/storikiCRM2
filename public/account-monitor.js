@@ -61,10 +61,13 @@ function profileBranch(key,items,filtered){
   head.dataset.row='profile:'+key;
   const name=el('span',profile?.name||'Без соцпрофиля','fmName');
   name.append(el('small',[profile&&'ID '+profile.id,'РК · '+accounts.length].filter(Boolean).join(' · ')));
-  const status=!profile?'—':profile.expired?'Нет доступа':archive?'В архиве':active?'Активен':'Проверить';
+  const status=archive?'В архиве':active?'Активен':'Проверить';
+  const stateCell=el('span','');
+  if(profile)stateCell.append(badge(status,active?'active':'unknown'));
+  if(profile?.expired)stateCell.append(el('small','Истёк доступ к соцпрофилю','fmWarn'));
   const added=items[0].a.profileOnly?'≈ '+date(items[0].a.added):'';
   head.type='button';head.onclick=()=>toggle(panel.hidden);
-  head.append(name,profile?badge(status,profile.expired?'banned':active?'active':'unknown'):el('span',''),el('span',added),
+  head.append(name,stateCell,el('span',added),
     el('span',''),el('span',String(items.reduce((n,i)=>n+i.rows.length,0))),el('strong',money(items.reduce((n,i)=>n+i.spend,0))));
   function toggle(on,remember=true){
     if(remember)state.set(key,on);
@@ -148,7 +151,7 @@ function createAccount(a,rows){
   const title=el('span',a.name,'fmName');
   title.append(el('small',[a.id,...new Set(rows.map(c=>c.buyer||'Без привязки'))].join(' · ')));
   const kind=el('span','');
-  const status=a.kind==='banned'?labels.banned:a.profile?.expired?'Нет доступа':a.inactive&&a.kind!=='banned'?'Более 5 дней':a.active?'Активен':a.kind==='unknown'&&a.status?a.status:labels[a.kind];
+  const status=a.kind==='banned'?labels.banned:a.inactive?'Более 5 дней':a.active?'Активен':a.kind==='unknown'&&a.status?a.status:labels[a.kind];
   kind.append(badge(status,a.active?'active':a.inactive&&a.kind!=='banned'?'unknown':a.kind));
   if(a.kind==='stale'&&!a.inactive)kind.append(el('small',a.synced?'FB · '+date(a.synced):'Нет даты синхронизации'));
   else if(a.missing)kind.append(el('small',labels.stale));

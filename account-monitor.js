@@ -91,7 +91,7 @@ function present(a,allowed,at,now){
   const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
   const banned=kind==='banned';
   const archived=banned?!!a.bannedAt&&now-a.bannedAt>=archiveAfter:inactive;
-  const active=!inactive&&!a.missing&&!a.profile?.expired&&['active','unknown'].includes(a.kind);
+  const active=!inactive&&!a.missing&&['active','unknown'].includes(a.kind);
   return {id:a.id,name:a.name,kind,status:a.status,added:a.added,observed:a.observed,estimated:a.estimated,
     lastBan:a.lastBan,banSource:a.banSource,bannedAt:a.bannedAt,synced:a.synced,missing:a.missing,
     campaigns,active,archived,inactive,activityAt,profile:a.profile?{id:a.profile.id,name:a.profile.name,expired:a.profile.expired}:null};
@@ -267,7 +267,7 @@ function canvasRows(data,actor,users,canvas,now){
     result.push({id:'profile:'+profile.id,profileOnly:true,name:profile.name,
       user:{id:member.id,name:member.display_name,role:member.role},
       profile:{id:profile.id,name:profile.name,expired:profile.expired},added,observed:!profile.issuedAt,
-      active:!profile.expired&&!inactive,archived:inactive,
+      active:!inactive,archived:inactive,
       kind:profile.expired?'gone':'active',campaigns:[]});
   }
   return result;

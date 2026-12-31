@@ -319,3 +319,10 @@ test('A shared parent never grants access to another buyer’s cabinet or campai
  assert.equal(read('two')[0].profile.ownerId,undefined);
  assert.equal(read('two')[0].campaigns.length,1);
 });
+test('A token warning is independent of five-day activity and explicit bans still override spend',()=>{
+ const directory={byId:new Map([['1',{ownerId:'3816',profile:{id:'2',expired:true}}]])};
+ const snapshot=status=>visible(merge([],[{...account,status}],[{...campaign,spend:10}],day,start,directory),admin,[],start,start)[0];
+ assert.equal(snapshot('ACTIVE').profile.expired,true);
+ assert.equal(snapshot('ACTIVE').active,true);
+ assert.equal(snapshot('DISABLED').active,false);
+});
