@@ -16,7 +16,7 @@ function rates(r){
   r.roi=r.spend?r.profit/r.spend:null;
   r.cpd=r.deposits>0?r.spend/r.deposits:null;
   r.cpr=r.regs>0?r.spend/r.regs:null;
-  r.cpi=r.uniqueClicks>0?r.spend/r.uniqueClicks:null;
+  r.cpi=r.installs>0?r.spend/r.installs:null;
   r.ctr=r.impressions>0?100*r.fbClicks/r.impressions:null;
   r.cpc=r.fbClicks>0?r.spend/r.fbClicks:null;
   r.epc=r.clicks>0?r.revenue/r.clicks:null;
@@ -41,8 +41,9 @@ function metric(tag,r,k){
   }
   const tone=r[k]===null?'missing':['profit','roi'].includes(k)?sign(r.profit):'';
   const cell=el(tag,value(r,k),tone);
-  if(k==='cpi')cell.title=r.uniqueClicks==null?'Трекер не передал уникальные клики':
-    r.uniqueClicks>0?'Расход FB / уникальные клики трекера · '+money(r.spend)+' / '+r.uniqueClicks+' = '+cell.textContent:
+  if(k==='installs')cell.title='Уникальные клики трекера';
+  if(k==='cpi')cell.title=r.installs==null?'Трекер не передал уникальные клики':
+    r.installs>0?'Расход FB / уникальные клики трекера · '+money(r.spend)+' / '+r.installs+' = '+cell.textContent:
     'Нет уникальных кликов трекера';
   if(k==='cpr')cell.title='Расход FB / регистрации трекера';
   if(k==='cpd')cell.title='Расход FB / депозиты трекера';
@@ -73,7 +74,7 @@ const searchCollapsed=new Set();
 const isOpen=key=>$('query').value.trim()?!searchCollapsed.has(key):expanded.has(key);
 function sum(items){
   const result={active:items.some(r=>r.active)};
-  for(const k of ['spend','revenue','clicks','installs','regs','deposits','fbClicks','impressions','uniqueClicks'])
+  for(const k of ['spend','revenue','clicks','installs','regs','deposits','fbClicks','impressions'])
     result[k]=items.reduce((n,r)=>n==null||r[k]==null?null:n+r[k],0);
   return rates(result);
 }
@@ -240,15 +241,39 @@ function showAudit(data){
   const lines=panel.querySelector('div');
   lines.replaceChildren(el('p','По строкам CRM '+money(audit.included)+'. Кампании без привязки включены в общий расход.'));
   if(!team)for(const r of data.rows.filter(r=>r.buyer==='Без привязки'))lines.append(el('p',money(r.spend)+' · '+r.sub1));
-  panel.open=false;
 }
-let pending,timer;
+let pending,timer,liveTimer,nextUpdate=0,lastStatus='';
 function cancelLoad(){
   closeAccounts();
   clearTimeout(timer);
+  clearTimeout(liveTimer);
+  nextUpdate=0;
   pending?.abort();
   request++;
 }
+window.closeCampaignStats=cancelLoad;
+// Poll only visible reports that cover today. A hidden tab catches up once on return.
+function scheduleUpdate(){
+  clearTimeout(liveTimer);
+  if(!nextUpdate||view.hidden||document.hidden)return;
+  liveTimer=setTimeout(()=>{
+    if(view.hidden||document.hidden)return;
+    if(anchor||dragged||layout.open){
+      nextUpdate=Date.now()+3000;
+      scheduleUpdate();
+      return;
+    }
+    if($('to').value!==today()){
+      // Follow a relative preset across midnight, but never change manual dates.
+      const preset=view.querySelector('[data-days][aria-pressed="true"]');
+      if(preset)preset.click();
+      else load(false,true);
+      return;
+    }
+    load(false,true);
+  },Math.max(0,nextUpdate-Date.now()));
+}
+document.addEventListener('visibilitychange',scheduleUpdate);
 function validPeriod(){
   const from=$('from').value,to=$('to').value;
   if(!from||!to)return 'Выбери обе даты.';
@@ -257,32 +282,44 @@ function validPeriod(){
   if(Date.parse(to)-Date.parse(from)>90*86400000)return 'Выбери период до 91 дня.';
   return '';
 }
-function renderReport(data,from,to,requestedRevision){
+function renderReport(data,from,to,requestedRevision,background){
+  const table=view.querySelector('.statTable');
+  const {scrollLeft,scrollTop}=table;
+  const oldColumns=columns;
   if(requestedRevision===revision&&revision===savedRevision&&Array.isArray(data.columns)
     &&data.columns.length===keys.length&&keys.every(k=>data.columns.includes(k))){
     columns=data.columns;
   }
-  renderHead();
+  if(!background||$('statData').hidden||columns.some((k,i)=>k!==oldColumns[i]))renderHead();
   $('statConfigure').disabled=false;
   rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,search:searchIndex(r)}));
   showAudit(data);filters();draw();$('statData').hidden=false;
+  if(background){
+    table.scrollTop=scrollTop;
+    table.scrollLeft=scrollLeft;
+  }
   const status=$('statStatus');
   const time=data.loadedAt?new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'';
-  status.textContent=(time?'Обновлено в '+time+' · ':'')+'UTC+3';
+  lastStatus=(time?'Получено в '+time+' · ':'')+'UTC+3';
+  status.textContent=lastStatus;
   const extra=data.unmatchedFB||data.unmatchedTracker?'Вне формата sub1 · FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'';
   status.title=from+' — '+to+(extra?' · '+extra:'');
   if(extra)status.append(el('span',extra,'statExceptions'));
 }
-async function load(refresh=false){
+async function load(refresh=false,background=false){
   cancelLoad();
   const seq=request,from=$('from').value,to=$('to').value;
   const error=validPeriod();
-  $('statData').hidden=true;
-  $('statStatus').textContent=error||'Загружаю трекер и Facebook…';
+  if(!background||error){
+    lastStatus='';
+    $('statData').hidden=true;
+    $('statAudit').open=false;
+    $('statStatus').textContent=error||'Загружаю трекер и Facebook…';
+  }
   if(error)return;
   pending=new AbortController();
-  const params=new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0',preview:'1'});
-  let previous='';
+  const params=new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0',preview:background?'0':'1'});
+  let retry=to===today(),delay=from===to?45000:120000;
   try{
     for(let attempt=0;attempt<2;attempt++){
       const requestedRevision=savedRevision;
@@ -290,17 +327,27 @@ async function load(refresh=false){
       const data=await res.json().catch(()=>({}));
       if(seq!==request)return;
       if(!res.ok){
-        if(res.status===401||res.status===403){previous='';$('statData').hidden=true;}
+        if(res.status===401||res.status===403){
+          retry=false;
+          lastStatus='';
+          rows=[];
+          $('statData').hidden=true;
+        }
         throw Error(data.error||'Не удалось получить отчёт');
       }
-      renderReport(data,from,to,requestedRevision);
+      if(background&&(anchor||dragged||layout.open)){delay=3000;return;}
+      renderReport(data,from,to,requestedRevision,background);
       if(!data.stale)return;
-      previous=$('statStatus').firstChild.textContent;
-      $('statStatus').firstChild.textContent=previous+' · Обновляю…';
+      $('statStatus').firstChild.textContent=lastStatus+' · Обновляю…';
       params.set('preview','0');
     }
   }catch(e){
-    if(seq===request)$('statStatus').textContent=(previous?previous+' · Не обновлено. ':'')+e.message;
+    if(seq===request)$('statStatus').textContent=(lastStatus?lastStatus+' · Не обновлено. ':'')+e.message;
+  }finally{
+    if(seq===request&&retry){
+      nextUpdate=Date.now()+delay;
+      scheduleUpdate();
+    }
   }
 }
 function datesChanged(){

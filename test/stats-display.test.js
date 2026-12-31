@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const {aggregate}=require('../campaign-stats');
+const {aggregate,teamBreakdown}=require('../campaign-stats');
 
 // Run the same formatting and rollups as the two reports, with a tiny DOM stub.
 function display(){
@@ -31,7 +31,7 @@ test('Nonzero event costs and summed rows keep the original denominators',()=>{
 });
 test('Missing events show a dash and negative FB spend in cards and table cells',()=>{
   const {rates,sum,metric}=display();
-  const empty=rates(row(12.50,{ucCampaign:5}));
+  const empty=rates(row(12.50,{ucCampaign:0}));
   for(const r of [empty,sum([empty])]){
     for(const tag of ['td','strong']){
       for(const k of ['deposits','installs','regs'])assert.equal(metric(tag,r,k).textContent,'—');
@@ -44,7 +44,7 @@ test('Missing events show a dash and negative FB spend in cards and table cells'
       assert.equal(metric(tag,r,'cpc').textContent,'—');
       assert.equal(metric(tag,r,'spend').textContent,'$12.50');
     }
-    assert.equal(r.cpi,2.5);
+    assert.equal(r.cpi,null);
     assert.equal(r.deposits,0);
     assert.equal(r.profit,-12.50);
   }
@@ -55,7 +55,7 @@ test('Only absent events get a spend marker, missing unique clicks alone stay un
   assert.equal(metric('td',r,'cpd').textContent,'−$16.00');
   assert.equal(metric('td',r,'cpr').textContent,'$8.00');
   assert.equal(metric('td',r,'cpi').textContent,'—');
-  assert.equal(metric('td',r,'installs').textContent,'1');
+  assert.equal(metric('td',r,'installs').textContent,'—');
 });
 test('Stats search combines buyer, creative, GEO, sub1 and scoped account identifiers',()=>{
   const {searchIndex,searchTerms,matchesSearch}=display();
@@ -69,4 +69,22 @@ test('Stats search combines buyer, creative, GEO, sub1 and scoped account identi
   assert.equal(matches(personal,'camry deo'),false);
   assert.equal(matches(shared,'camry minon INML'),true);
   assert.equal(matches(shared,'9898'),false);
+});
+
+test('Unique tracker clicks without leads are installs for personal and team reports',()=>{
+  const {rates,sum,metric}=display();
+  const sub='INTL_CBO5022_ubili_intl_minon_2026-12-31';
+  const event={groups:[{value:sub}],metrics:{clicks:{today:7},ucCampaign:{today:'3'},leads:{today:0},regs:{today:0}}};
+  const campaigns=['0.40','0.41'].map((spend,i)=>({name:sub,spend,campaignId:String(i+1)}));
+  const data=aggregate([event],[...campaigns,campaigns[0]]);
+  const personal=rates(data.rows[0]),team=rates(teamBreakdown(data).rows[0]);
+  for(const r of [personal,team,sum([personal]),sum([team])]){
+    for(const tag of ['td','strong']){
+      assert.equal(String(metric(tag,r,'installs').textContent),'3');
+      assert.equal(metric(tag,r,'spend').textContent,'$0.81');
+      assert.equal(metric(tag,r,'cpi').textContent,'$0.27');
+      assert.equal(metric(tag,r,'regs').textContent,'—');
+      assert.equal(metric(tag,r,'cpr').textContent,'−$0.81');
+    }
+  }
 });

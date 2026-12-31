@@ -3,7 +3,7 @@ const {aggregate,scope,parse}=require('../campaign-stats');
 const name='NL_CBO1234_my_story_nl_deo_lance_2026-12-31';
 test('Spend is added once per campaign while tracker totals remain unchanged',()=>{
  const ad={name,campaignId:'1',spend:25};
- const data=aggregate([{groups:[{value:name}],metrics:{revenue:{today:80},leads:{today:12},sales:{today:3}}}],[ad,ad,{...ad,name:name+' copy',campaignId:'2',spend:15}]);
+ const data=aggregate([{groups:[{value:name}],metrics:{revenue:{today:80},leads:{today:4},ucCampaign:{today:12},sales:{today:3}}}],[ad,ad,{...ad,name:name+' copy',campaignId:'2',spend:15}]);
  assert.equal(data.rows.length,1);
  const r=data.rows[0];assert.equal(r.spend,40);assert.equal(r.count,2);assert.equal(r.revenue,80);assert.equal(r.installs,12);assert.equal(r.deposits,3);
 });
@@ -259,4 +259,28 @@ test('A paid historical sub1 needs current delivery on its own account and campa
  assert.equal(current({campaigns:[]}).active,false);
  assert.equal(current({campaigns:[{...live,since:syncNow-55*60000,growth:syncNow-55*60000}]}).active,true);
  assert.equal(current({}).active,true);
+});
+
+test('Current day expires quickly and manual refresh bypasses cache without duplicating concurrent calls',async t=>{
+ const {report,today}=require('../campaign-stats');
+ const old=process.env.TRAFFBRAZA_API_KEY;
+ process.env.TRAFFBRAZA_API_KEY='test';
+ t.after(()=>{if(old==null)delete process.env.TRAFFBRAZA_API_KEY;else process.env.TRAFFBRAZA_API_KEY=old;});
+ let clock=Date.parse('2026-12-31T09:00:00Z'),installs=0;
+ t.mock.method(Date,'now',()=>clock);
+ t.mock.method(global,'fetch',async(url,opts)=>{
+   if(JSON.parse(opts.body).pagination)return {ok:true,json:()=>({pagination:{totalCount:1},campaigns:[{name,spend:0.81}]})};
+   const event={groups:[{value:name}],metrics:{ucCampaign:{today:++installs}}};
+   return {ok:true,json:()=>({totalRows:1,rows:[event]})};
+ });
+ const args=['live-team',today(),today()];
+ const first=await report(...args);
+ assert.equal(first.rows[0].installs,1);
+ const [manual,shared]=await Promise.all([report(...args,true),report(...args,true)]);
+ assert.equal(manual,shared);
+ assert.equal(manual.rows[0].installs,2);
+ clock+=10000;
+ assert.equal(await report(...args),manual);
+ clock+=11000;
+ assert.equal((await report(...args)).rows[0].installs,3);
 });

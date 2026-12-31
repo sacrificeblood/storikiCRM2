@@ -6482,6 +6482,7 @@
     fanpageView.style.display='none'; reportView.style.display='none';
     notesOuter.style.display='none';
     document.getElementById('statsView').hidden=true;
+    window.closeCampaignStats?.();
     window.closeAccountMonitor();
     document.getElementById('databaseView').hidden=true;
     document.getElementById('tasksView').style.display='none';

@@ -66,7 +66,7 @@ function aggregate(events,campaigns,sourceSpend=null){
       if(facebookId)unmatchedFB++;else unmatchedTracker++;
     }
     const id=parsed.sub1.toLowerCase();
-    if(!rows.has(id))rows.set(id,{...parsed,accounts:new Map(),fbClicks:0,impressions:0,uniqueClicks:0,clicks:0,installs:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
+    if(!rows.has(id))rows.set(id,{...parsed,accounts:new Map(),fbClicks:0,impressions:0,uniqueClicks:0,clicks:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
     return rows.get(id);
   }
   for(const event of events){
@@ -77,7 +77,7 @@ function aggregate(events,campaigns,sourceSpend=null){
     const unique=['ucCampaign','uc_campaign','uniqueClicks','unique_clicks','uc'].find(k=>event.metrics?.[k]?.today!=null);
     if(!unique&&n('clicks')>0)row.uniqueClicks=null;
     else if(row.uniqueClicks!==null&&unique)row.uniqueClicks+=n(unique);
-    row.clicks+=n('clicks');row.installs+=n('leads');row.deposits+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
+    row.clicks+=n('clicks');row.deposits+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
   }
   for(const c of campaigns){
     if(!Number.isFinite(Number(c.spend))||Number(c.spend)<=0)continue;
@@ -93,6 +93,9 @@ function aggregate(events,campaigns,sourceSpend=null){
   }
   const paid=[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend);
   for(const row of paid){
+    // One tracker count per sub1, regardless of how many FB campaigns spent.
+    // A missing unique counter must stay unknown, never fall back to leads.
+    row.installs=row.uniqueClicks;
     row.accounts=[...row.accounts.values()].sort((a,b)=>b.active-a.active||b.count-a.count);
   }
   const total=items=>displayAmount(items.reduce((sum,r)=>sum+r.spend,0));
@@ -166,7 +169,8 @@ async function report(team,from,to,refresh=false,preview=false){
   const entry=cache.get(key)||{};
   if(entry.data){
     const age=now-entry.data.loadedAt;
-    if(age<(refresh?5000:60000))return entry.data;
+    const ttl=to===today(now)?20000:60000;
+    if(!refresh&&age<ttl)return entry.data;
     if(preview&&!refresh)return {...entry.data,stale:true};
   }
   if(entry.job)return entry.job;
