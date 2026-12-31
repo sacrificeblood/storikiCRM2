@@ -4,16 +4,19 @@ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'}).f
 const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const sign=v=>v>0?'positive':v<0?'negative':'';
 const roi=r=>r.spend?((r.revenue-r.spend)*100/r.spend).toFixed(1)+'%':'—';
-const keys=['spend','revenue','profit','roi','cpd','epc','clicks','installs','regs','deposits','count'];
-const labels=['Расход FB','Доход','Профит','ROI','CPD','EPC','Клики','Инсталлы','Регистрации','Депозиты','Кампании'];
+const keys=['spend','revenue','profit','roi','cpd','cpi','epc','ctr','cpc','installs','regs','deposits'];
+const labels=['Расход FB','Доход','Профит','ROI','CPD','CPI','EPC','CTR FB','CPC FB','Инсталлы','Регистрации','Депозиты'];
 function rates(r){
   r.profit=r.revenue-r.spend;
   r.roi=r.spend?r.profit/r.spend:null;
   r.cpd=r.deposits>0?r.spend/r.deposits:null;
+  r.cpi=r.uniqueClicks>0?r.spend/r.uniqueClicks:null;
+  r.ctr=r.impressions>0?100*r.fbClicks/r.impressions:null;
+  r.cpc=r.fbClicks>0?r.spend/r.fbClicks:null;
   r.epc=r.clicks>0?r.revenue/r.clicks:null;
   return r;
 }
-const value=(r,k)=>r[k]===null?'—':['cpd','epc'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
+const value=(r,k)=>r[k]===null?'—':k==='ctr'?r.ctr.toFixed(2)+'%':['cpd','epc','cpc','cpi'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let team=false,rows=[],sort='spend',dir=-1,request=0;
 function filters(){
@@ -27,8 +30,8 @@ function filters(){
 const expanded=new Set();
 function sum(items){
   const result={};
-  for(const k of ['spend','revenue','clicks','installs','regs','deposits','count'])
-    result[k]=items.reduce((n,r)=>n+r[k],0);
+  for(const k of ['spend','revenue','clicks','installs','regs','deposits','fbClicks','impressions','uniqueClicks'])
+    result[k]=items.reduce((n,r)=>n==null||r[k]==null?null:n+r[k],0);
   return rates(result);
 }
 function compare(a,b){
@@ -48,12 +51,13 @@ function teamRows(list){
   const visible=[];
   for(const buyer of groups(list,'buyer')){
     const creatives=groups(buyer.items,'creative');
-    visible.push({...buyer,level:'buyer',size:creatives.length});
+    visible.push({...buyer,level:'buyer',branch:buyer.name,size:creatives.length+' крео'});
     if(!expanded.has(buyer.name))continue;
     for(const creative of creatives){
       const geos=groups(creative.items,'geo');
-      visible.push({...creative,level:'creative',geo:geos.length===1?geos[0].name:''});
-      if(geos.length>1)for(const geo of geos)visible.push({...geo,level:'geo'});
+      const branch=JSON.stringify([buyer.name,creative.name]);
+      visible.push({...creative,level:'creative',branch,size:geos.length+' GEO'});
+      if(expanded.has(branch))for(const geo of geos)visible.push({...geo,level:'geo'});
     }
   }
   return visible;
@@ -62,7 +66,7 @@ function draw(){
   const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
-  for(const k of ['spend','installs','deposits','revenue','profit','roi','cpd','epc']){
+  for(const k of ['spend','installs','deposits','revenue','profit','roi','cpd','cpi','epc','ctr','cpc','regs']){
     const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));cards.append(box);
   }
   const body=$('statRows');body.replaceChildren();
@@ -76,19 +80,20 @@ function draw(){
     else if(!team){
       first.textContent=r.sub1;
       first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · ')));
-    }else if(r.level==='buyer'){
+    }else if(r.branch){
       const toggle=el('button',r.name,'buyerToggle');
-      toggle.setAttribute('aria-expanded',String(expanded.has(r.name)));
-      toggle.append(el('span',r.size+' крео'));
+      toggle.setAttribute('aria-expanded',String(expanded.has(r.branch)));
+      toggle.dataset.branch=r.branch;
+      toggle.append(el('span',r.size));
       first.append(toggle);
       tr.onclick=()=>{
-        if(expanded.has(r.name))expanded.delete(r.name);else expanded.add(r.name);
+        if(expanded.has(r.branch))expanded.delete(r.branch);else expanded.add(r.branch);
         draw();
-        Array.from(body.querySelectorAll('.buyerToggle')).find(b=>b.firstChild.textContent===r.name)?.focus({preventScroll:true});
+        Array.from(body.querySelectorAll('.buyerToggle')).find(b=>b.dataset.branch===r.branch)?.focus({preventScroll:true});
       };
     }else{
       first.textContent=r.name;
-      if(r.geo)first.append(el('span',r.geo,'geoTag'));
+
     }
     tr.append(first);
     for(const k of keys)tr.append(el('td',value(r,k),k==='profit'||k==='roi'&&r.spend?sign(r.profit):''));

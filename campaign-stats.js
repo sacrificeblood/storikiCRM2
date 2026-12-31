@@ -18,7 +18,10 @@ function facebook(team,from,to,pageNumber,pageSize){
   return request(team,'metricflow/ads-manager/campaigns/list',{dateFrom:from,dateTo:to,onlyWithSpend:true,pagination:{pageNumber,pageSize}});
 }
 function parse(value){
-  const m=String(value||'').match(/(?:^|[^a-z0-9])(([a-z0-9]{2,12})_CBO\d+_(.+?)_\2_([^_\s]+)(?:_([^_\s]+))?_\d{4}-\d\d-\d\d)/i);
+  const text=String(value||'');
+  // Prefer the repeated GEO for legacy names with underscores in the creative.
+  const m=text.match(/(?:^|[^a-z0-9])(([a-z0-9]{2,12})_CBO\d+_(.+?)_\2_([^_\s]+)(?:_([^_\s]+))?_\d{4}(?:-\d\d-\d\d)?)(?![\d-])/i)
+    ||text.match(/(?:^|[^a-z0-9])(([a-z0-9]{2,12})_CBO\d+_(.+?)_[a-z]{2}_([^_\s]+)(?:_([^_\s]+))?_\d{4}(?:-\d\d-\d\d)?)(?![\d-])/i);
   if(!m)return null;
   const [,sub1,geo,creative,buyer,assistant='']=m;
   return {sub1,creative,geo:geo.toUpperCase(),buyer:buyer.toLowerCase(),assistant:assistant.toLowerCase()};
@@ -30,7 +33,7 @@ function aggregate(events,campaigns){
     const parsed=parse(name);
     if(!parsed)return;
     const id=parsed.sub1.toLowerCase();
-    if(!rows.has(id))rows.set(id,{...parsed,clicks:0,installs:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
+    if(!rows.has(id))rows.set(id,{...parsed,fbClicks:0,impressions:0,uniqueClicks:0,clicks:0,installs:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
     return rows.get(id);
   }
   for(const event of events){
@@ -38,7 +41,10 @@ function aggregate(events,campaigns){
     if(!row){unmatchedTracker++;continue;}
     const n=k=>Number(event.metrics?.[k]?.today||0);
     row.tracked=true;
-    row.clicks+=n('clicks');row.installs+=n('leads');row.deposits+=n('depts');row.regs+=n('regs');row.revenue+=n('revenue');
+    const unique=['ucCampaign','uc_campaign','uniqueClicks','unique_clicks','uc'].find(k=>event.metrics?.[k]?.today!=null);
+    if(!unique&&n('clicks')>0)row.uniqueClicks=null;
+    else if(row.uniqueClicks!==null&&unique)row.uniqueClicks+=n(unique);
+    row.clicks+=n('clicks');row.installs+=n('leads');row.deposits+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
   }
   for(const c of campaigns){
     if(!Number.isFinite(Number(c.spend))||Number(c.spend)<=0)continue;
@@ -47,6 +53,9 @@ function aggregate(events,campaigns){
     seen.add(id);
     const row=get(c.name);
     if(!row){unmatchedFB++;continue;}
+    const clicks=c.clicks!=null?Number(c.clicks):c.cpc>0?Math.round(c.spend/c.cpc):0;
+    row.fbClicks+=clicks;
+    row.impressions+=c.impressions!=null?Number(c.impressions):c.ctr>0?Math.round(100*clicks/c.ctr):0;
     row.spend+=Number(c.spend||0);row.count++;
   }
   return {rows:[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend),unmatchedFB,unmatchedTracker};
@@ -99,8 +108,8 @@ function teamBreakdown({rows}){
     if(!groups.has(key))groups.set(key,{buyer:r.buyer,assistant:r.assistant,creative:r.creative,geo:r.geo,tracked:false});
     const group=groups.get(key);
     group.tracked ||= r.tracked;
-    for(const k of ['spend','revenue','deposits','installs','regs','count','clicks'])
-      group[k]=(group[k]||0)+r[k];
+    for(const k of ['spend','revenue','deposits','installs','regs','count','clicks','fbClicks','impressions','uniqueClicks'])
+      group[k]=group[k]===null||r[k]===null?null:(group[k]||0)+r[k];
   }
   return {rows:[...groups.values()]};
 }

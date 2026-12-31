@@ -3,7 +3,7 @@ const {aggregate,scope,parse}=require('../campaign-stats');
 const name='NL_CBO1234_my_story_nl_deo_lance_2026-12-31';
 test('Spend is added once per campaign while tracker totals remain unchanged',()=>{
  const ad={name,campaignId:'1',spend:25};
- const data=aggregate([{groups:[{value:name}],metrics:{revenue:{today:80},leads:{today:12},depts:{today:3}}}],[ad,ad,{...ad,name:name+' copy',campaignId:'2',spend:15}]);
+ const data=aggregate([{groups:[{value:name}],metrics:{revenue:{today:80},leads:{today:12},sales:{today:3}}}],[ad,ad,{...ad,name:name+' copy',campaignId:'2',spend:15}]);
  assert.equal(data.rows.length,1);
  const r=data.rows[0];assert.equal(r.spend,40);assert.equal(r.count,2);assert.equal(r.revenue,80);assert.equal(r.installs,12);assert.equal(r.deposits,3);
 });
@@ -29,7 +29,7 @@ test('Tracker clicks accumulate per sub1 independently of Facebook campaign coun
  assert.equal(rows[0].clicks,20);
 });
 test('Deo Lanos buyer aliases match tracker and FB by exact deo tag',()=>{
- const data=aggregate([{groups:[{value:name}],metrics:{depts:{today:2}}}],[{name,spend:15},{name:name.replace('_deo_', '_minon_'),spend:55}]);
+ const data=aggregate([{groups:[{value:name}],metrics:{sales:{today:2}}}],[{name,spend:15},{name:name.replace('_deo_', '_minon_'),spend:55}]);
  for(const display_name of ['Део Ланос','DEO_LANOS','Deo-Lanos','deo']){
    const buyer={id:'buyer',role:'buyer',display_name};
    const {rows}=scope(data,buyer,[buyer]);
@@ -53,6 +53,18 @@ test('Team breakdown retains creative names and splits GEO without sales',()=>{
  const {rows}=teamBreakdown(aggregate([{groups:[{value:name}],metrics:{sales:{today:9},depts:{today:2}}}],
  [name,name.replace('my_story','second'),name.replace('NL','DE').replace('_nl_', '_de_')].map(name=>({name,spend:5}))));
  assert.deepEqual(rows.map(r=>[r.creative,r.geo]),[['my_story','NL'],['second','NL'],['my_story','DE']]);
- assert.equal(rows[0].deposits,2);
+ assert.equal(rows[0].deposits,9);
  assert.equal('sales' in rows[0],false);
+});
+test('Prefix determines GEO even with a different country after the creative',()=>{
+ for(const geo of ['INTL','BR']){
+  const id=geo+'_CBO2938_car_br_deo_2026';
+  assert.deepEqual(parse(id),{sub1:id,creative:'car',geo,buyer:'deo',assistant:''});
+  assert.equal(parse(id.replace('br_deo','br_deo_lance')+'-12-30').assistant,'lance');
+ }
+});
+test('Sales, unique clicks and FB counters remain separate across campaigns',()=>{
+ const event={groups:[{value:name}],metrics:{sales:{today:4},depts:{today:8},ucCampaign:{today:50},clicks:{today:200}}};
+ const {rows}=aggregate([event],[{name,spend:40,clicks:'20',impressions:'200'},{name,spend:60,clicks:'30',impressions:'800'}]);
+ assert.deepEqual([rows[0].deposits,rows[0].uniqueClicks,rows[0].fbClicks,rows[0].impressions],[4,50,50,1000]);
 });
