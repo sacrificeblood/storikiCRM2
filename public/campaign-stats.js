@@ -111,21 +111,34 @@ function draw(){
   }
   $('statEmpty').hidden=!!list.length;
 }
-async function load(){
-  const seq=++request;
+function showAudit(data){
+  const panel=$('statAudit'),audit=data.audit;
+  panel.hidden=!audit;
+  if(!audit)return;
+  const gap=audit.source==null?null:Math.round((audit.source-audit.included)*100)/100;
+  const title=panel.querySelector('summary');
+  title.textContent='Сверка всей команды до фильтров · '+(gap===null?'нет итога FB':'FB '+money(audit.source)+(gap?' · расхождение '+money(gap):' · совпадает'))+
+    (audit.unassigned?' · без привязки '+money(audit.unassigned):'');
+  title.className=gap?'negative':'';
+  const lines=panel.querySelector('div');
+  lines.replaceChildren(el('p','По строкам CRM '+money(audit.included)+'. Кампании без привязки включены в общий расход.'));
+  if(!team)for(const r of data.rows.filter(r=>r.buyer==='Без привязки'))lines.append(el('p',money(r.spend)+' · '+r.sub1));
+}
+async function load(refresh=false){
+  const seq=++request,from=$('from').value,to=$('to').value;
   $('statStatus').textContent='Загружаю трекер и Facebook…';$('statData').hidden=true;
   try{
-    const res=await fetch('/api/campaign-stats?'+new URLSearchParams({view:team?'team':'personal',from:$('from').value,to:$('to').value}));
+    const res=await fetch('/api/campaign-stats?'+new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0'}));
     const data=await res.json().catch(()=>({}));
     if(seq!==request)return;
     if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
     rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.creative,r.geo].join(' · '):r.sub1}));
-    filters();draw();$('statData').hidden=false;
-    $('statStatus').textContent='Данные за '+$('from').value+' — '+$('to').value+' · UTC+3'+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
+    showAudit(data);filters();draw();$('statData').hidden=false;
+    $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
   }catch(e){if(seq===request)$('statStatus').textContent=e.message;}
 }
 for(const id of ['from','to']){$(id).oninput=()=>view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed','false'));$(id).value=today;$(id).max=today;}
-$('statForm').onsubmit=e=>{e.preventDefault();load();};
+$('statForm').onsubmit=e=>{e.preventDefault();load(true);};
 for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
   view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
   const n=Number(b.dataset.days);

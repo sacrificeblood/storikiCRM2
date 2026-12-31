@@ -68,3 +68,27 @@ test('Sales, unique clicks and FB counters remain separate across campaigns',()=
  const {rows}=aggregate([event],[{name,spend:40,clicks:'20',impressions:'200'},{name,spend:60,clicks:'30',impressions:'800'}]);
  assert.deepEqual([rows[0].deposits,rows[0].uniqueClicks,rows[0].fbClicks,rows[0].impressions],[4,50,50,1000]);
 });
+test('Unrecognized paid campaigns stay in team spend without leaking names or inflating buyer spend',()=>{
+ const {teamBreakdown}=require('../campaign-stats');
+ const buyer={id:'x',display_name:'deo',role:'buyer'};
+ const data=aggregate([],[{name,spend:7.65},{name:'legacy ad',spend:2.35}],10);
+ assert.deepEqual(data.audit,{source:10,included:10,unassigned:2.35});
+ const team=teamBreakdown(data);
+ assert.equal(team.rows.reduce((n,r)=>n+r.spend,0),10);
+ assert.ok(!JSON.stringify(team).includes('legacy ad'));
+ assert.equal(scope(data,buyer,[buyer]).rows.length,1);
+ assert.equal(scope(data,buyer,[buyer]).audit,undefined);
+});
+test('Page totals are not added twice and duplicate campaigns produce a visible discrepancy',async t=>{
+ const {report}=require('../campaign-stats');
+ const old=process.env.TRAFFBRAZA_API_KEY;
+ process.env.TRAFFBRAZA_API_KEY='test';
+ t.after(()=>{if(old==null)delete process.env.TRAFFBRAZA_API_KEY;else process.env.TRAFFBRAZA_API_KEY=old;});
+ t.mock.method(global,'fetch',async(url,opts)=>{
+   const p=JSON.parse(opts.body).pagination;
+   return {ok:true,json:()=>p?{totals:{spend:101},pagination:{totalCount:101},campaigns:Array.from({length:p.pageNumber===1?100:1},(_,i)=>({campaignId:String(i),name,spend:1}))}:{totalRows:0,rows:[]}};
+ });
+ const data=await report('test','2026-12-02','2026-12-31');
+ assert.equal(data.audit.source,101);
+ assert.equal(data.audit.included,100);
+});
