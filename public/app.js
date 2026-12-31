@@ -684,10 +684,13 @@
     state.currentLayerId = state.layers[0] ? state.layers[0].id : null;
 
     loadingBox.style.display='none';
+    const keepAccounts=currentView==='accounts'&&!location.hash.startsWith('#text=');
     hideAllViews();
     const permissions=window.currentUser?.role==='admin'?{}:window.currentUser?.permissions||{};
     creativeTextMode='library';
-    if(permissions.reports!==false&&!location.hash.startsWith('#text=')){
+    if(keepAccounts&&permissions.accs!==false){
+      document.getElementById('tabMonitorBtn').click();
+    }else if(permissions.reports!==false&&!location.hash.startsWith('#text=')){
       document.getElementById('tabStatsBtn').click();
     }else if(permissions.creativeTexts!==false){
       currentView='creative-texts';

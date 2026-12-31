@@ -58,3 +58,24 @@ test('Ad errors stay scoped to a matching account and campaign, no guesses about
  assert.deepEqual(result,[{id:'a',count:2,active:0,issues:[{code:'error',page:'A'},{code:'page',page:'A'}]}]);
  assert.equal(state('GONE'),'gone');
 });
+test('Selected canvas restricts even admins, archives and ad diagnostics to the owner or dedicated pair',()=>{
+ const {canvasRows}=require('../account-monitor');
+ const owner={id:'1',role:'buyer',display_name:'minon'};
+ const other={id:'2',role:'buyer',display_name:'deo.lanos'};
+ const jimmy={id:'3',role:'assistant',display_name:'seva',workspace_id:'1'};
+ const users=[owner,other,jimmy];
+ const data={at:start,accounts:merge([],[{...account,status:'DISABLED'}],
+   ['minon','minon_jamie','deo','deo_jamie'].map((tag,i)=>({...campaign,campaignId:String(i),name:campaign.name.replace('deo',tag)})),day,start)};
+ const main={owner:'1',members:[],dedicated:false};
+ const dedicated={...main,members:['3'],dedicated:true};
+ const read=(actor,canvas)=>canvasRows(data,actor,users,canvas,start+80*hour);
+ assert.deepEqual(read(admin,main)[0].campaigns.map(c=>c.id),['0','1']);
+ assert.equal(read(admin,main)[0].archived,true);
+ for(const actor of [admin,owner,jimmy])assert.deepEqual(read(actor,dedicated)[0].campaigns.map(c=>c.id),['1']);
+ assert.deepEqual(read(jimmy,main),[]);
+ assert.deepEqual(read(other,dedicated),[]);
+ assert.deepEqual(read(admin,{...dedicated,members:[]}),[]);
+ assert.deepEqual(read(admin,{owner:'removed',members:[]}),[]);
+ jimmy.stats_tags=[];
+ assert.deepEqual(read(jimmy,dedicated),[]);
+});

@@ -152,6 +152,29 @@ function adDiagnostics(ads,account){
   }
   return [...groups.values()];
 }
+// Resolve the selected canvas on the server, including when an admin previews
+// someone else's workspace. Never pass an admin role to the stats scope here.
+function canvasRows(data,actor,users,canvas,now){
+  const owner=users.find(u=>u.role==='buyer'&&u.id===canvas.owner);
+  if(!owner)return [];
+  if(actor.role==='buyer'&&actor.id!==owner.id)return [];
+  const linked=users.filter(u=>u.role==='assistant'&&u.workspace_id===owner.id&&canvas.members.includes(u.id));
+  if(actor.role==='assistant'&&!linked.some(u=>u.id===actor.id))return [];
+  const roster=users.map(u=>{
+    // Jimmy's CRM login is seva; his historical sub1 names also use jamie.
+    if(u.role==='assistant'&&u.display_name.trim().toLowerCase()==='seva'&&u.stats_tags==null)
+      return {...u,stats_tags:['seva','jamie','jimmy']};
+    return u;
+  });
+  const accounts=visible(data.accounts,owner,roster,data.at,now);
+  if(!canvas.dedicated&&actor.role!=='assistant')return accounts;
+  const assistants=linked.filter(u=>actor.role!=='assistant'||u.id===actor.id);
+  return accounts.flatMap(a=>{
+    const matched=new Set(assistants.flatMap(u=>stats.scope({rows:a.campaigns},u,roster).rows));
+    const campaigns=a.campaigns.filter(c=>matched.has(c));
+    return campaigns.length?[{...a,campaigns}]:[];
+  });
+}
 function register(app,pool){
   let running=null,failed=false;
   function refresh(team,force){
@@ -162,10 +185,19 @@ function register(app,pool){
   function trigger(force=false){
     teamId().then(team=>refresh(team,force)).catch(err=>console.warn('Account monitor:',err.message.slice(0,90)));
   }
-  const permit=(req,res,next)=>req.user.role!=='admin'&&req.user.permissions?.accs===false?res.sendStatus(403):next();
-  async function scoped(data,user){
-    const users=user.role==='admin'?[]:(await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin'")).rows;
-    return visible(data.accounts,user,users,data.at,Date.now());
+  function permit(req,res,next){
+    if(!req.canvasId||!req.query.canvas||req.user.role!=='admin'&&req.user.permissions?.accs===false)
+      return res.sendStatus(403);
+    next();
+  }
+  async function scoped(data,req){
+    const users=(await pool.query(`SELECT u.id,u.display_name,u.role,u.workspace_id,u.stats_tags,
+      c.owner_id,c.dedicated, a.user_id IS NOT NULL AS member
+      FROM crm_canvases c CROSS JOIN users u
+      LEFT JOIN canvas_access a ON a.canvas_id=c.id AND a.user_id=u.id
+      WHERE c.id=$1 AND c.deleted_at IS NULL AND u.active AND u.role!='admin'`,[req.canvasId])).rows;
+    const canvas={owner:users[0]?.owner_id,dedicated:users[0]?.dedicated,members:users.filter(u=>u.member).map(u=>u.id)};
+    return canvasRows(data,req.user,users,canvas,Date.now());
   }
   const diagnostics=new Map();
   app.get('/api/account-monitor/:id/ads',permit,async(req,res)=>{
@@ -174,7 +206,7 @@ function register(app,pool){
       const team=await teamId();
       const {rows}=await pool.query('SELECT data FROM fb_account_monitor WHERE team_id=$1 AND account_id=$2 AND account_id<>$3',[team,req.params.id,'@sync']);
       if(!rows.length)return res.sendStatus(404);
-      const [account]=await scoped({accounts:[rows[0].data],at:Date.now()},req.user);
+      const [account]=await scoped({accounts:[rows[0].data],at:Date.now()},req);
       if(!account)return res.sendStatus(404);
       const ids=account.campaigns.map(c=>c.id).sort();
       const key=JSON.stringify([team,account.id,ids]);
@@ -196,7 +228,7 @@ function register(app,pool){
       if(req.query.refresh==='1'||!data.at){
         try{data=await refresh(team,true);}catch(e){if(!data.at)throw e;}
       }else if(Date.now()-data.at>=interval&&!running)trigger();
-      res.json({at:data.at,failed,updating:!!running,accounts:await scoped(data,req.user)});
+      res.json({at:data.at,failed,updating:!!running,accounts:await scoped(data,req)});
     }catch{res.status(502).json({error:'Не удалось загрузить кабинеты TraffBraza.'});}
   });
   return {trigger:()=>trigger(true),start(){
@@ -205,4 +237,4 @@ function register(app,pool){
     setInterval(()=>trigger(),interval).unref();
   }};
 }
-module.exports={adDiagnostics,register,state,merge,visible,delivery,issue};
+module.exports={canvasRows,adDiagnostics,register,state,merge,visible,delivery,issue};

@@ -33,3 +33,4 @@
 #fbMonitor .fmEmpty{text-align:center;color:var(--ui-muted);padding:28px}
 @media(max-width:720px){#fmTime{margin-left:0}#fbMonitor .fmFilters select{flex:1}#fbMonitor .fmTabs{width:100%}}
 #fbMonitor small.fmCheck{padding:10px 16px 10px 40px}
+#fmCanvas{order:-1;color:var(--ui-muted);font-size:13px;margin-right:4px}

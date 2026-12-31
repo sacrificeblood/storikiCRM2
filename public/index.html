@@ -1120,7 +1120,7 @@
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="/workspace.css?v=29">
-<link rel="stylesheet" href="/account-monitor.css?v=2">
+<link rel="stylesheet" href="/account-monitor.css?v=3">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1625,7 +1625,7 @@
       </div>
       <div class="fmBar fmFilters">
         <input type="search" id="fmSearch" placeholder="Кабинет, ID или кампания" aria-label="Поиск кабинета или кампании">
-        <select id="fmBuyer" aria-label="Баер"><option value="">Все баеры</option></select>
+        <span id="fmCanvas"></span>
         <select id="fmStatus" aria-label="Статус кабинета"><option value="">Все статусы</option><option value="active">Активные</option><option value="banned">Забаненные</option><option value="payment">Ошибка оплаты</option><option value="other">Остальные</option></select>
         <label><input type="checkbox" id="fmIdle"> Без расхода</label>
       </div>
@@ -1688,9 +1688,9 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=2"></script>
+<script src="account-monitor.js?v=3"></script>
 <script src="campaign-stats.js?v=15"></script>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 <script src="storage-shim.js?v=29"></script>
 </body>
 </html>

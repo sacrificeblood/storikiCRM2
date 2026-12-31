@@ -1,5 +1,6 @@
 (()=>{
 const $=id=>document.getElementById(id);
+const url=(suffix='',refresh=false)=>'/api/account-monitor'+suffix+'?'+new URLSearchParams({canvas:window.activeWorkspace||'',refresh:refresh?'1':'0'});
 const view=$('fbMonitor'),list=$('fmRows'),opened=new Set();
 const dates=new Intl.DateTimeFormat('ru-RU',{timeZone:'Africa/Dar_es_Salaam',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dollars=new Intl.NumberFormat('en-US',{currency:'USD',style:'currency'});
@@ -70,7 +71,7 @@ function createAccount(a,rows){
     const note=el('small','Проверяю объявления…','fmCheck');
     panel.prepend(note);
     try{
-      const response=await fetch('/api/account-monitor/'+encodeURIComponent(a.id)+'/ads');
+      const response=await fetch(url('/'+encodeURIComponent(a.id)+'/ads'));
       if(!response.ok)throw Error();
       const ads=new Map((await response.json()).map(entry=>[entry.id,entry]));
       for(const c of a.campaigns)c.ads=ads.get(c.id);
@@ -100,12 +101,12 @@ function createAccount(a,rows){
   return wrap;
 }
 function draw(){
-  const buyer=$('fmBuyer').value,status=$('fmStatus').value,q=$('fmSearch').value.trim().toLowerCase();
+  const status=$('fmStatus').value,q=$('fmSearch').value.trim().toLowerCase();
   const items=[];
   let archived=0,active=0;
   for(const a of accounts){
     const accountMatch=(a.id+' '+a.name).toLowerCase().includes(q);
-    const rows=a.campaigns.filter(c=>(!buyer||c.buyer===buyer)&&(accountMatch||(c.name+' '+c.id).toLowerCase().includes(q))&&(!$('fmIdle').checked||idle(a,c)));
+    const rows=a.campaigns.filter(c=>(accountMatch||(c.name+' '+c.id).toLowerCase().includes(q))&&(!$('fmIdle').checked||idle(a,c)));
     if(!rows.length)continue;
     if(a.archived)archived++;else active++;
     if(archive!==a.archived)continue;
@@ -128,22 +129,18 @@ async function load(force=false){
   $('fmTime').textContent=accounts.length?'Обновление…':'Загружаю кабинеты…';
   let delay=60000;
   try{
-    const res=await fetch('/api/account-monitor'+(force?'?refresh=1':''));
+    const res=await fetch(url('',force));
     if(current!==seq)return;
     if(!res.ok){
-      if([401,403].includes(res.status)){accounts=[];stamp=0;opened.clear();draw();}
+      if([401,403,404].includes(res.status)){accounts=[];stamp=0;opened.clear();draw();}
       throw Error(res.status===403?'Нет доступа к аккаунтам':'Не удалось обновить кабинеты');
     }
     const data=await res.json();
     if(current!==seq)return;
-    const old=$('fmBuyer').value;
     const nextStamp=JSON.stringify([data.at,data.accounts.map(a=>[a.id,a.archived,a.campaigns.map(c=>c.id)])]);
     const changed=stamp!==nextStamp;
     stamp=nextStamp;
     if(changed||force||!accounts.length)accounts=data.accounts;
-    const tags=[...new Set(accounts.flatMap(a=>a.campaigns.map(c=>c.buyer)).filter(Boolean))].sort();
-    $('fmBuyer').replaceChildren(new Option('Все баеры',''),...tags.map(v=>new Option(v,v)));
-    if(tags.includes(old))$('fmBuyer').value=old;
     $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':'Проверено ')+date(data.at);
     if(data.updating)delay=10000;
     if(changed||force||!list.childElementCount)draw();
@@ -152,10 +149,14 @@ async function load(force=false){
     if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
   }
 }
-for(const id of ['fmSearch','fmBuyer','fmStatus','fmIdle'])$(id).oninput=draw;
+for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=draw;
 $('fmRefresh').onclick=()=>load(true);
 $('fmCurrent').onclick=()=>{archive=false;draw();};
 $('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
 window.closeAccountMonitor=()=>{view.hidden=true;seq++;busy=false;clearTimeout(timer);};
-window.openAccountMonitor=()=>{view.hidden=false;load();};
+window.openAccountMonitor=()=>{
+  view.hidden=false;
+  $('fmCanvas').textContent=$('workspaceSwitcher')?.selectedOptions[0]?.textContent||window.currentUser?.name||'';
+  load();
+};
 })();
