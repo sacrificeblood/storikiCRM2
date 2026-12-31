@@ -1506,10 +1506,10 @@
                 </div>
                 <label id="tbTeamField" hidden>Команда TraffBraza<select id="tbTeam"></select></label>
                 <label>Короткий домен TraffBraza<select id="tbDomain"></select></label>
-                <label>Название ссылки<input id="tbName" placeholder="По умолчанию — sub1 или домен"></label>
+                <label>Название ссылки<input id="tbName" maxlength="255" placeholder="По умолчанию — sub1 или домен"></label>
                 <details><summary>Превью для соцсетей</summary>
-                  <label>Заголовок<input id="tbPreviewTitle"></label>
-                  <label>Описание<textarea rows="2" id="tbPreviewDescription"></textarea></label>
+                  <label>Заголовок<input id="tbPreviewTitle" maxlength="300"></label>
+                  <label>Описание<textarea rows="2" id="tbPreviewDescription" maxlength="1000"></textarea></label>
                 </details>
                 <details id="tbDomains" hidden><summary>Домены команды</summary><ul></ul></details>
                 <div id="tbManual" hidden>
@@ -1733,7 +1733,7 @@
 <script src="visuals.js?v=1"></script>
 <script src="account-monitor.js?v=17"></script>
 <script src="campaign-stats.js?v=22"></script>
-<script src="app.js?v=83"></script>
+<script src="app.js?v=84"></script>
 <script src="storage-shim.js?v=30"></script>
 </body>
 </html>

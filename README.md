@@ -62,6 +62,6 @@ GitHub → Railway (или Render) → New Web Service → указать `DATAB
 
 В Railway задайте TRAFFBRAZA_API_KEY с правами Short links и просмотра доменов. Расширение и отдельный токен браузера не нужны. Если TRAFFBRAZA_TEAM_ID ограничивает доступ, для MM Team нужен ID 746.
 
-Сервер получает domainId через POST /tracker/domains/list и отправляет domainId, targetUrl и название из sub1 на POST /tracker/short-links по адресу https://api-external.prod.4tm.im. В назначении кодируются квадратные скобки. Короткий адрес берётся из shortLink.shortUrl. При потере подтверждения проверьте историю TraffBraza перед повторной отправкой.
+Сервер получает domainId через POST /tracker/domains/list и отправляет domainId, targetUrl и название из sub1 на POST /tracker/short-links по адресу https://api-external.prod.4tm.im. Перед отправкой в API сервер кодирует квадратные и фигурные скобки в адресе один раз. В CRM сохраняется исходный адрес с макросами Meta. Короткий адрес берётся из shortLink.shortUrl. При потере подтверждения проверьте историю TraffBraza перед повторной отправкой.
 
 В разделе «Ссылки и справочники» → «Шортилка» администратор также может сократить произвольный адрес, выбрать команду и задать заголовок и описание для превью. Проверка доступа читает одну запись через POST /tracker/short-links/list и не создаёт ссылок.

@@ -153,13 +153,36 @@ async function checkShortAccess(info,key=process.env.TRAFFBRAZA_API_KEY,send=fet
   }catch{return 0;}
 }
 const fail=(status,error,safeToRetry=false)=>({status,error,safeToRetry});
-const escapeBrackets=url=>url.replace(/\[/g,'%5B').replace(/\]/g,'%5D');
-const comparable=url=>new URL(escapeBrackets(url)).href.replace(/%7B|%7D|%5B|%5D/gi,decodeURIComponent);
+// Serialize only at the TraffBraza boundary. Keep query order, valid escapes and
+// delimiters intact, including literal + and encoded / in signed destinations.
+function targetUri(url){
+  const {origin,href}=url;
+  return origin+href.slice(origin.length)
+    .replace(/%(?![a-f\d]{2})/gi,'%25')
+    .replace(/[\[\]{}|^\x60<>"]/g,encodeURIComponent);
+}
+const comparable=value=>targetUri(new URL(value)).replace(/%[a-f\d]{2}/gi,s=>s.toUpperCase());
+
+async function invalidRequest(response){
+  // The upstream message may echo the destination or credentials.
+  const data=await response.json().catch(()=>null);
+  const text=String(data?.error?.message||data?.error||data?.message||'');
+  const fields=[
+    [/preview[_ .-]?title/i,'заголовок превью'],
+    [/preview[_ .-]?description/i,'описание превью'],
+    [/target[_ .-]?url|\buri\b|\burl\b/i,'адрес назначения'],
+    [/domain|домен/i,'короткий домен. Обнови список и проверь привязку домена к трекеру'],
+    [/\bname\b|названи/i,'название ссылки']
+  ];
+  const field=fields.find(([pattern])=>pattern.test(text))?.[1];
+  const reason=field?'отклонила '+field:'отклонила запрос без указания поля';
+  return fail(422,'TraffBraza '+reason+' (HTTP '+response.status+').',true);
+}
 
 async function createShortLink(info,domain,targetUrl,fields={},key=process.env.TRAFFBRAZA_API_KEY,send=fetch){
   if(!key?.trim()||!info.connected||info.stage!=='ready')return fail(503,info.message||'Нет подключения к TraffBraza.',true);
   const domainId=info.domainIds?.[domain];
-  if(typeof domain!=='string'||!info.domains.includes(domain)||!Number.isSafeInteger(domainId)||domainId<=0||
+  if(typeof domain!=='string'||!info.domains.includes(domain)||!Number.isSafeInteger(domainId)||domainId<=0||domainId>2147483647||
     !/^(?:domain_status_)?active$/.test(info.domainStatus?.[domain]))return fail(422,'Выбери активный короткий домен команды.',true);
   let target;
   try{
@@ -167,10 +190,15 @@ async function createShortLink(info,domain,targetUrl,fields={},key=process.env.T
     target=new URL(targetUrl);
     if(target.username||target.password||info.domains.includes(target.hostname))throw Error();
   }catch{return fail(400,'Проверь адрес назначения.',true);}
-  // Keep Meta tokens and all pre-escaped values intact. Only literal square brackets need escaping.
-  const body={domainId,targetUrl:escapeBrackets(targetUrl),name:String(fields.name||'').trim()||target.searchParams.get('sub1')||target.hostname};
+  const body={domainId,targetUrl:targetUri(target),name:String(fields.name||'').trim()||target.searchParams.get('sub1')||target.hostname};
   for(const field of ['previewTitle','previewDescription']){
     if(typeof fields[field]==='string'&&fields[field].trim())body[field]=fields[field].trim();
+  }
+  for(const [field,limit,label] of [
+    ['targetUrl',4096,'Адрес назначения после кодирования'],['name',255,'Название ссылки'],
+    ['previewTitle',300,'Заголовок превью'],['previewDescription',1000,'Описание превью']
+  ]){
+    if(body[field]&&Array.from(body[field]).length>limit)return fail(400,label+' превышает лимит в '+limit+' символов.',true);
   }
   const unconfirmed=()=>fail(502,'Нет подтверждения от TraffBraza. Проверь историю перед повтором.');
   try{
@@ -178,7 +206,7 @@ async function createShortLink(info,domain,targetUrl,fields={},key=process.env.T
     if(response.status===401)return fail(403,'TraffBraza отклонила API-ключ. Проверь TRAFFBRAZA_API_KEY.',true);
     if(response.status===403)return fail(403,'Проверь права ключа на Short links и просмотр доменов команды.',true);
     if(response.status===429)return fail(429,'Лимит TraffBraza. Повтори позже.',true);
-    if([400,422].includes(response.status))return fail(422,'TraffBraza отклонила параметры. Проверь адрес назначения, название и домен.',true);
+    if([400,422].includes(response.status))return await invalidRequest(response);
     if(!response.ok)return unconfirmed();
     const data=await response.json();
     const link=data?.shortLink;

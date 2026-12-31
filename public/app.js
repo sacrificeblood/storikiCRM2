@@ -5912,8 +5912,13 @@
         method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({targetUrl:target,domain,platform:row.platform||'LinkiGroup',sub1:linkBuilderSub1(creative,row)})
       }).then(r=>r.json());
-      if(result?.safeToRetry){delete row.mmAttempt;saveState(true);}
-      if(!result?.shortUrl)throw Error(result?.error||'Нет ответа. Проверь историю CRM-TB.');
+      if(result?.safeToRetry){
+        const current=getLinkCreative(creative.id)?.rows?.find(r=>r.id===row.id);
+        if(current?.mmAttempt===target)delete current.mmAttempt;
+        if(row.mmAttempt===target)delete row.mmAttempt;
+        saveState(true);
+      }
+      if(!result?.shortUrl)throw Error(row.geo+' · '+domain+' · '+(result?.error||'Нет ответа. Проверь историю CRM-TB.'));
       storeShort(creative,row,target,checkedMMUrl(result.shortUrl,domain),'mm');
     }finally{dubPending.delete(row.id);}
   }

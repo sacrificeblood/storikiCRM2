@@ -111,7 +111,7 @@ test('MM Team loads only team 746 short domains, without needing profile access'
   assert.equal((await tb.inspectShortLinks({...env,TRAFFBRAZA_TEAM_ID:'2'},send)).connected,false);
   assert.equal(calls,1);
 });
-test('MM Team posts exact domain ID and sub1 name, only escapes literal brackets and accepts shortLink.shortUrl',async()=>{
+test('MM Team posts exact domain ID and sub1 name, escapes brackets once and accepts shortLink.shortUrl',async()=>{
   let request;
   const result=await tb.createStoryLink(mm,'go.test',target,env.TRAFFBRAZA_API_KEY,async(url,options)=>{
     request={url,...options};
@@ -122,7 +122,7 @@ test('MM Team posts exact domain ID and sub1 name, only escapes literal brackets
   assert.equal(request.headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
   assert.equal(request.redirect,'error');
   assert.equal(request.method,'POST');
-  assert.deepEqual(JSON.parse(request.body),{domainId:1078,targetUrl:target.replace('[story]','%5Bstory%5D'),name:'MX_CBO1023_[story]_mx_demo_2026-12-31'});
+  assert.deepEqual(JSON.parse(request.body),{domainId:1078,targetUrl:target.replace('[story]','%5Bstory%5D').replace('{{adset.name}}','%7B%7Badset.name%7D%7D'),name:'MX_CBO1023_[story]_mx_demo_2026-12-31'});
   assert.deepEqual(result,{status:200,shortUrl:short});
 });
 test('Manual preview fields and 7kWTF escaped sub1 are preserved without leaking unknown fields',async()=>{
@@ -132,7 +132,7 @@ test('Manual preview fields and 7kWTF escaped sub1 are preserved without leaking
     request=JSON.parse(options.body);
     return Response.json({shortLink:{domainId:'1078',targetUrl:value.replaceAll('{','%7B').replaceAll('}','%7D'),shortUrl:'https://go.test/s/xyz'}});
   });
-  assert.deepEqual(request,{name:'Demo',previewTitle:'Title',previewDescription:'Description',domainId:1078,targetUrl:value});
+  assert.deepEqual(request,{name:'Demo',previewTitle:'Title',previewDescription:'Description',domainId:1078,targetUrl:value.replaceAll('{','%7B').replaceAll('}','%7D')});
   assert.equal(result.status,200);
 });
 test('Short-link permission check reads one row and never creates',async()=>{
@@ -172,4 +172,57 @@ test('MM Team blocks inactive domains, reports denied credentials and avoids ret
   assert.equal(denied.status,403);assert.equal(denied.safeToRetry,true);assert.equal(calls,1);
   const mismatch=await tb.createStoryLink(mm,'go.test',target,'test',async()=>Response.json({shortLink:{domainId:1078,targetUrl:target+'0',shortUrl:'https://go.test/s/abc'}}));
   assert.equal(mismatch.safeToRetry,false);assert.equal(mismatch.status,502);
+});
+
+test('7kWTF PL story sends valid URI and keeps all campaign parameters intact',async()=>{
+  const host='coinstrike-app.online';
+  const info=await tb.inspectShortLinks(env,async()=>Response.json({domains:[
+    {id:5,name:'go.test',purpose:3,status:'active'},{id:372,name:host,purpose:3,status:'active'}
+  ]}));
+  const name='PL_CBO4321_test_pl_minon_2026-12-31';
+  const value='https://coinstrike-jackpot.online?pixelId=1234567890123456&sub1='+name+
+    '&sub2={{adset.name}}&sub3={{ad.name}}&sub4={{ad.id}}&sub5={{placement}}&sub6=extra_data&sub7={{campaign.id}}&sub8={{adset.id}}&sub9=7238';
+  const requests=[];
+  for(const url of [value,value.replaceAll('{','%7B').replaceAll('}','%7D')]){
+    const result=await tb.createStoryLink(info,host,url,'test',async(_,options)=>{
+      const body=JSON.parse(options.body);
+      requests.push(body);
+      if(/[{}\[\]\s]/.test(body.targetUrl))return Response.json({error:'targetUrl: invalid URI'},{status:400});
+      return Response.json({shortLink:{domainId:372,shortUrl:'https://'+host+'/s/test',targetUrl:value}});
+    });
+    assert.equal(result.status,200);
+  }
+  assert.deepEqual(requests[0],requests[1]);
+  const body=requests[0];
+  assert.equal(body.name,name);
+  assert.equal(body.domainId,372);
+  assert.deepEqual([...new URL(body.targetUrl).searchParams],[...new URL(value).searchParams]);
+});
+test('TraffBraza validates encoded URL length, title and preview limits before sending',async()=>{
+  let calls=0;
+  for(const [url,fields,limit] of [
+    ['https://example.test/?x='+'я'.repeat(700),{},4096],
+    [target,{name:'x'.repeat(256)},255],
+    [target,{previewTitle:'x'.repeat(301)},300],
+    [target,{previewDescription:'x'.repeat(1001)},1000]
+  ]){
+    const result=await tb.createShortLink(mm,'go.test',url,fields,'key',()=>calls++);
+    assert.equal(result.safeToRetry,true);
+    assert.match(result.error,new RegExp(String(limit)));
+  }
+  assert.equal(calls,0);
+});
+test('Validation errors expose only recognized fields and status, without upstream secrets or extra sends',async()=>{
+  for(const [error,field] of [['target_url: must be a valid URI','адрес назначения'],['domainId: not linked','домен'],
+    ['name too long','название'],['previewTitle','заголовок'],['other','без указания поля'],['','без указания поля']]){
+    let calls=0;
+    const result=await tb.createStoryLink(mm,'go.test',target,'key',async()=>{
+      calls++;
+      return error?Response.json({error:error+' '+env.TRAFFBRAZA_API_KEY},{status:400}):new Response('',{status:422});
+    });
+    assert.equal(result.safeToRetry,true);
+    assert.ok(result.error.includes(field));
+    assert.ok(!result.error.includes(env.TRAFFBRAZA_API_KEY));
+    assert.equal(calls,1);
+  }
 });
