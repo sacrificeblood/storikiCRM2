@@ -14,3 +14,12 @@ test('Buyer and assistant see exact assigned tags, never a substring',()=>{
  assert.equal(scope(report,assistant,users).rows.length,1);
  assistant.stats_tags=[];assert.equal(scope(report,assistant,users).rows.length,0);
 });
+test('Only paid campaigns count, including paid campaigns without events',()=>{
+ const ad={name,campaignId:'a',spend:0};
+ const event={groups:[{value:name}],metrics:{revenue:{today:80}}};
+ assert.deepEqual(aggregate([event],[ad,{...ad,spend:-5}]).rows,[]);
+ const result=aggregate([],[ad,{...ad,spend:10},{...ad,campaignId:'b'}]);
+ assert.equal(result.rows.length,1);
+ assert.equal(result.rows[0].count,1);
+ assert.equal(result.rows[0].spend,10);
+});

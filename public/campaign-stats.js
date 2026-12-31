@@ -4,9 +4,9 @@ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'}).f
 const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const sign=v=>v>0?'positive':v<0?'negative':'';
 const roi=r=>r.spend?((r.revenue-r.spend)*100/r.spend).toFixed(1)+'%':'—';
-const keys=['spend','installs','regs','deposits','sales','revenue','profit','roi','count'];
-const labels=['Расход FB','Инсталлы','Регистрации','Депозиты','Продажи','Доход','Профит','ROI','Кампании'];
-const value=(r,k)=>k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k];
+const keys=['spend','revenue','profit','roi','installs','regs','deposits','sales','count'];
+const labels=['Расход FB','Доход','Профит','ROI','Инсталлы','Регистрации','Депозиты','Продажи','Кампании'];
+const value=(r,k)=>(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let rows=[],sort='spend',dir=-1,request=0;
 function filters(){
@@ -23,10 +23,13 @@ function draw(){
   for(const k of keys)if(k!=='roi')total[k]=list.reduce((n,r)=>n+r[k],0);
   const cards=$('statCards');cards.replaceChildren();
   for(const k of ['spend','installs','deposits','revenue','profit','roi']){
-    const box=el('div','');box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));cards.append(box);
+    const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));cards.append(box);
   }
   const body=$('statRows');body.replaceChildren();
   list.sort((a,b)=>dir*(a[sort]-b[sort]));
+  cards.hidden=!list.length;
+  view.querySelector('.statTable').hidden=!list.length;
+  keys.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
   for(const r of [total,...list]){
     const tr=el('tr',''),first=el('td',r===total?'Итого · '+list.length+' sub1':r.sub1);
     if(r!==total)first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':!r.count?'Только трекер':''].filter(Boolean).join(' · ')));
@@ -44,14 +47,15 @@ async function load(){
     const data=await res.json().catch(()=>({}));
     if(seq!==request)return;
     if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
-    rows=data.rows.map(r=>({...r,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
+    rows=data.rows.filter(r=>r.spend>0).map(r=>({...r,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
     filters();draw();$('statData').hidden=false;
     $('statStatus').textContent='Данные за '+$('from').value+' — '+$('to').value+' · UTC+3'+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
   }catch(e){if(seq===request)$('statStatus').textContent=e.message;}
 }
-for(const id of ['from','to']){$(id).value=today;$(id).max=today;}
+for(const id of ['from','to']){$(id).oninput=()=>view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed','false'));$(id).value=today;$(id).max=today;}
 $('statForm').onsubmit=e=>{e.preventDefault();load();};
 for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
+  view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
   const n=Number(b.dataset.days);
   $('to').value=n===0?new Date(Date.parse(today)-86400000).toISOString().slice(0,10):today;
   $('from').value=n<=1?$('to').value:new Date(Date.parse(today)-(n-1)*86400000).toISOString().slice(0,10);load();

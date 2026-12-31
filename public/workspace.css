@@ -570,7 +570,6 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #mmQueue strong{color:var(--ui-text);margin-right:auto;overflow-wrap:anywhere}
 #mmQueue small:not(:empty){flex-basis:100%;font-size:13px}
 #mmQueue small:empty{display:none}
-#tabStatsBtn::after{content:"▥"!important}
 #statsView{min-width:0;min-height:0;flex:1;overflow:auto;padding:24px var(--gutter);color:var(--ui-text);font-size:14px}
 #statsView [hidden],#statsView[hidden]{display:none!important}
 #statsView :is(form,.statFilters,#statUsers>div){display:flex;flex-wrap:wrap;gap:10px;align-items:end}
@@ -595,3 +594,34 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView small{margin:3px 0 0}
 #statsView .positive{color:#16a36b}#statsView .negative{color:#e55762}
 #statUsers>div{margin-top:10px}#statUsers span{flex:1;align-self:center}
+#app #tabStatsBtn[style*="display: none"]{display:none!important}
+#statsView{--blue:#86baff;--gain:#58dca1;--loss:#ff858e;--violet:#c2a4ff;--amber:#f6bc69}
+:root[data-theme="light"] #statsView{--blue:#2059b6;--gain:#08764b;--loss:#bc263b;--violet:#693db3;--amber:#985909}
+#statsView .periods{display:flex;flex-wrap:wrap;gap:4px}
+#statsView button[aria-pressed=true],#statsView #statForm .btn{color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 13%,var(--ui-panel))!important;border:1px solid color-mix(in srgb,var(--blue) 38%,transparent)!important}
+#statsView #statForm .btn{height:38px;border-radius:8px}
+#statCards{grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0}
+#statCards>div{--tone:var(--blue);padding:14px;background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 8%,transparent),transparent),var(--ui-panel)}
+#statCards .installs{--tone:var(--violet)}
+#statCards .deposits{--tone:var(--amber)}
+#statCards .revenue,#statCards>div:has(.positive){--tone:var(--gain)}
+#statCards>div:has(.negative){--tone:var(--loss)}
+#statCards span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tone);margin-right:7px}
+#statCards strong{font-size:clamp(16px,1.6vw,23px);font-variant-numeric:tabular-nums}
+#statsView .positive{color:var(--gain)}
+#statsView .negative{color:var(--loss)}
+#statsView td:is(.positive,.negative){font-weight:700}
+#statsView td:nth-child(5):is(.positive,.negative){background:color-mix(in srgb,currentColor 10%,var(--ui-panel))}
+#statsView th[aria-sort=ascending] button:after{content:" ↑"}
+#statsView th[aria-sort=descending] button:after{content:" ↓"}
+#statsView th:is([aria-sort=ascending],[aria-sort=descending]) button{color:var(--blue)}
+#statsView tbody tr:hover td{background:var(--ui-hover)}
+#statsView #statEmpty{padding:28px;text-align:center;border:1px dashed var(--ui-border);border-radius:10px}
+@media(max-width:1220px){#statCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){#statCards{grid-template-columns:repeat(2,minmax(0,1fr))}#statsView tr>:first-child{min-width:130px;max-width:145px}#statsView .periods button{padding:6px}}
+#app #statsView table tbody tr td.positive{color:var(--gain)!important}
+#app #statsView table tbody tr td.negative{color:var(--loss)!important}
+#app #statsView table tbody tr td:nth-child(5):is(.positive,.negative){background:color-mix(in srgb,currentColor 11%,var(--ui-panel))!important}
+#app #statsView table th button{border:0!important;background:transparent!important;padding:0!important;min-height:24px!important}
+#app #statsView table tr>:first-child{min-width:220px;width:26%}
+@media(max-width:600px){#app #statsView table tr>:first-child{min-width:125px}}

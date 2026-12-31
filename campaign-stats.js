@@ -41,6 +41,7 @@ function aggregate(events,campaigns){
     row.installs+=n('leads');row.deposits+=n('depts');row.sales+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
   }
   for(const c of campaigns){
+    if(!Number.isFinite(Number(c.spend))||Number(c.spend)<=0)continue;
     const id=c.adAccountId+':'+c.campaignId;
     if(c.campaignId&&seen.has(id))continue;
     seen.add(id);
@@ -48,7 +49,7 @@ function aggregate(events,campaigns){
     if(!row){unmatchedFB++;continue;}
     row.spend+=Number(c.spend||0);row.count++;
   }
-  return {rows:[...rows.values()].sort((a,b)=>b.spend-a.spend),unmatchedFB,unmatchedTracker};
+  return {rows:[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend),unmatchedFB,unmatchedTracker};
 }
 async function pages(fn,team,from,to){
   const list=[],isFB=fn===facebook;

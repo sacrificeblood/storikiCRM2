@@ -687,7 +687,9 @@
     hideAllViews();
     const permissions=window.currentUser?.role==='admin'?{}:window.currentUser?.permissions||{};
     creativeTextMode='library';
-    if(permissions.creativeTexts!==false){
+    if(permissions.reports!==false&&!location.hash.startsWith('#text=')){
+      document.getElementById('tabStatsBtn').click();
+    }else if(permissions.creativeTexts!==false){
       currentView='creative-texts';
       setActiveTab('tabCreativeTextsBtn');
       document.getElementById('creativeTextsView').style.display='flex';
