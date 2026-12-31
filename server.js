@@ -646,6 +646,7 @@ app.use('/api/shortener',(req,res,next)=>{
   if(!linkWorkspace(req)||!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
   next();
 });
+require('./campaign-stats').register(app,pool);
 app.get('/api/shortener/traffbraza/domains',async(req,res)=>{
   const catalog=traffbraza.storyDomains(await traffbraza.connection());
   res.set('Cache-Control','no-store').status(catalog.error?503:200).json(catalog);
@@ -1193,7 +1194,10 @@ initSchema()
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
     if(process.env.TRAFFBRAZA_API_KEY){
       traffbraza.connection().then(async check=>{
-        require('./campaign-stats').verify(check);
+        if(check.team?.toLowerCase()==='mm team'){
+          const stats=require('./campaign-stats');
+          stats.report(check.teamId,stats.today(),stats.today()).then(r=>console.log('Campaign stats matched='+r.rows.filter(x=>x.tracked&&x.count).length+' groups='+r.rows.length+' skipped='+r.unmatchedFB+'/'+r.unmatchedTracker)).catch(e=>console.warn('Campaign stats unavailable',e.message.slice(0,65)));
+        }
         if(process.env.TRAFFBRAZA_SHORTLINK_TOKEN)console.log('MM Team short links HTTP '+await traffbraza.checkShortAccess(check));
         console.log(`TraffBraza check connected=${check.connected} stage=${check.stage} mmDomains=${traffbraza.storyDomains(check).domains.length} preferred=${traffbraza.storyDomains(check).domains[0]==='coinstrike-app.online'} code=${check.code||0} teams=${check.teams.length} domains=${check.domains.length}`);
       }).catch(()=>console.warn('TraffBraza check unavailable'));

@@ -6417,10 +6417,10 @@
   }
 
   function setActiveTab(id){
-    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn'].forEach(btnId=>{
+    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabStatsBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
+    const titles={tabStatsBtn:'Статистика кампаний',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -6428,6 +6428,7 @@
     boardOuter.style.display='none'; tableView.style.display='none';
     fanpageView.style.display='none'; reportView.style.display='none';
     notesOuter.style.display='none';
+    document.getElementById('statsView').hidden=true;
     document.getElementById('databaseView').hidden=true;
     document.getElementById('tasksView').style.display='none';
     document.getElementById('uniqueView').style.display='none';
@@ -6454,6 +6455,10 @@
     hideAllViews(); document.getElementById('creativeTextsView').style.display='flex';
     saveViewState(); render();
   }
+  document.getElementById('tabStatsBtn').addEventListener('click',()=>{
+    currentView='stats';hideAllViews();setActiveTab('tabStatsBtn');
+    document.getElementById('statsView').hidden=false;window.openCampaignStats();
+  });
   document.getElementById('tabDatabaseBtn').addEventListener('click',()=>{
     currentView='database';
     hideAllViews();setActiveTab('tabDatabaseBtn');

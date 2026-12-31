@@ -128,7 +128,7 @@
       }
       document.body.dataset.role=user.role;
       if(user.role!=='admin'){
-        for(const [id,feature] of Object.entries({tabCreativeTextsBtn:'creativeTexts',tabLinkBuilderBtn:'creatives',tabNotesBtn:'notes'})){
+        for(const [id,feature] of Object.entries({tabStatsBtn:'reports',tabCreativeTextsBtn:'creativeTexts',tabLinkBuilderBtn:'creatives',tabNotesBtn:'notes'})){
           if(user.permissions?.[feature]===false) document.getElementById(id).style.display='none';
         }
       }

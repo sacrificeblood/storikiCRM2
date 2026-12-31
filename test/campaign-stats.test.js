@@ -1,0 +1,16 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {aggregate,scope,parse}=require('../campaign-stats');
+const name='NL_CBO1234_my_story_nl_deo_lance_2026-12-31';
+test('Spend is added once per campaign while tracker totals remain unchanged',()=>{
+ const ad={name,campaignId:'1',spend:25};
+ const data=aggregate([{groups:[{value:name}],metrics:{revenue:{today:80},leads:{today:12},depts:{today:3}}}],[ad,ad,{...ad,name:name+' copy',campaignId:'2',spend:15}]);
+ assert.equal(data.rows.length,1);
+ const r=data.rows[0];assert.equal(r.spend,40);assert.equal(r.count,2);assert.equal(r.revenue,80);assert.equal(r.installs,12);assert.equal(r.deposits,3);
+});
+test('Buyer and assistant see exact assigned tags, never a substring',()=>{
+ const buyer={role:'buyer',id:'1',display_name:'Deolanos'},assistant={role:'assistant',id:'2',display_name:'stork',workspace_id:'1'};
+ const users=[buyer,assistant],report={rows:[name,name.replace('_lance',''),name.replace('_deo','_deox'),name.replace('_lance','_jim')].map(parse)};
+ assert.equal(scope(report,buyer,users).rows.length,3);
+ assert.equal(scope(report,assistant,users).rows.length,1);
+ assistant.stats_tags=[];assert.equal(scope(report,assistant,users).rows.length,0);
+});

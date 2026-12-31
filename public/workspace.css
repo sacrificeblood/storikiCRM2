@@ -570,3 +570,28 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #mmQueue strong{color:var(--ui-text);margin-right:auto;overflow-wrap:anywhere}
 #mmQueue small:not(:empty){flex-basis:100%;font-size:13px}
 #mmQueue small:empty{display:none}
+#tabStatsBtn::after{content:"▥"!important}
+#statsView{min-width:0;min-height:0;flex:1;overflow:auto;padding:24px var(--gutter);color:var(--ui-text);font-size:14px}
+#statsView [hidden],#statsView[hidden]{display:none!important}
+#statsView :is(form,.statFilters,#statUsers>div){display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+#statsView label{display:grid;gap:6px;font:500 12px system-ui;color:var(--ui-muted);flex:1 1 130px}
+#statsView :is(input,select,button:not(.btn)){border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-panel);color:var(--ui-text);font:500 13px system-ui;min-height:38px;padding:7px 12px;min-width:0}
+#statsView :is(button,summary){cursor:pointer}
+#statsView button:hover{border-color:var(--ui-muted)}
+#statsView :is(p,small){display:block;color:var(--ui-muted);font-size:12px;line-height:1.6;margin:14px 0}
+#statCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}
+#statCards>div,#statAdmin,.statTable{border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel)}
+#statCards>div,#statAdmin{padding:16px}
+#statCards span{font-size:13px;color:var(--ui-muted)}
+#statCards strong{display:block;font:600 21px system-ui;margin-top:8px;overflow-wrap:anywhere}
+#statsView .statTable{overflow:auto;max-height:57vh}
+#statsView table{width:100%;min-width:1050px;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+#statsView :is(td,th){text-align:right;padding:12px 10px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);white-space:nowrap;font:500 13px system-ui}
+#statsView th{position:sticky;top:0;z-index:2}
+#statsView th button{border:none;padding:0;min-height:24px;color:var(--ui-muted)}
+#statsView tr>:first-child{position:sticky;left:0;min-width:180px;width:260px;white-space:normal;overflow-wrap:anywhere;text-align:left;z-index:1}
+#statsView th:first-child{z-index:3}
+#statsView tbody tr:first-child td{font-weight:700;background:var(--ui-bg)}
+#statsView small{margin:3px 0 0}
+#statsView .positive{color:#16a36b}#statsView .negative{color:#e55762}
+#statUsers>div{margin-top:10px}#statUsers span{flex:1;align-self:center}

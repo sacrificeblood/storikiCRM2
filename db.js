@@ -60,6 +60,7 @@ async function initSchema(){
     );
   `);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '{}'::jsonb;`);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS stats_tags TEXT[];`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS graph_x INTEGER;`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS graph_y INTEGER;`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram_username TEXT;`);
