@@ -71,47 +71,92 @@ function aggregate(events,campaigns,sourceSpend=null){
     source:sourceSpend==null?null:displayAmount(sourceSpend), included:total(paid), unassigned:total(paid.filter(r=>r.buyer===unassigned))
   }};
 }
+// Keep a shared limit across users, even when several periods are requested at once.
+const waiting=[];
+let busy=0;
+async function limited(fetchPage){
+  if(busy>=6)await new Promise(resolve=>waiting.push(resolve));
+  else busy++;
+  try{return await fetchPage();}
+  finally{
+    const next=waiting.shift();
+    if(next)next();else busy--;
+  }
+}
+
 async function pages(fn,team,from,to){
-  const isFB=fn===facebook,size=100;
+  const isFB=fn===facebook;
+  // Facebook caps pages at 100. Ask the tracker for a larger block, then
+  // respect a lower effective page size if this deployment enforces one.
+  let size=isFB?100:1000;
   const fetchPage=async page=>{
-    const data=await fn(team,from,to,isFB?page:(page-1)*size,size);
+    const data=await limited(()=>fn(team,from,to,isFB?page:(page-1)*size,size));
     const chunk=isFB?data.campaigns:data.rows;
     const count=Number(isFB?data.pagination?.totalCount:data.totalRows);
     if(!Array.isArray(chunk)&&count!==0)throw Error('Неполный ответ источника.');
     return {chunk:chunk||[],count,spend:isFB?data.totals?.spend:null};
   };
-  const first=await fetchPage(1);
-  const list=[...first.chunk];
-  const known=Number.isFinite(first.count)&&first.count>0;
-  const last=known?Math.ceil(first.count/size):200;
-  if(last>200)throw Error('Неполный ответ. Сократи период.');
-  const batch=known?(isFB?3:2):1;
-  for(let page=2;page<=last;page+=batch){
-    if(!known&&list.length<(page-1)*size)break;
-    const results=await Promise.all(Array.from({length:Math.min(batch,last-page+1)},(_,i)=>fetchPage(page+i)));
-    for(const {chunk} of results)list.push(...chunk);
+  let first;
+  try{first=await fetchPage(1);}
+  catch(e){
+    if(isFB||!/^Трекер · HTTP (400|422)$/.test(e.message))throw e;
+    size=100;
+    first=await fetchPage(1);
   }
-  if(known?list.length!==first.count:list.length>=200*size)throw Error('Неполный ответ. Обнови отчёт.');
+  const known=Number.isFinite(first.count)&&first.count>0;
+  const blocks=[first.chunk];
+  if(known){
+    if(!first.chunk.length)throw Error('Неполный ответ источника.');
+    size=Math.min(size,first.chunk.length);
+    const last=Math.ceil(first.count/size);
+    if(last>200)throw Error('Неполный ответ. Сократи период.');
+    let next=2,failed=false;
+    async function worker(){
+      while(!failed&&next<=last){
+        const page=next++;
+        try{blocks[page-1]=(await fetchPage(page)).chunk;}
+        catch(e){failed=true;throw e;}
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(last-1,isFB?4:2)},worker));
+  }else{
+    while(blocks.at(-1).length===size){
+      if(blocks.length>=200)throw Error('Неполный ответ. Сократи период.');
+      blocks.push((await fetchPage(blocks.length+1)).chunk);
+    }
+  }
+  const list=blocks.flat();
+  if(known&&list.length!==first.count)throw Error('Неполный ответ. Обнови отчёт.');
   return {list,source:first.spend==null?null:Number(first.spend)};
 }
 const cache=new Map();
-async function report(team,from,to,refresh=false){
+async function report(team,from,to,refresh=false,preview=false){
   const key=[team,from,to].join('/');
-  for(const [k,v] of cache)if(v.until<Date.now()||refresh&&k===key&&v.completed<Date.now()-5000)cache.delete(k);
-  if(!cache.has(key)){
-    if(cache.size>=16)throw Error('Много запросов. Повтори через минуту.');
-    const entry={until:Infinity};
-    entry.job=Promise.all([tracker,facebook].map(fn=>pages(fn,team,from,to))).then(([events,fb])=>{
-      const data=aggregate(events.list,fb.list,fb.source);
-      entry.completed=Date.now();
-      entry.until=entry.completed+60000;
-      data.loadedAt=entry.completed;
-      return data;
-    });
-    cache.set(key,entry);
-    entry.job.catch(()=>cache.delete(key));
+  const now=Date.now();
+  for(const [k,v] of cache)if(!v.job&&now-v.data.loadedAt>30*60000)cache.delete(k);
+  const entry=cache.get(key)||{};
+  if(entry.data){
+    const age=now-entry.data.loadedAt;
+    if(age<(refresh?5000:60000))return entry.data;
+    if(preview&&!refresh)return {...entry.data,stale:true};
   }
-  return cache.get(key).job;
+  if(entry.job)return entry.job;
+  if(!cache.has(key)&&cache.size>=16){
+    const oldest=[...cache].filter(([,v])=>!v.job).sort((a,b)=>a[1].data.loadedAt-b[1].data.loadedAt)[0];
+    if(!oldest)throw Error('Много запросов. Повтори через минуту.');
+    cache.delete(oldest[0]);
+  }
+  cache.set(key,entry);
+  entry.job=Promise.all([tracker,facebook].map(fn=>pages(fn,team,from,to))).then(([events,fb])=>{
+    const data=aggregate(events.list,fb.list,fb.source);
+    data.loadedAt=Date.now();
+    entry.data=data;
+    return data;
+  }).finally(()=>{
+    delete entry.job;
+    if(!entry.data)cache.delete(key);
+  });
+  return entry.job;
 }
 function aliases(user){
   const normalize=s=>s.toLowerCase().trim();
@@ -169,8 +214,9 @@ function register(app,pool){
     try{
       const info=await tb.connection();
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');
-      const data=await report(info.teamId,from,to,req.query.refresh==='1');
-      res.set('Cache-Control','no-store').json(teamView?teamBreakdown(data):scope(data,req.user,await users()));
+      const data=await report(info.teamId,from,to,req.query.refresh==='1',req.query.preview==='1');
+      const result=teamView?teamBreakdown(data):scope(data,req.user,await users());
+      res.set('Cache-Control','no-store').json({...result,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }

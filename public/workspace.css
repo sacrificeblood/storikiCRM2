@@ -638,9 +638,9 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView #statStatus{margin:9px 0 12px}
 #statsView .statFilters{display:grid;grid-template-columns:1fr 1fr .8fr 1.7fr}
 #statsView :is(.statFilters,#statForm) :is(input,select){width:100%;min-width:0;height:38px;box-sizing:border-box}
-#statCards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:18px 0 16px;border:1px solid var(--ui-border);border-radius:12px;overflow:hidden;background:var(--ui-panel)}
-#statCards>div{container-type:inline-size;min-width:0;padding:12px 10px;text-align:center;border-top:1px solid var(--ui-border);border-inline-start:1px solid var(--ui-border)}
-#statCards>div:nth-child(-n+4){grid-column:span 2;padding:16px 18px;text-align:left;border-top:none;background:linear-gradient(110deg,color-mix(in srgb,var(--tone,var(--blue)) 8%,transparent),transparent)}
+#statCards{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));margin:18px 0 16px;border:1px solid var(--ui-border);border-radius:12px;overflow:hidden;background:var(--ui-panel)}
+#statCards>div{grid-column:span 4;container-type:inline-size;min-width:0;padding:12px 10px;text-align:center;border-top:1px solid var(--ui-border);border-inline-start:1px solid var(--ui-border)}
+#statCards>div:nth-child(-n+4){grid-column:span 9;padding:16px 18px;text-align:left;border-top:none;background:linear-gradient(110deg,color-mix(in srgb,var(--tone,var(--blue)) 8%,transparent),transparent)}
 #statCards>div:nth-child(1),#statCards>div:nth-child(5){border-inline-start:none}
 #statCards .revenue,#statCards>div:has(.positive){--tone:var(--gain)}
 #statCards>div:has(.negative){--tone:var(--loss)}
@@ -649,9 +649,9 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statCards>div:nth-child(-n+4) strong{font-size:min(26px,calc(155cqi / var(--digits)))}
 #statCards>div:nth-child(n+5) span{font-size:12px}
 @container (max-width:1020px){
-  #statCards{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #statCards>div:nth-child(-n+4){grid-column:span 1;padding:14px 10px}
-  #statCards>div:nth-child(9){border-inline-start:none}
+  #statCards{grid-template-columns:repeat(12,minmax(0,1fr))}
+  #statCards>div:nth-child(-n+4){grid-column:span 3;padding:14px 10px}
+  #statCards>div:nth-child(8),#statCards>div:nth-child(11){border-inline-start:none}
   #statCards>div:nth-child(n+5){padding-block:9px}
 }
 @container (max-width:800px){
@@ -659,19 +659,18 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #statsView .statFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container (max-width:660px){
-  #statCards>div:nth-child(-n+4){grid-column:span 2}
+  #statCards>div:nth-child(-n+4){grid-column:span 6}
   #statCards>div:nth-child(3){border-inline-start:none}
   #statCards>div:nth-child(3),#statCards>div:nth-child(4){border-top:1px solid var(--ui-border)}
   #statsView .periods button{padding-inline:6px}
 }
 @container (max-width:460px){
-  #statCards{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #statCards>div:nth-child(-n+4){grid-column:span 1}
-  #statCards>div:nth-child(odd){border-inline-start:none}
+  #statCards>div:nth-child(n+5){padding:10px 3px}
+  #statCards>div:nth-child(n+5) span{font-size:11px;overflow-wrap:anywhere}
   #statsView #statForm .btn{width:100%}
   #statsView .periods{width:100%;justify-content:space-between}
 }
-#statsView #statCards .cpi span,#statRows td[title]{cursor:help;text-decoration:underline dotted var(--ui-muted);text-underline-offset:4px}
+#statsView #statCards :is(.cpi,.cpr) span,#statRows td[title]{cursor:help;text-decoration:underline dotted var(--ui-muted);text-underline-offset:4px}
 #statAudit{margin-top:14px;border:1px solid var(--ui-border);border-radius:8px;color:var(--ui-muted);font-size:12px;background:var(--ui-panel);overflow-wrap:anywhere}
 #statAudit summary{padding:10px 14px;line-height:1.5;font-weight:500}
 #statAudit summary:hover{color:var(--ui-text)}

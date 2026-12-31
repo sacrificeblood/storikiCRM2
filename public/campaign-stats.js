@@ -1,11 +1,13 @@
 (()=>{
 const view=document.getElementById('statsView'),$=id=>view.querySelector('#'+id);
-const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'}).format(new Date());
-const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
+const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'});
+const today=()=>dateFormat.format(new Date());
+const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const money=v=>dollars.format(v);
 const sign=v=>v>0?'positive':v<0?'negative':'';
 const roi=r=>r.spend?((r.revenue-r.spend)*100/r.spend).toFixed(1)+'%':'—';
-const keys=['spend','revenue','profit','roi','cpd','cpi','epc','ctr','cpc','installs','regs','deposits'];
-const labels=['Расход FB','Доход','Профит','ROI','CPD','CPI','EPC','CTR FB','CPC FB','Инсталлы','Регистрации','Депозиты'];
+const keys=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
+const labels=['Расход FB','Доход','Профит','ROI','Депозиты','CPD','Инсталлы','CPI','EPC','CTR FB','CPC FB','Регистрации','CPR'];
 // Match the two amounts shown in each row. Source values remain unrounded for rollups.
 const decimal=new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:2});
 const shownCents=v=>Math.round(Number(decimal.format(v))*100);
@@ -13,13 +15,14 @@ function rates(r){
   r.profit=(shownCents(r.revenue)-shownCents(r.spend))/100;
   r.roi=r.spend?r.profit/r.spend:null;
   r.cpd=r.deposits>0?r.spend/r.deposits:null;
+  r.cpr=r.regs>0?r.spend/r.regs:null;
   r.cpi=r.uniqueClicks>0?r.spend/r.uniqueClicks:null;
   r.ctr=r.impressions>0?100*r.fbClicks/r.impressions:null;
   r.cpc=r.fbClicks>0?r.spend/r.fbClicks:null;
   r.epc=r.clicks>0?r.revenue/r.clicks:null;
   return r;
 }
-const value=(r,k)=>r[k]===null?'—':k==='ctr'?r.ctr.toFixed(2)+'%':['cpd','epc','cpc','cpi'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
+const value=(r,k)=>r[k]===null?'—':k==='ctr'?r.ctr.toFixed(2)+'%':['cpd','epc','cpc','cpi','cpr'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let team=false,rows=[],sort='spend',dir=-1,request=0;
 function cpiHint(r){
@@ -73,7 +76,7 @@ function draw(){
   const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
-  for(const k of ['spend','revenue','profit','roi','installs','regs','deposits','cpd','cpi','epc','ctr','cpc']){
+  for(const k of keys){
     const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));const amount=box.lastChild;
     amount.style.setProperty('--digits',Math.max(10,amount.textContent.length));
     cards.append(box);
@@ -108,6 +111,7 @@ function draw(){
     for(const k of keys){
       const cell=el('td',value(r,k),['profit','roi'].includes(k)?sign(r.profit):'');
       if(k==='cpi')cell.title=cpiHint(r);
+      if(k==='cpr')cell.title='Расход FB / регистрации трекера';
       tr.append(cell);
     }
     body.append(tr);
@@ -128,30 +132,77 @@ function showAudit(data){
   if(!team)for(const r of data.rows.filter(r=>r.buyer==='Без привязки'))lines.append(el('p',money(r.spend)+' · '+r.sub1));
   panel.open=false;
 }
-async function load(refresh=false){
-  const seq=++request,from=$('from').value,to=$('to').value;
-  $('statStatus').textContent='Загружаю трекер и Facebook…';$('statData').hidden=true;
-  try{
-    const res=await fetch('/api/campaign-stats?'+new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0'}));
-    const data=await res.json().catch(()=>({}));
-    if(seq!==request)return;
-    if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
-    if(from!==$('from').value||to!==$('to').value){
-      $('statStatus').textContent='Период изменён. Нажми «Обновить», чтобы загрузить данные.';
-      return;
-    }
-    rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.creative,r.geo].join(' · '):r.sub1}));
-    showAudit(data);filters();draw();$('statData').hidden=false;
-    $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
-  }catch(e){if(seq===request)$('statStatus').textContent=e.message;}
+let pending,timer;
+function cancelLoad(){
+  clearTimeout(timer);
+  pending?.abort();
+  request++;
 }
-for(const id of ['from','to']){$(id).oninput=()=>view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed','false'));$(id).value=today;$(id).max=today;}
+function validPeriod(){
+  const from=$('from').value,to=$('to').value;
+  if(!from||!to)return 'Выбери обе даты.';
+  if(from>to)return 'Дата начала позже даты окончания.';
+  if(to>today())return 'Выбери даты не позже сегодняшней.';
+  if(Date.parse(to)-Date.parse(from)>90*86400000)return 'Выбери период до 91 дня.';
+  return '';
+}
+function renderReport(data,from,to){
+  rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.creative,r.geo].join(' · '):r.sub1}));
+  showAudit(data);filters();draw();$('statData').hidden=false;
+  $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
+}
+async function load(refresh=false){
+  cancelLoad();
+  const seq=request,from=$('from').value,to=$('to').value;
+  const error=validPeriod();
+  $('statData').hidden=true;
+  $('statStatus').textContent=error||'Загружаю трекер и Facebook…';
+  if(error)return;
+  pending=new AbortController();
+  const params=new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0',preview:'1'});
+  let previous='';
+  try{
+    for(let attempt=0;attempt<2;attempt++){
+      const res=await fetch('/api/campaign-stats?'+params,{signal:pending.signal});
+      const data=await res.json().catch(()=>({}));
+      if(seq!==request)return;
+      if(!res.ok){
+        if(res.status===401||res.status===403){previous='';$('statData').hidden=true;}
+        throw Error(data.error||'Не удалось получить отчёт');
+      }
+      renderReport(data,from,to);
+      if(!data.stale)return;
+      previous=$('statStatus').textContent;
+      $('statStatus').textContent=previous+' · Обновляю…';
+      params.set('preview','0');
+    }
+  }catch(e){
+    if(seq===request)$('statStatus').textContent=(previous?previous+' · Не обновлено. ':'')+e.message;
+  }
+}
+function datesChanged(){
+  cancelLoad();
+  view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed','false'));
+  const error=validPeriod();
+  $('statData').hidden=true;
+  $('statStatus').textContent=error||'Загружаю период…';
+  if(!error)timer=setTimeout(()=>load(),400);
+}
+for(const id of ['from','to']){
+  const field=$(id);
+  field.oninput=field.onchange=datesChanged;
+  field.value=field.max=today();
+  field.onfocus=()=>{field.max=today();};
+}
 $('statForm').onsubmit=e=>{e.preventDefault();load(true);};
 for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
   view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
-  const n=Number(b.dataset.days);
-  $('to').value=n===0?new Date(Date.parse(today)-86400000).toISOString().slice(0,10):today;
-  $('from').value=n<=1?$('to').value:new Date(Date.parse(today)-(n-1)*86400000).toISOString().slice(0,10);load();
+  const n=Number(b.dataset.days),day=today();
+  const ago=days=>new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10);
+  $('from').max=$('to').max=day;
+  $('to').value=n===0?ago(1):day;
+  $('from').value=n<=1?$('to').value:ago(n-1);
+  load();
 };
 for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{if(id==='buyer')filters();draw();};
 keys.forEach((k,i)=>{

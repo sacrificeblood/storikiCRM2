@@ -104,3 +104,51 @@ test('Duplicated calendar suffix joins original tracker sub1 and preserves the b
  assert.equal(rows[0].deposits,2);
  assert.equal(audit.unassigned,0);
 });
+test('Cached previews retain the date range and concurrent refreshes share a fetch',async t=>{
+ const {report}=require('../campaign-stats');
+ const old=process.env.TRAFFBRAZA_API_KEY;
+ process.env.TRAFFBRAZA_API_KEY='test';
+ t.after(()=>{if(old==null)delete process.env.TRAFFBRAZA_API_KEY;else process.env.TRAFFBRAZA_API_KEY=old;});
+ let clock=Date.now(),calls=0;
+ t.mock.method(Date,'now',()=>clock);
+ t.mock.method(global,'fetch',async(url,opts)=>{
+   calls++;
+   const p=JSON.parse(opts.body).pagination;
+   return {ok:true,json:()=>p?{pagination:{totalCount:1},campaigns:[{name,spend:calls}]}:{totalRows:0,rows:[]}};
+ });
+ const args=['preview-team','2026-12-01','2026-12-07'];
+ const first=await report(...args);
+ assert.equal(calls,2);
+ assert.equal(await report(...args),first);
+ clock+=61000;
+ const preview=await report(...args,false,true);
+ assert.equal(preview.stale,true);
+ assert.equal(preview.loadedAt,first.loadedAt);
+ assert.equal(calls,2);
+ const [updated,other]=await Promise.all([report(...args),report(...args,true)]);
+ assert.equal(calls,4);
+ assert.equal(updated,other);
+ assert.equal(updated.loadedAt,clock);
+ assert.equal((await report(...args,false,true)).stale,undefined);
+ await report(args[0],args[1],'2026-12-08',false,true);
+ assert.equal(calls,6);
+ clock+=31*60000;
+ await report(...args,false,true);
+ assert.equal(calls,8);
+});
+test('Tracker pagination respects a capped block and includes each sale once',async t=>{
+ const {report}=require('../campaign-stats');
+ const old=process.env.TRAFFBRAZA_API_KEY;
+ process.env.TRAFFBRAZA_API_KEY='test';
+ t.after(()=>{if(old==null)delete process.env.TRAFFBRAZA_API_KEY;else process.env.TRAFFBRAZA_API_KEY=old;});
+ const offsets=[];
+ t.mock.method(global,'fetch',async(url,opts)=>{
+   const {pagination,offset,limit}=JSON.parse(opts.body);
+   if(pagination)return {ok:true,json:()=>({pagination:{totalCount:1},campaigns:[{name,spend:100}]})};
+   offsets.push(offset);
+   return {ok:true,json:()=>({totalRows:205,rows:Array.from({length:Math.min(100,limit,205-offset)},()=>({groups:[{value:name}],metrics:{sales:{today:1}}}))})};
+ });
+ const data=await report('capped','2026-12-01','2026-12-07');
+ assert.deepEqual(offsets,[0,100,200]);
+ assert.equal(data.rows[0].deposits,205);
+});
