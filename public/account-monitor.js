@@ -61,26 +61,27 @@ function profileBranch(key,items,filtered){
   head.dataset.row='profile:'+key;
   const name=el('span',profile?.name||'Без соцпрофиля','fmName');
   name.append(el('small',[profile&&'ID '+profile.id,'РК · '+accounts.length].filter(Boolean).join(' · ')));
-  const status=profile?.expired?'Нет доступа':archive?'В архиве':active?'Активен':'Проверить';
+  const status=!profile?'—':profile.expired?'Нет доступа':archive?'В архиве':active?'Активен':'Проверить';
   const added=items[0].a.profileOnly?'≈ '+date(items[0].a.added):'';
   head.type='button';head.onclick=()=>toggle(panel.hidden);
-  head.append(name,badge(status,profile?.expired?'banned':active?'active':'unknown'),el('span',added),
+  head.append(name,profile?badge(status,profile.expired?'banned':active?'active':'unknown'):el('span',''),el('span',added),
     el('span',''),el('span',String(items.reduce((n,i)=>n+i.rows.length,0))),el('strong',money(items.reduce((n,i)=>n+i.spend,0))));
   function toggle(on,remember=true){
     if(remember)state.set(key,on);
     panel.hidden=!on;head.setAttribute('aria-expanded',String(on));
     if(on&&!panel.childElementCount){
-      if(!accounts.length)panel.append(el('small','Рекламных кабинетов пока нет','fmCheck'));
+      if(!accounts.length)panel.append(el('small','На этом полотне нет доступных РК','fmCheck'));
       else panel.append(...accounts.map(({a,rows})=>createAccount(a,rows)));
     }
   }
   wrap.append(head,panel);
-  toggle(state.get(key)??(filtered||!archive&&(active||items.some(i=>groupOf(i.a)==='idle'))),false);
+  toggle(state.get(key)??(filtered||!archive&&!!profile&&(active||items.some(i=>groupOf(i.a)==='idle'))),false);
   return wrap;
 }
 function userBranch(user,profiles,filtered){
   const wrap=el('div','','fmBranch'),head=el('button','','fmBranchHead'),panel=el('div','');
   const items=profiles.flatMap(([,rows])=>rows);
+  profiles.sort((a,b)=>Number(!!b[1][0].a.profile)-Number(!!a[1][0].a.profile));
   const count=profiles.filter(([,rows])=>rows[0].a.profile).length;
   head.dataset.row='user:'+user.id;head.type='button';
   head.append(el('span',user.name,'fmName'),el('span',user.role==='assistant'?'Ассистент':'Баер'),
@@ -147,7 +148,7 @@ function createAccount(a,rows){
   const title=el('span',a.name,'fmName');
   title.append(el('small',[a.id,...new Set(rows.map(c=>c.buyer||'Без привязки'))].join(' · ')));
   const kind=el('span','');
-  const status=a.profile?.expired?'Нет доступа':a.inactive&&a.kind!=='banned'?'Более 5 дней':a.active?'Активен':a.kind==='unknown'&&a.status?a.status:labels[a.kind];
+  const status=a.kind==='banned'?labels.banned:a.profile?.expired?'Нет доступа':a.inactive&&a.kind!=='banned'?'Более 5 дней':a.active?'Активен':a.kind==='unknown'&&a.status?a.status:labels[a.kind];
   kind.append(badge(status,a.active?'active':a.inactive&&a.kind!=='banned'?'unknown':a.kind));
   if(a.kind==='stale'&&!a.inactive)kind.append(el('small',a.synced?'FB · '+date(a.synced):'Нет даты синхронизации'));
   else if(a.missing)kind.append(el('small',labels.stale));
@@ -244,9 +245,10 @@ function draw(preserve=false){
     const accountMatch=[a.user?.name,a.profile?.name,a.profile?.id,a.id,a.name].join(' ').toLowerCase().includes(q);
     const rows=a.campaigns.filter(c=>(accountMatch||(c.name+' '+c.id).toLowerCase().includes(q))&&(!$('fmIdle').checked||idle(a,c)));
     if(!rows.length&&(!accountMatch||$('fmIdle').checked))continue;
-    if(!a.profileOnly){if(a.archived)archived++;else active++;}
-    if(archive!==a.archived)continue;
+    if(a.archived&&!a.profileOnly)archived++;
     if(status==='active'?!a.active:status==='other'?a.active||['banned','payment','stale'].includes(a.kind):status&&a.kind!==status)continue;
+    if(!a.profileOnly&&!a.archived)active++;
+    if(archive!==a.archived)continue;
     items.push({a,rows,spend:a.missing?0:total(rows)});
   }
   $('fmCurrent').textContent='Кабинеты · '+active;$('fmArchive').textContent='Архив · '+archived;

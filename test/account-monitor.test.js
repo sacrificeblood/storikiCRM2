@@ -305,3 +305,17 @@ test('Spend history backfills existing accounts and a new day reads only the mis
  await spendHistory('746','2027-01-01',{historyDay:day},list);
  assert.deepEqual(days,[day]);
 });
+test('A shared parent never grants access to another buyer’s cabinet or campaigns',()=>{
+ const {canvasRows}=require('../account-monitor');
+ const users=[{id:'one',role:'buyer',display_name:'minon'},{id:'two',role:'buyer',display_name:'puzhuk'}];
+ const profile={id:'101',name:'Shared profile',ownerId:'3816',count:1,firstObserved:start};
+ const binding={ownerId:'3858',profile};
+ const data={at:start,profiles:[profile],accounts:merge([],[account],[{...campaign,name:'private'}],day,start,
+   {byId:new Map([['1',binding]])})};
+ const read=owner=>canvasRows(data,admin,users,{owner,members:[]},start);
+ assert.equal(read('one')[0].profileOnly,true);
+ assert.deepEqual(read('one')[0].campaigns,[]);
+ assert.equal(read('two')[0].profile.id,'101');
+ assert.equal(read('two')[0].profile.ownerId,undefined);
+ assert.equal(read('two')[0].campaigns.length,1);
+});

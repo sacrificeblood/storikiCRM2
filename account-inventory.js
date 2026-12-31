@@ -59,7 +59,9 @@ async function inventory(team,day,accounts,campaigns,previous,list,request=stats
     const ownerId=id(row.ownerUserId),old=former.get(pid);
     social.set(pid,{id:pid,name:row.name||row.label||pid,ownerId,ownerName:names.get(ownerId)||'',
       expired:!!row.tokenExpired,firstObserved:old?.ownerId===ownerId?old.firstObserved:Date.now(),
-      count:Number(row.adAccountCount)||0});
+      count:Number(row.adAccountCount)||0,day,spend:Number(row.totalSpend)||0,
+      lastSpend:(Number(row.totalSpend)>0&&(!old||old.day!==day||Number(row.totalSpend)>old.spend))?Date.now():
+        old?.ownerId===ownerId?old.lastSpend:null});
   }
   if(social.size){
     let dates;
@@ -85,9 +87,9 @@ async function inventory(team,day,accounts,campaigns,previous,list,request=stats
   for(const row of accounts){
     const aid=key(row.accountId),profile=social.get(linked.get(aid));
     const ownerId=id(row.ownerUserId)||profile?.ownerId||'';
-    // A profile shared by different owners cannot expose another owner's identity.
-    byId.set(aid,{ownerId,ownerName:names.get(ownerId)||'',
-      profile:profile&&(!profile.ownerId||ownerId===profile.ownerId)?profile:null});
+    // Keep the actual parent. The cabinet owner still determines access;
+    // profile ownership must not grant a different buyer this cabinet.
+    byId.set(aid,{ownerId,ownerName:names.get(ownerId)||'',profile:profile||null});
   }
   return {byId,profiles:[...social.values()]};
 }

@@ -245,8 +245,10 @@ function canvasRows(data,actor,users,canvas,now){
     result.push({...present(a,campaigns,data.at,now),user:{id:member.id,name:member.display_name,role:member.role}});
   }
   for(const a of data.accounts){
-    const member=resolveOwner(a.ownerId,a.ownerName,roster);
+    let member=resolveOwner(a.ownerId,a.ownerName,roster);
     if(member&&!local(member))continue;
+    const profileOwner=resolveOwner(a.profile?.ownerId,a.profile?.ownerName,roster);
+    if(member?.id===owner.id&&profileOwner?.role==='assistant'&&local(profileOwner))member=profileOwner;
     const direct=member&&permitted.has(member.id);
     // On a buyer-owned cabinet a dedicated assistant only sees their own
     // tagged campaigns. A different assistant's cabinet is never shared.
@@ -257,14 +259,15 @@ function canvasRows(data,actor,users,canvas,now){
     append(a,direct?member:allowed.find(u=>stats.scope({rows:campaigns},u,roster).rows.length)||owner,campaigns);
   }
   for(const profile of data.profiles||[]){
-    if(profile.count||data.accounts.some(a=>!a.missing&&a.profile?.id===profile.id))continue;
+    if(result.some(a=>!a.missing&&a.profile?.id===profile.id))continue;
     const member=resolveOwner(profile.ownerId,profile.ownerName,roster);
     if(!member||!permitted.has(member.id))continue;
     const added=profile.issuedAt||profile.firstObserved;
+    const {inactive}=accountActivity({added,lastSpendAt:profile.lastSpend},now);
     result.push({id:'profile:'+profile.id,profileOnly:true,name:profile.name,
       user:{id:member.id,name:member.display_name,role:member.role},
       profile:{id:profile.id,name:profile.name,expired:profile.expired},added,observed:!profile.issuedAt,
-      active:!profile.expired&&now-added<=5*86400000,archived:now-added>5*86400000,
+      active:!profile.expired&&!inactive,archived:inactive,
       kind:profile.expired?'gone':'active',campaigns:[]});
   }
   return result;
