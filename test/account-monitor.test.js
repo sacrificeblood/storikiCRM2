@@ -79,3 +79,29 @@ test('Selected canvas restricts even admins, archives and ad diagnostics to the 
  jimmy.stats_tags=[];
  assert.deepEqual(read(jimmy,dedicated),[]);
 });
+test('Old imports use labelled account change estimate once, including pre-upgrade snapshots',()=>{
+ const disabled={...account,status:'DISABLED',changedAt:'2026-12-23T03:00:00Z'};
+ const legacy=merge([],[{...disabled,changedAt:null}],[campaign],day,start);
+ delete legacy[0].banSource;
+ for(const initial of [[],legacy]){
+   let rows=merge(initial,[disabled],[campaign],day,start+hour);
+   assert.equal(rows[0].bannedAt,Date.parse(disabled.changedAt));
+   assert.equal(rows[0].banSource,'estimate');
+   assert.equal(visible(rows,admin,[],start,start+hour)[0].archived,true);
+   rows=merge(rows,[{...disabled,changedAt:new Date(start).toISOString()}],[campaign],day,start+2*hour);
+   assert.equal(rows[0].bannedAt,Date.parse(disabled.changedAt));
+   rows=merge(rows,[account],[campaign],day,start+3*hour);
+   assert.equal(visible(rows,admin,[],start,start+3*hour)[0].archived,false);
+   rows=merge(rows,[disabled],[campaign],day,start+4*hour);
+   assert.equal(rows[0].bannedAt,start+4*hour);
+   assert.equal(rows[0].banSource,'observed');
+ }
+});
+test('A stale or invalid change date never archives a new block or an unknown status',()=>{
+ for(const changedAt of [null,'bad','2026-01-01T00:00:00Z','2027-01-01T00:00:00Z']){
+   const rows=merge([],[{...account,status:'2',changedAt}],[campaign],day,start);
+   assert.equal(rows[0].bannedAt,start);
+   const unknown=merge(rows,[{...account,status:'UNKNOWN'}],[campaign],day,start+90*hour);
+   assert.equal(visible(unknown,admin,[],start,start+90*hour)[0].archived,false);
+ }
+});

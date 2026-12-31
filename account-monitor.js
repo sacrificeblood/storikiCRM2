@@ -37,6 +37,22 @@ function delivery(c,at){
   if(c.spend===0||at-c.since>=stallAfter)return 'idle';
   return c.growth?'growing':'observing';
 }
+// changedAt is the provider's last change, not a confirmed time of suspension.
+// Use it only as a labelled estimate for accounts already disabled at import.
+function banHistory(old,a,kind,now){
+  const previous=old?.bannedAt||null;
+  if(kind!=='banned'){
+    return {bannedAt:kind==='unknown'?previous:null,lastBan:old?.lastBan||null,banSource:old?.banSource};
+  }
+  if(previous&&old.banSource)return {bannedAt:previous,lastBan:previous,banSource:old.banSource};
+  const detection=previous||now;
+  const changed=timestamp(a?.changedAt),first=timestamp(a?.firstSeenAt);
+  const imported=!old||old.kind==='banned'&&previous;
+  if(imported&&changed&&changed<detection&&(!first||changed>=first)){
+    return {bannedAt:changed,lastBan:changed,banSource:'estimate'};
+  }
+  return {bannedAt:detection,lastBan:detection,banSource:'observed'};
+}
 function merge(previous,accounts,campaigns,day,now){
   const former=new Map(previous.map(a=>[a.id,a])),grouped=new Map();
   for(const c of campaigns){
@@ -56,11 +72,10 @@ function merge(previous,accounts,campaigns,day,now){
     }
     const raw=a?.status||sample?.accountStatus||'';
     const kind=state(raw);
-    const bannedAt=kind==='banned'?(old?.bannedAt||now):kind==='unknown'?old?.bannedAt||null:null;
     const prior=new Map(old?.campaigns.map(c=>[c.id,c])||[]);
     const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):old.campaigns;
     result.push({id,name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
-      status:String(raw),kind,bannedAt,lastBan:bannedAt||old?.lastBan||null,
+      status:String(raw),kind,...banHistory(old,a,kind,now),
       added:timestamp(a?.firstSeenAt)||old?.added||now,observed:!timestamp(a?.firstSeenAt)&&(old?.observed??true),
       synced:timestamp(a?.lastSyncedAt),missing:!group,campaigns:rows});
   }
@@ -72,7 +87,7 @@ function visible(accounts,user,users,at,now){
     const allowed=stats.scope({rows:a.campaigns},user,users).rows;
     if(!allowed.length)continue;
     const campaigns=allowed.map(c=>({...c,delivery:a.missing?'unknown':delivery(c,at)}));
-    result.push({...a,campaigns,archived:!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
+    result.push({...a,campaigns,archived:a.kind==='banned'&&!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
   }
   return result;
 }

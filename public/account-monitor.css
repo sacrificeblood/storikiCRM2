@@ -34,3 +34,19 @@
 @media(max-width:720px){#fmTime{margin-left:0}#fbMonitor .fmFilters select{flex:1}#fbMonitor .fmTabs{width:100%}}
 #fbMonitor small.fmCheck{padding:10px 16px 10px 40px}
 #fmCanvas{order:-1;color:var(--ui-muted);font-size:13px;margin-right:4px}
+#fbMonitor .fmBranch{min-width:940px;--branch:var(--ui-muted)}
+#fbMonitor .fmBranch.error{--branch:var(--bad)}
+#fbMonitor .fmDanger{color:var(--bad)}
+#fbMonitor .fmBranch:is(.idle,.ban){--branch:var(--warn)}
+#fbMonitor .fmBranch.live{--branch:var(--ok)}
+#app #fbMonitor .fmBranchHead{display:flex;align-items:center;gap:12px;width:100%;padding:11px 16px;background:color-mix(in srgb,var(--branch) 6%,var(--ui-panel));border:0;border-top:1px solid var(--ui-border);border-radius:0;box-shadow:none;color:var(--ui-muted);font:500 12px/1.5 system-ui;text-align:left}
+#app #fbMonitor .fmBranchHead:hover{background:var(--ui-hover)}
+#fbMonitor .fmBranchHead .fmName{font-size:13px;color:var(--ui-text)}
+#fbMonitor .fmBranchHead .fmName:before{border-color:var(--branch)}
+#fbMonitor .fmBranchHead strong{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-text)}
+#fbMonitor .fmCount{padding:1px 7px;border-radius:5px;font-weight:650;color:var(--branch);background:color-mix(in srgb,var(--branch) 12%,transparent)}
+#fbMonitor .fmAccountHead .fmName{margin-left:20px}
+#fbMonitor .fmAccountHead .fmName:after,#fbMonitor .fmCampaign>div:first-child:before{content:'';position:absolute;top:0;left:-10px;width:8px;height:10px;border:solid var(--ui-border);border-width:0 0 1px 1px;border-bottom-left-radius:4px}
+#fbMonitor .fmCampaign{padding-left:74px;color:var(--ui-text)}
+#fbMonitor .fmCampaign>div:first-child{position:relative}
+#fbMonitor .fmCampaign>div:first-child:before{left:-15px}
