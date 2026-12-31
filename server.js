@@ -649,14 +649,19 @@ app.use('/api/shortener',(req,res,next)=>{
 const monitor=require('./account-monitor').register(app,pool);
 require('./campaign-stats').register(app,pool,monitor);
 app.get('/api/shortener/traffbraza/domains',async(req,res)=>{
-  const catalog=traffbraza.storyDomains(await traffbraza.connection());
+  const info=await traffbraza.shortConnection(req.get('X-Refresh-Domains')==='1');
+  const catalog=info.connected?traffbraza.storyDomains(info):{domains:[],error:info.message};
   res.set('Cache-Control','no-store').status(catalog.error?503:200).json(catalog);
 });
 // Team and domain IDs always come from the server-side MM Team catalog.
 const mmJobs=new Map();
-app.post('/api/shortener/traffbraza/story',async(req,res)=>{
-  res.set('Cache-Control','no-store');
+app.post('/api/shortener/traffbraza/story',(req,res,next)=>{
   if(!hasEditAccess(req.user,'creativeTextDoc'))return res.status(403).json({error:'Нет доступа к текстам',safeToRetry:true});
+  next();
+},createCampaignShortLink);
+app.post('/api/shortener/traffbraza/launch',createCampaignShortLink);
+async function createCampaignShortLink(req,res){
+  res.set('Cache-Control','no-store');
   const {targetUrl,domain,platform,sub1}=req.body||{};
   try{
     if(typeof targetUrl!=='string'||targetUrl.length>8000||!['7kWTF','LinkiGroup'].includes(platform))throw Error();
@@ -669,7 +674,7 @@ app.post('/api/shortener/traffbraza/story',async(req,res)=>{
   const id=crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,targetUrl])).digest('hex');
   try{
     if(!mmJobs.has(id)){
-      const job=traffbraza.connection().then(info=>traffbraza.createStoryLink(info,domain,targetUrl));
+      const job=traffbraza.shortConnection().then(info=>traffbraza.createStoryLink(info,domain,targetUrl));
       mmJobs.set(id,job);
       const release=()=>mmJobs.delete(id);
       job.then(result=>{
@@ -680,15 +685,25 @@ app.post('/api/shortener/traffbraza/story',async(req,res)=>{
     const {status,...data}=await mmJobs.get(id);
     res.status(status).json(data);
   }catch{res.status(502).json({error:'Проверь подтверждение в CRM-TB.'});}
-});
-// Manual admin trial only. Never fall back to a second provider on failure.
+}
+// Only admins may select another available team or submit arbitrary destinations.
+async function adminCatalog(teamId){
+  const info=await traffbraza.connection(teamId);
+  if(teamId&&String(teamId)!=='746')return info;
+  const mm=await traffbraza.shortConnection();
+  if(!mm.connected)return info;
+  return {...mm,teams:info.teams.some(t=>t.id===mm.teamId)?info.teams:mm.teams};
+}
 app.get('/api/shortener/traffbraza/status',requireRole('admin'),async(req,res)=>{
-  res.set('Cache-Control','no-store').json(await traffbraza.connection(req.get('X-TB-Team')));
+  const info=await adminCatalog(req.get('X-TB-Team'));
+  const access=await traffbraza.checkShortAccess(info);
+  res.set('Cache-Control','no-store').json({...info,access});
 });
 app.post('/api/shortener/traffbraza',requireRole('admin'),async(req,res)=>{
-  const check=await traffbraza.connection(req.body?.teamId);
-  if(!check.configured)return res.status(503).json({error:check.message});
-  const {status,...body}=await traffbraza.shorten(req.body?.targetUrl,process.env,fetch,check.teamId);
+  const {teamId,domain,targetUrl,name,previewTitle,previewDescription}=req.body||{};
+  const check=await adminCatalog(teamId);
+  if(!check.configured||String(check.teamId)!==String(teamId))return res.status(422).json({error:'Обнови команду и домены TraffBraza.'});
+  const {status,...body}=await traffbraza.createShortLink(check,domain,targetUrl,{name,previewTitle,previewDescription});
   res.set('Cache-Control','no-store').status(status).json(body);
 });
 app.get('/api/shortener/dub/domains', async (req,res)=>{
@@ -1200,7 +1215,6 @@ initSchema()
           const stats=require('./campaign-stats');
           stats.report(check.teamId,stats.today(),stats.today()).then(r=>console.log('Campaign stats matched='+r.rows.filter(x=>x.tracked&&x.count).length+' groups='+r.rows.length+' skipped='+r.unmatchedFB+'/'+r.unmatchedTracker)).catch(e=>console.warn('Campaign stats unavailable',e.message.slice(0,65)));
         }
-        if(process.env.TRAFFBRAZA_SHORTLINK_TOKEN)console.log('MM Team short links HTTP '+await traffbraza.checkShortAccess(check));
         console.log(`TraffBraza check connected=${check.connected} stage=${check.stage} mmDomains=${traffbraza.storyDomains(check).domains.length} preferred=${traffbraza.storyDomains(check).domains[0]==='coinstrike-app.online'} code=${check.code||0} teams=${check.teams.length} domains=${check.domains.length}`);
       }).catch(()=>console.warn('TraffBraza check unavailable'));
     }

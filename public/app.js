@@ -4626,7 +4626,7 @@
     const box=document.getElementById(prefix+'GeoDomains');
     const kind=domainKey(platform);
     const domain=document.getElementById(story?'storyBuilderDomain':'lbDefaultDomain').value.trim();
-    const mm=story&&usingMM();
+    const mm=story?usingMM():launchMM();
     const shortKey=mm?'mmDomain':'dubDomain';
     const dub=document.getElementById(prefix+'DubDomain').value||(mm?'':dubCatalog?.fallback)||'';
     document.getElementById(prefix+'DomainNote').textContent=domainNote(kind,domain);
@@ -4639,7 +4639,7 @@
     const choices=new Map();
     for(const geo of geos){
       const prior=existing.get(geo);
-      if(!prior||(mm&&prior.row&&!prior.url&&!prior.row.mmAttempt))choices.set(geo,geoPreferences(story,doc,variants.get(geo),geo,platform));
+      if(!prior||(story&&mm&&prior.row&&!prior.url&&!prior.row.mmAttempt))choices.set(geo,geoPreferences(story,doc,variants.get(geo),geo,platform));
     }
     const list=box.querySelector('.geo-domain-list');
     const oldScroll=list.scrollTop;
@@ -4935,13 +4935,13 @@
     return defaults.buyer||pairs.find(item=>item.pixel)?.buyer||pairs[0]?.buyer||'';
   }
   function makeLinkRow(geo,values){
-    return {id:uid(),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||presetBuyer(),assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:values.sub9||buyerProfile(values.buyer).sub9||'',date:values.date||todayStr()};
+    return {id:uid(),...(values.shortProvider==='mm'?{shortProvider:'mm',mmDomain:values.mmDomain}:{}),platform:values.platform||"LinkiGroup",geo:String(geo||'').trim().toUpperCase(),buyer:values.buyer||presetBuyer(),assistantTag:cleanAssistantTag(values.assistantTag??buyerAssistantTag(values.buyer)),domain:values.domain||'',pixel:values.pixel??buyerPixel(values.buyer),sub9:values.sub9||buyerProfile(values.buyer).sub9||'',date:values.date||todayStr()};
   }
   function linkBuilderRowHtml(creative,row){
     const full=linkBuilderUrl(creative,row),short=full?shortLinkLabel(full):'Заполни обязательные поля';
     const dubUrl=row.dubTarget===full && row.dubUrl;
     const pending=dubPending.has(row.id);
-    const dubButton='<button type="button" class="btn btn-ghost" data-link-action="dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'" '+(!full||pending?'disabled':'')+'>'+ (pending?'Создание…':dubUrl?'Копировать '+(row.shortProvider==='mm'?'MM Team':'Dub'):row.shortProvider==='mm'?'Как завершить?':'Создать Dub-ссылку')+'</button>';
+    const dubButton='<button type="button" class="btn btn-ghost" data-link-action="dub" data-creative-id="'+escapeHtmlAttr(creative.id)+'" data-row-id="'+escapeHtmlAttr(row.id)+'" '+(!full||pending?'disabled':'')+'>'+ (pending?'Создание…':dubUrl?'Копировать '+(row.shortProvider==='mm'?'MM Team':'Dub'):row.shortProvider==='mm'?(row.mmAttempt===full?'Проверить создание':'Создать в MM Team'):'Создать Dub-ссылку')+'</button>';
     return '<tr data-row-id="'+row.id+'">'+
       '<td><span class="lb-geo-chip">'+escapeHtml(row.geo||'—')+'</span><input class="lb-geo-input" data-link-field="geo" value="'+escapeHtml(row.geo||'')+'" placeholder="IT" aria-label="GEO"></td>'+
       '<td><input list="'+(row.platform==='7kWTF'?'lbSevenDomains':'lbDomains')+'" data-link-field="domain" value="'+escapeHtml(row.domain||'')+'" placeholder="kingbes.guru" aria-label="Домен"><small class="domain-note">'+escapeHtml(domainNote(domainKey(row.platform),row.domain))+'</small></td>'+
@@ -5303,9 +5303,25 @@
     select.value=selected;
     if(select.selectedIndex<0)select.selectedIndex=0;
   }
+  const launchMM=()=>document.getElementById('lbProvider').value==='mm';
+  function renderLaunchDomains(){
+    if(!launchMM())return;
+    const field=document.getElementById('lbDubDomain');
+    const preferred=linkBuilderSettings().mmDomain;
+    field.replaceChildren(...mmDomains.map(host=>new Option(host,host)));
+    if(mmDomains.includes(preferred))field.value=preferred;
+    if(!mmDomains.length)field.add(new Option(mmLoading?'Загрузка…':'Нет активных доменов',''));
+    document.getElementById('lbShortStatus').textContent=mmError||mmUnavailable.map(d=>d.host+' · '+d.why).join(', ');
+  }
+  document.getElementById('lbProvider').onchange=()=>{
+    renderDubControls();
+    renderGeoDomains('lb');
+  };
+  document.getElementById('refreshDubList').onclick=()=>launchMM()?loadMMDomains(true):loadDubDomains();
   function renderDubControls(){
     const saved=linkBuilderSettings().dubDomain||'';
     for(const id of ['lbDubDomain','shortDubDomain']){
+      if(id==='lbDubDomain'&&launchMM()){renderLaunchDomains();continue;}
       const select=document.getElementById(id);
       select.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
       for(const domain of new Set([...(dubCatalog?.domains||[]),...(saved?[saved]:[])]))select.add(new Option(domain,domain));
@@ -5313,7 +5329,8 @@
     }
     for(const id of ['lbStory','shortStory'])storyChoices(document.getElementById(id));
     renderManualDubHistory();
-    if(dubCatalog===null&&!loadingDubDomains)loadDubDomains();
+    if(launchMM()&&!mmLoading&&!mmDomains.length&&!mmError)loadMMDomains();
+    if((!launchMM()||shortenerMode)&&dubCatalog===null&&!loadingDubDomains)loadDubDomains();
   }
   async function loadDubDomains(){
     if(loadingDubDomains)return;
@@ -5324,7 +5341,7 @@
   }
   for(const id of ['lbDubDomain','shortDubDomain']){
     document.getElementById(id).addEventListener('change',event=>{
-      linkBuilderSettings().dubDomain=event.target.value;saveState(true);renderDubControls();
+      linkBuilderSettings()[id==='lbDubDomain'&&launchMM()?'mmDomain':'dubDomain']=event.target.value;saveState(true);renderDubControls();
     });
   }
   document.querySelectorAll('[data-refresh-dub]').forEach(button=>button.addEventListener('click',loadDubDomains));
@@ -5355,7 +5372,13 @@
     if(button.disabled)return;
     const form=readLinkTemplate();if(!form)return;
     const linked=launchDoc(),variants=storyVariants(linked);
-    const rows=form.geos.map(geo=>geoRow(geo,form.values,geoPreferences(false,linked,variants.get(geo),geo,form.values.platform)));
+    const mm=launchMM(),shortDomain=document.getElementById('lbDubDomain').value;
+    const rows=form.geos.map(geo=>{
+      const choice=geoPreferences(false,linked,variants.get(geo),geo,form.values.platform);
+      const row=geoRow(geo,form.values,choice);
+      if(mm)Object.assign(row,{shortProvider:'mm',mmDomain:choice.mmDomain||shortDomain});
+      return row;
+    });
     const creative={id:uid(),code:newLinkBuilderCode(),name:form.name,rows,updatedAt:Date.now()};
     creative.story=document.getElementById('lbStory').value;
     if(creative.story){
@@ -5369,16 +5392,27 @@
       showToast('Укажи домен по умолчанию или выбери домен для каждого GEO');
       document.getElementById('lbDefaultDomain').focus();return;
     }
+    if(mm){
+      if(mmLoading||creative.rows.some(row=>!mmDomains.includes(row.mmDomain)))return showToast(mmError||'Выбери активный короткий домен для каждого GEO.');
+      if(creative.rows.some(row=>mmHosts().includes(domainHost(row.domain))))return showToast('Укажи сайт назначения отдельно от короткого домена.');
+      creative.mmDomain=shortDomain;
+    }
     creative.dubDomain=linkBuilderSettings().dubDomain||'';
     state.linkBuilders.unshift(creative);activeLinkCreativeId=creative.id;saveLinkTemplateDefaults(form.values);saveState(true);renderLinkBuilder();
     const nameField=document.getElementById('linkCreativeName'),geoField=document.getElementById('lbGeoList');
     if(nameField)nameField.value='';if(geoField)geoField.value='';
     launchDomains.clear();
     renderGeoDomains('lb');
-    showToast('Создано ссылок: '+creative.rows.length);
     button.disabled=true;
-    try{for(const row of creative.rows.slice())await shortenCreativeRow(creative,row);}
-    finally{button.disabled=false;}
+    try{
+      for(const row of creative.rows.slice()){
+        if(!getLinkCreative(creative.id))return;
+        if(mm)await createMMRow(creative,row,'launch');
+        else await shortenCreativeRow(creative,row);
+      }
+      showToast('Готово коротких ссылок: '+creative.rows.filter(row=>row.dubUrl).length+' из '+creative.rows.length);
+    }catch(error){showToast(error.message);}
+    finally{button.disabled=false;renderLinkBuilder();}
   }
   document.getElementById('lbBuyerName').addEventListener('change',event=>{syncTemplateSub9Options(event.target.value,document.getElementById('lbDefaultSub9')?.value);syncTemplateAssistantTag(event.target.value);syncTemplatePixel(event.target.value);saveTemplateFieldDefaults();});
   bindDomainPicker('lb');
@@ -5434,7 +5468,18 @@
     const row=creative.rows.find(item=>item.id===button.dataset.rowId);if(!row)return;
     if(button.dataset.linkAction==='dub'){
       if(row.dubUrl && row.dubTarget===linkBuilderUrl(creative,row))copyBuilderText(cleanDubLink(row.dubUrl),'Короткая ссылка');
-      else if(row.shortProvider==='mm')return showToast('Открой «Создать ссылки» в тексте для этого GEO.');
+      else if(row.shortProvider==='mm'){
+        if(row.mmAttempt===linkBuilderUrl(creative,row)){
+          if(!confirm('Запрос уже отправлялся. Проверь историю TraffBraza. Подтверждаешь, что ссылки нет и можно разрешить повтор?'))return;
+          delete row.mmAttempt;saveState(true);renderLinkBuilder();return;
+        }
+        if(!mmDomains.includes(row.mmDomain)){
+          const domain=document.getElementById('lbDubDomain').value;
+          if(!launchMM()||!mmDomains.includes(domain))return showToast('Выбери активный домен MM Team в форме запуска.');
+          row.mmDomain=domain;
+        }
+        createMMRow(creative,row,'launch').catch(error=>showToast(error.message)).finally(renderLinkBuilder);
+      }
       else shortenCreativeRow(creative,row);
       return;
     }
@@ -5777,19 +5822,18 @@
   }
   const storyProvider=document.getElementById('storyProvider');
   const usingMM=()=>storyProvider.value==='mm';
-  const mmInstalled=()=>document.documentElement.dataset.mmBridge==='1';
-  const useMMBridge=()=>mmInstalled()&&document.getElementById('mmUseBridge').checked;
   let mmDomains=[],mmUnavailable=[],mmError='',mmLoading=false;
-  async function loadMMDomains(){
+  async function loadMMDomains(refresh=false){
     if(mmLoading)return;
     mmLoading=true;mmError='';
     renderStoryShortDomains();
     try{
-      const data=await shortenerApi('traffbraza/domains');
+      const data=await shortenerApi('traffbraza/domains',refresh?{headers:{'X-Refresh-Domains':'1'}}:{});
       mmDomains=data.domains||[];mmUnavailable=data.unavailable||[];
     }catch(error){mmDomains=[];mmUnavailable=[];mmError=error.message;}
     finally{
       mmLoading=false;
+      if(launchMM()){renderLaunchDomains();renderGeoDomains('lb');}
       if(storyDrawer.open&&usingMM()){renderStoryShortDomains();renderGeoDomains('storyBuilder');}
     }
   }
@@ -5797,13 +5841,13 @@
     const mm=usingMM(),domain=document.getElementById('storyBuilderDubDomain');
     document.getElementById('mmTools').hidden=!mm;
     const button=document.getElementById('createStoryLinksBtn');
-    button.dataset.mmCount=mm&&useMMBridge()?storyVariants(activeTextDoc()).size:0;
     button.textContent='Создать ссылки для файла';
     if(mm){
       const selected=reset||domain.dataset.explicit!=='yes'?'':domain.value;
       if(!selected||!mmDomains.includes(selected))delete domain.dataset.explicit;
       domain.replaceChildren(...mmDomains.map(name=>new Option(name,name)));
       if(mmDomains.includes(selected))domain.value=selected;
+      else if(mmDomains.includes(linkBuilderSettings().mmDomain))domain.value=linkBuilderSettings().mmDomain;
       if(!mmDomains.length)domain.add(new Option(mmLoading?'Загрузка…':'Нет доменов',''));
       for(const {host,why} of mmUnavailable){
         const option=new Option(host+' · '+why,'');
@@ -5811,9 +5855,8 @@
       }
       document.getElementById('mmUnavailable').textContent=mmUnavailable.map(d=>d.host+' · '+d.why).join(', ');
       document.getElementById('mmReload').disabled=mmLoading;
-      document.getElementById('mmHelp').hidden=!mmInstalled();
-      document.getElementById('mmStatus').textContent=mmError||(mmLoading?'Проверяю домены MM Team…':useMMBridge()?
-        'Расширение подключено. Откроется форма CRM-TB для каждого нового GEO.':'Запрос отправляется с сервера. Если CRM-TB отклонит ключ, вставь готовые ссылки по GEO.');
+      document.getElementById('mmStatus').textContent=mmError||(mmLoading?'Проверяю домены MM Team…':
+        mmDomains.length?'TraffBraza API · MM Team':'Нет активных коротких доменов MM Team.');
     }else{
       const selected=(!reset&&domain.value)||linkBuilderSettings().dubDomain||'';
       domain.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
@@ -5823,7 +5866,6 @@
     renderMMQueue();
   }
   document.getElementById('storyBuilderDubDomain').addEventListener('change',event=>{event.target.dataset.explicit='yes';});
-  document.getElementById('mmUseBridge').onchange=()=>renderStoryShortDomains();
   storyProvider.onchange=()=>{
     document.getElementById('storyBuilderMessage').textContent='';
     renderStoryShortDomains(true);
@@ -5831,7 +5873,7 @@
     if(usingMM())loadMMDomains();
     else if(!dubCatalog)loadDubDomains();
   };
-  document.getElementById('mmReload').onclick=loadMMDomains;
+  document.getElementById('mmReload').onclick=()=>loadMMDomains(true);
   document.getElementById('storyBuilderPlatform').addEventListener('change',renderMMQueue);
 
   // Retain the original storage fields so old links, matching and exports still work.
@@ -5849,33 +5891,23 @@
     const raw=String(value||'').trim();
     const url=new URL(raw);
     if(!mmDomains.includes(domain)||url.origin!=='https://'+domain||url.username||url.password||
-      !/^\/s\/[a-zA-Z0-9_-]+$/.test(url.pathname)||url.search||url.hash)throw Error('Вставь короткую ссылку https://'+domain+'/s/…');
+      url.pathname==='/'||url.search||url.hash||/[\s\\]/.test(raw))throw Error('Вставь короткую ссылку https://'+domain+'/…');
     return url.href;
   }
-  async function createMMRow(creative,row){
+  async function createMMRow(creative,row,source='story'){
     const target=linkBuilderUrl(creative,row),domain=row.mmDomain;
     const assigned=knownPlatform(row.domain,linkBuilderOptions());
     if(assigned&&assigned!==(row.platform||'LinkiGroup'))throw Error('Создай ссылку для '+assigned);
     if(!target||!mmDomains.includes(domain)||!row.sub9)throw Error('Проверь параметры '+row.geo);
-    if(row.mmAttempt===target)throw Error(row.geo+' · Сверь ссылку в истории CRM-TB и вставь ниже. Повторная отправка остановлена.');
+    if(row.mmAttempt===target)throw Error(row.geo+' · Сверь ссылку в истории TraffBraza. Повторная отправка остановлена.');
     if(dubPending.has(row.id))throw Error('Создание уже запущено.');
-    const id=crypto.randomUUID();
     dubPending.add(row.id);
     row.mmAttempt=target;saveState(true);
     try{
-      const result=!useMMBridge()?await fetch('/api/shortener/traffbraza/story'+shortenerCanvasQuery(),{
+      const result=await fetch('/api/shortener/traffbraza/'+source+shortenerCanvasQuery(),{
         method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({targetUrl:target,domain,platform:row.platform||'LinkiGroup',sub1:linkBuilderSub1(creative,row)})
-      }).then(r=>r.json()):await new Promise((resolve,reject)=>{
-        function done(){clearTimeout(timer);window.removeEventListener('message',receive);}
-        function receive(event){
-          if(event.source!==window||event.origin!==location.origin||event.data?.type!=='mm:result'||event.data.id!==id)return;
-          done();resolve(event.data.reply);
-        }
-        const timer=setTimeout(()=>{done();reject(Error('Проверь результат в истории CRM-TB.'));},50000);
-        window.addEventListener('message',receive);
-        window.postMessage({type:'mm:start',id,job:{target,domain}},location.origin);
-      });
+      }).then(r=>r.json());
       if(result?.safeToRetry){delete row.mmAttempt;saveState(true);}
       if(!result?.shortUrl)throw Error(result?.error||'Нет ответа. Проверь историю CRM-TB.');
       storeShort(creative,row,target,checkedMMUrl(result.shortUrl,domain),'mm');
@@ -5986,7 +6018,7 @@
       return;
     }
     if(mm&&(mmLoading||!mmDomains.includes(shortDomain))){
-      message.textContent='Сначала обнови домены MM Team.';return;
+      message.textContent=mmError||'Сначала обнови домены MM Team.';return;
     }
     if(mm&&[...pending,...jobs.filter(j=>!j.row.mmAttempt).map(j=>variants.get(storyGeo(j.row.geo)))].some(item=>item?.linkDomains?.[platform]?.mmDomain&&!mmDomains.includes(item.linkDomains[platform].mmDomain))){
       message.textContent='Домен одного из GEO больше недоступен. Обнови выбор в «Домены по GEO».';return;
@@ -6029,12 +6061,12 @@
       }
       saveState(true);
     }
-    message.textContent=mm?'Открываю MM Team…':'Сокращаю через Dub…';
+    message.textContent=mm?'Создаю ссылки в TraffBraza…':'Сокращаю через Dub…';
     const button=document.getElementById('createStoryLinksBtn');
     button.disabled=true;
     const selector=document.getElementById('storyBuilderPlatform');
     selector.disabled=true;
-    storyProvider.disabled=true;document.getElementById('mmUseBridge').disabled=true;
+    storyProvider.disabled=true;
     document.getElementById('mmQueue').hidden=true;
     try{
       for(const {creative,row} of jobs){
@@ -6053,7 +6085,7 @@
     }catch(error){
       message.textContent=error.message;
     }finally{
-      button.disabled=false;selector.disabled=false;storyProvider.disabled=false;document.getElementById('mmUseBridge').disabled=false;
+      button.disabled=false;selector.disabled=false;storyProvider.disabled=false;
       if(storyDrawer.open){renderGeoDomains('storyBuilder');renderMMQueue();}
     }
   }
@@ -6316,7 +6348,7 @@
   function shortUrl(item){return 'https://'+item.domain+'/'+item.slug;}
   function renderShortener(){const ds=document.getElementById('shortDomainSelect'),selected=ds.value;ds.innerHTML=shortenerDomains.length?shortenerDomains.map(d=>'<option value="'+escapeHtmlAttr(d.id)+'">'+escapeHtml(d.domain)+'</option>').join(''):'<option value="">Добавь домен ниже</option>';if(shortenerDomains.some(d=>d.id===selected))ds.value=selected;document.getElementById('shortenBtn').disabled=!ds.value;document.getElementById('shortDeleteDomainBtn').disabled=!ds.value;const sources=[];(state.linkBuilders||[]).filter(c=>c.id!=='__link_builder_settings__').forEach(c=>(c.rows||[]).forEach(row=>{const url=linkBuilderUrl(c,row);if(url)sources.push({url,label:(c.name||'Крео')+' · '+(row.geo||'GEO')+' · '+url});}));const sel=document.getElementById('shortReadyLinks'),old=sel.value;sel.innerHTML='<option value="">Крео и GEO</option>'+sources.map((x,i)=>'<option value="'+i+'">'+escapeHtml(x.label)+'</option>').join('');if(old&&Number(old)<sources.length)sel.value=old;sel.dataset.sources=JSON.stringify(sources);document.getElementById('shortLinksList').innerHTML=shortenerLinks.length?shortenerLinks.map(x=>'<div class="shortener-row" data-short-id="'+escapeHtmlAttr(x.id)+'"><a href="'+escapeHtmlAttr(shortUrl(x))+'" target="_blank" rel="noopener">'+escapeHtml(shortUrl(x))+'</a><small title="'+escapeHtmlAttr(x.target_url)+'">'+escapeHtml(x.target_url)+'</small><span>'+escapeHtml(x.domain)+'</span><span>↗ '+Number(x.click_count||0)+'</span><div class="shortener-row-actions"><button class="btn btn-ghost" data-short-action="copy" type="button">Копировать</button><button class="btn btn-ghost" data-short-action="delete" type="button">Удалить</button></div></div>').join(''):'<div class="shortener-empty">Пока ссылок нет. Создай первую выше.</div>';}
   async function loadShortener(){try{const [d,l]=await Promise.all([shortenerApi('domains'),shortenerApi('links')]);shortenerDomains=d.domains||[];shortenerLinks=l.links||[];renderShortener();}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}}
-  // The trial is manual and isolated from Dub, drafts and story auto-fill.
+  // Explicit admin requests stay separate from story auto-fill.
   const tbPanel=document.getElementById('tbTrial');
   const tbCreate=document.getElementById('tbCreate');
   const tbStatus=document.getElementById('tbStatus');
@@ -6326,7 +6358,7 @@
   const tbTeamField=document.getElementById('tbTeamField');
   let tbBusy=false,tbRequest=0;
   tbTeam.addEventListener('change',()=>{
-    resetTrialResult();
+    resetTraffBrazaResult();
     loadTraffBraza();
   });
   async function loadTraffBraza(){
@@ -6348,7 +6380,9 @@
       tbTeamField.hidden=teams.length<2;
       tbTeam.replaceChildren(new Option('Выбери команду',''),...teams.map(t=>new Option(t.name+' · '+t.id,String(t.id))));
       tbTeam.value=String(info.teamId||'');
-      tbStatus.textContent=info.message;
+      tbStatus.textContent=info.message+(info.access===200?' · Список ссылок доступен':info.access===403?' · Проверь право Short links':'');
+      const picker=document.getElementById('tbDomain');
+      picker.replaceChildren(...(info.activeDomains||[]).map(host=>new Option(host,host)));
       tbCreate.disabled=tbCreate.hidden=!info.configured;
       manual.hidden=!!info.configured;
       const names=info.domains||[];
@@ -6365,12 +6399,12 @@
     if(!field.value.trim()){field.focus();return showToast('Вставь или выбери длинную ссылку');}
     copyShort(field.value.trim(),event.currentTarget);
   });
-  function resetTrialResult(){
+  function resetTraffBrazaResult(){
     tbResult.hidden=true;
     tbShort.removeAttribute('href');
     tbShort.textContent='';
   }
-  document.getElementById('shortTargetUrl').addEventListener('input',resetTrialResult);
+  document.getElementById('shortTargetUrl').addEventListener('input',resetTraffBrazaResult);
   tbCreate.addEventListener('click',async()=>{
     const field=document.getElementById('shortTargetUrl');
     const targetUrl=field.value.trim();
@@ -6379,10 +6413,14 @@
     tbBusy=true;
     tbTeam.disabled=true;
     tbCreate.disabled=true;
-    resetTrialResult();
+    resetTraffBrazaResult();
     tbStatus.textContent='Создаю ссылку в TraffBraza…';
     try{
-      const {shortUrl}=await shortenerApi('traffbraza',{method:'POST',body:JSON.stringify({targetUrl,teamId:tbTeam.value})});
+      const {shortUrl}=await shortenerApi('traffbraza',{method:'POST',body:JSON.stringify({
+        targetUrl,teamId:tbTeam.value,domain:document.getElementById('tbDomain').value,
+        name:document.getElementById('tbName').value,previewTitle:document.getElementById('tbPreviewTitle').value,
+        previewDescription:document.getElementById('tbPreviewDescription').value
+      })});
       if(!shortUrl||new URL(shortUrl).protocol!=='https:')throw Error('TraffBraza не вернула короткую ссылку.');
       tbShort.href=shortUrl;
       tbShort.textContent=shortUrl;
@@ -6394,12 +6432,12 @@
   document.getElementById('tbCopy').addEventListener('click',event=>copyShort(tbShort.textContent,event.currentTarget));
   function setShortenerMode(value){
     document.getElementById('linkBuilderView').scrollTop=0;
-    shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode){loadShortener();loadTraffBraza();}}
+    shortenerMode=!!value;document.getElementById('linkBuilderMainPanel').hidden=shortenerMode;document.getElementById('shortenerPanel').hidden=!shortenerMode;document.getElementById('linkBuilderModeBtn').classList.toggle('active',!shortenerMode);document.getElementById('shortenerModeBtn').classList.toggle('active',shortenerMode);if(shortenerMode){renderDubControls();loadShortener();loadTraffBraza();}}
   document.getElementById('linkBuilderModeBtn').addEventListener('click',()=>setShortenerMode(false));document.getElementById('shortenerModeBtn').addEventListener('click',()=>setShortenerMode(true));
   document.getElementById('shortAddDomainBtn').addEventListener('click',async()=>{const input=document.getElementById('shortNewDomain');try{await shortenerApi('domains',{method:'POST',body:JSON.stringify({domain:input.value})});input.value='';await loadShortener();showToast('Домен добавлен');}catch(e){document.getElementById('shortenerMessage').textContent=e.message;}});
   document.getElementById('shortNewDomain').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('shortAddDomainBtn').click();});
   document.getElementById('shortDeleteDomainBtn').addEventListener('click',async()=>{const id=document.getElementById('shortDomainSelect').value;if(!id||!confirm('Удалить домен и его короткие ссылки?'))return;try{await shortenerApi('domains/'+encodeURIComponent(id),{method:'DELETE'});await loadShortener();}catch(e){showToast(e.message);}});
-  document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=s.value&&JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v){resetTrialResult();document.getElementById('shortTargetUrl').value=v.url;}else showToast('Выбери готовую ссылку');});
+  document.getElementById('shortUseReadyBtn').addEventListener('click',()=>{const s=document.getElementById('shortReadyLinks'),v=s.value&&JSON.parse(s.dataset.sources||'[]')[Number(s.value)];if(v){resetTraffBrazaResult();document.getElementById('shortTargetUrl').value=v.url;}else showToast('Выбери готовую ссылку');});
   document.getElementById('shortenBtn').addEventListener('click',async()=>{const message=document.getElementById('shortenerMessage');message.textContent='';try{const r=await shortenerApi('links',{method:'POST',body:JSON.stringify({targetUrl:document.getElementById('shortTargetUrl').value,domainId:document.getElementById('shortDomainSelect').value,slug:document.getElementById('shortSlug').value})});const url=shortUrl(r.link),a=document.getElementById('shortResultUrl');a.href=url;a.textContent=url;document.getElementById('shortResult').hidden=false;document.getElementById('shortSlug').value='';shortenerLinks.unshift(r.link);renderShortener();showToast('Ссылка сокращена');}catch(e){message.textContent=e.message;}});
   async function copyShort(value,button){try{await navigator.clipboard.writeText(value);if(button){button.dataset.copyLabel ||= button.textContent;button.textContent='Скопировано ✓';setTimeout(()=>button.textContent=button.dataset.copyLabel,1300);}showToast('Ссылка скопирована ✓');}catch(e){await copyBuilderText(value,'Ссылка');}}
   document.getElementById('shortCopyResultBtn').addEventListener('click',()=>copyShort(document.getElementById('shortResultUrl').textContent,document.getElementById('shortCopyResultBtn')));document.getElementById('shortRefreshBtn').addEventListener('click',loadShortener);

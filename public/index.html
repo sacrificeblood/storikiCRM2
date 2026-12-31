@@ -1476,14 +1476,15 @@
             </section>
             <section class="launch-group"><h4>Домен и дата</h4>
             <div class="lb-domain-field"><label for="lbDefaultDomain">Домен по умолчанию</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div><small id="lbDomainNote" class="domain-note"></small></div>
-            <label>Домен Dub по умолчанию<select id="lbDubDomain"></select></label>
-            <button type="button" class="btn btn-ghost" id="refreshDubList" data-refresh-dub>Обновить домены Dub</button>
+            <label>Шортилка<select id="lbProvider"><option value="mm">TraffBraza · MM Team</option><option value="dub">Dub</option></select></label>
+            <label>Короткий домен<select id="lbDubDomain"></select><small id="lbShortStatus" role="status"></small></label>
+            <button type="button" class="btn btn-ghost" id="refreshDubList">Обновить домены</button>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </section>
           </div>
           <details id="lbGeoDomains" class="geo-domains" hidden>
             <summary>Домены по GEO</summary>
-            <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Домен Dub</span></div>
+            <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Короткий домен</span></div>
             <div class="geo-domain-list"></div>
           </details>
           <div class="lb-template-footer"><span id="lbFormat">Формат sub1: <code>GEO_CBO0000_крео_geo_баер_ассист_дата</code> (ассист необязателен)</span><button class="btn btn-fan" id="createLinkBatchBtn" type="button">Создать крео и ссылки</button></div>
@@ -1498,12 +1499,18 @@
             <div class="shortener-grid">
               <label>Длинная ссылка<textarea id="shortTargetUrl" rows="3" placeholder="https://example.com/?sub1=...&amp;sub2={{adset.name}}"></textarea><small>Параметры и макросы сохраняются</small></label>
               <div><label for="shortReadyLinks">Выбрать готовую ссылку</label><div class="shortener-inline"><select id="shortReadyLinks"><option value="">Крео и GEO</option></select><button class="btn btn-ghost" id="shortUseReadyBtn" type="button">Подставить</button></div></div>
-              <section id="tbTrial" aria-label="Тест TraffBraza" hidden>
+              <section id="tbTrial" aria-label="TraffBraza" hidden>
                 <div class="tb-controls">
-                  <div><strong>TraffBraza · тест</strong><p id="tbStatus" role="status"></p></div>
+                  <div><strong>TraffBraza</strong><p id="tbStatus" role="status"></p></div>
                   <button class="btn btn-ghost" id="tbCreate" type="button" hidden disabled>Сократить через TraffBraza</button>
                 </div>
                 <label id="tbTeamField" hidden>Команда TraffBraza<select id="tbTeam"></select></label>
+                <label>Короткий домен TraffBraza<select id="tbDomain"></select></label>
+                <label>Название ссылки<input id="tbName" placeholder="По умолчанию — sub1 или домен"></label>
+                <details><summary>Превью для соцсетей</summary>
+                  <label>Заголовок<input id="tbPreviewTitle"></label>
+                  <label>Описание<textarea rows="2" id="tbPreviewDescription"></textarea></label>
+                </details>
                 <details id="tbDomains" hidden><summary>Домены команды</summary><ul></ul></details>
                 <div id="tbManual" hidden>
                   <button type="button" id="tbCopyLong" class="btn btn-ghost">Копировать длинную ссылку</button>
@@ -1613,7 +1620,6 @@
           </div><div id="mmTools">
             <div class="mm-line"><span id="mmStatus" role="status"></span><button class="btn btn-ghost" id="mmReload" type="button">Обновить</button></div>
             <small id="mmUnavailable"></small>
-            <div id="mmHelp" hidden><label><input type="checkbox" id="mmUseBridge" autocomplete="off"> Использовать установленное расширение</label></div>
           </div><details id="storyBuilderGeoDomains" class="geo-domains" hidden>
             <summary>Домены по GEO</summary>
             <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Короткий домен</span></div>
@@ -1727,7 +1733,7 @@
 <script src="visuals.js?v=1"></script>
 <script src="account-monitor.js?v=14"></script>
 <script src="campaign-stats.js?v=22"></script>
-<script src="app.js?v=81"></script>
+<script src="app.js?v=82"></script>
 <script src="storage-shim.js?v=30"></script>
 </body>
 </html>

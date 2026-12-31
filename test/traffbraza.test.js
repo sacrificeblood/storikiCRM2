@@ -2,57 +2,9 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const tb=require('../traffbraza');
 
-const env={TRAFFBRAZA_API_KEY:'fake-secret-for-test',TRAFFBRAZA_SHORTLINK_URL:'https://api.example.test/create'};
-const target='https://example.test/?sub1=MX_CBO1023_test_mx_2026-12-31&sub2={{adset.name}}&sub3=a%2Fb&sub9=234';
+const env={TRAFFBRAZA_API_KEY:'fake-secret-for-test'};
+const target='https://example.test/?sub1=MX_CBO1023_[story]_mx_demo_2026-12-31&sub2={{adset.name}}&sub3=a%2Fb&sub9=234';
 const short='https://go.test/AbCd';
-test('TraffBraza status hides credentials and missing configuration cannot send a request',async()=>{
-  assert.equal(tb.status(env).configured,true);
-  assert.equal(JSON.stringify(tb.status(env)).includes(env.TRAFFBRAZA_API_KEY),false);
-  let n=0;
-  for(const config of [{},{TRAFFBRAZA_API_KEY:env.TRAFFBRAZA_API_KEY},{...env,TRAFFBRAZA_SHORTLINK_URL:'http://api.example.test'}, {...env,TRAFFBRAZA_SHORTLINK_URL:'https://user:p@example.test'}]){
-    assert.equal(tb.status(config).configured,false);
-    assert.equal((await tb.shorten(target,config,()=>n++)).status,503);
-  }
-  for(const url of ['javascript:alert(1)','https://user:pass@host.test',null,'https://site.test/'+'x'.repeat(8000)]){
-    assert.equal((await tb.shorten(url,env,()=>n++)).status,400);
-  }
-  assert.equal(n,0);
-});
-test('TraffBraza receives only the original URL, with no rewriting of macros or sub parameters',async()=>{
-  let request;
-  const reply=await tb.shorten(target,env,async(url,options)=>{
-    request={url,...options};
-    return Response.json({data:{short_url:short}});
-  });
-  assert.equal(request.url,env.TRAFFBRAZA_SHORTLINK_URL);
-  assert.equal(request.headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
-  assert.equal(request.redirect,'error');
-  assert.equal(request.method,'POST');
-  assert.deepEqual(JSON.parse(request.body),{url:target});
-  assert.deepEqual(reply,{status:200,shortUrl:short});
-});
-test('TraffBraza mapping supports raw API key headers and a named nested result',async()=>{
-  const config={...env,TRAFFBRAZA_AUTH_HEADER:'X-API-Key',TRAFFBRAZA_URL_FIELD:'long_url',TRAFFBRAZA_RESULT_FIELD:'result.link'};
-  let request;
-  const reply=await tb.shorten(target,config,async(url,options)=>{
-    request=options;
-    return Response.json({result:{link:short}});
-  });
-  assert.equal(request.headers['X-API-Key'],env.TRAFFBRAZA_API_KEY);
-  assert.deepEqual(JSON.parse(request.body),{long_url:target});
-  assert.equal(reply.shortUrl,short);
-});
-test('TraffBraza errors do not expose upstream data, accept unsafe URLs or retry a create',async()=>{
-  for(const response of [new Response(env.TRAFFBRAZA_API_KEY,{status:401}),new Response('',{status:429}),new Response('html'),Response.json({short_url:target}),Response.json({shortUrl:'javascript:alert(1)'}),Response.json({shortLink:short+env.TRAFFBRAZA_API_KEY}),null]){
-    let calls=0;
-    const result=await tb.shorten(target,env,async()=>{calls++;if(!response)throw Error(env.TRAFFBRAZA_API_KEY);return response;});
-    assert.equal(calls,1);
-    assert.equal(result.status,response?.status===429?429:502);
-    assert.equal(JSON.stringify(result).includes(env.TRAFFBRAZA_API_KEY),false);
-    assert.equal(result.shortUrl,undefined);
-  }
-});
-
 test('CRM-TB checks its documented API and lists only short-link domains from the selected team',async()=>{
   const calls=[];
   const replies=[
@@ -74,7 +26,7 @@ test('CRM-TB checks its documented API and lists only short-link domains from th
   assert.equal(calls[1].headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
   assert.equal(calls[1].redirect,'error');
   assert.equal(calls[0].method,'POST');
-  assert.deepEqual(JSON.parse(calls[2].body),{page:2,pageSize:100,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}});
+  assert.deepEqual(JSON.parse(calls[2].body),{page:2,pageSize:50,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}});
   assert.doesNotMatch(JSON.stringify(info),/fake-secret|private@/);
 });
 test('Multiple teams require a selection and never load domains from an arbitrary team',async()=>{
@@ -121,7 +73,7 @@ test('Story catalog defaults to MM Team only and omits admin data',async()=>{
   const send=async(url,options)=>{
     if(url.endsWith('/me'))return Response.json({user:{id:1},teams});
     const name=options.headers['X-Team-Id']==='2'?'mm.test':'other.test';
-    return Response.json({domains:[{name,purpose:3,status:'active'}]});
+    return Response.json({domains:[{name,id:12,purpose:3,status:'active'}]});
   };
   assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send)),{domains:['mm.test']});
   assert.deepEqual(tb.storyDomains(await tb.inspectConnection(env,send,'1')).domains,[]);
@@ -139,19 +91,77 @@ test('Prefer coinstrike-app.online only when supplied by the authorized catalog'
   info.domainStatus['coinstrike-app.online']='awaiting_ns';
   assert.deepEqual(tb.storyDomains(info),{domains:['a.test','z.test'],unavailable:[{host:'coinstrike-app.online',why:'ожидает NS'}]});
 });
-const mm={teamId:21,teams:[{id:21,name:'MM Team'}],connected:true,stage:'ready',domains:['go.test'],domainStatus:{'go.test':'active'},domainIds:{'go.test':1078}};
-test('MM Team uses observed create request, authenticated domain ID and matching nested response',async()=>{
-  const result=await tb.createStoryLink(mm,'go.test',target,'test',async(url,options)=>{
-    assert.equal(url,'https://api.prod.4tm.im/trpc/service.tracker.shortLink.createShortLink');
-    assert.equal(options.headers['X-Team-Id'],'21');
-    assert.equal(options.headers.Authorization,'Bearer test');
-    assert.equal(options.redirect,'error');
-    assert.equal(options.method,'POST');
-    const input=JSON.parse(options.body);
-    assert.deepEqual(input,{domainId:1078,targetUrl:target.replace('{{adset.name}}','%7B%7Badset.name%7D%7D'),name:'',notes:'',previewDescription:'',previewTitle:''});
-    return Response.json({result:{data:{shortLink:{...input,shortUrl:'https://go.test/s/Demo'}}}});
+const mm={teamId:746,teams:[{id:746,name:'MM Team'}],connected:true,stage:'ready',domains:['go.test'],domainStatus:{'go.test':'active'},domainIds:{'go.test':1078}};
+test('MM Team loads only team 746 short domains, without needing profile access',async()=>{
+  let calls=0;
+  const send=async(url,opts)=>{
+    calls++;
+    assert.equal(url,'https://api-external.prod.4tm.im/tracker/domains/list');
+    assert.equal(opts.headers['X-Team-Id'],'746');
+    assert.equal(opts.headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
+    assert.deepEqual(JSON.parse(opts.body),{page:1,pageSize:50,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}});
+    return Response.json({domains:[{name:'go.test',id:'1078',status:'DOMAIN_STATUS_ACTIVE',purpose:'DOMAIN_PURPOSE_SHORT_LINK'},
+      {name:'gone.test',id:1,purpose:3,status:'active',archivedAt:'2026-01-01'},{name:'wait.test',id:2,purpose:3,status:'awaiting_ns'}]});
+  };
+  const info=await tb.inspectShortLinks(env,send);
+  assert.equal(info.domainIds['go.test'],1078);
+  assert.deepEqual(info.activeDomains,['go.test']);
+  assert.deepEqual(tb.storyDomains(info),{domains:['go.test'],unavailable:[{host:'wait.test',why:'ожидает NS'}]});
+  assert.equal((await tb.inspectShortLinks({},send)).connected,false);
+  assert.equal((await tb.inspectShortLinks({...env,TRAFFBRAZA_TEAM_ID:'2'},send)).connected,false);
+  assert.equal(calls,1);
+});
+test('MM Team posts exact domain ID and sub1 name, only escapes literal brackets and accepts shortLink.shortUrl',async()=>{
+  let request;
+  const result=await tb.createStoryLink(mm,'go.test',target,env.TRAFFBRAZA_API_KEY,async(url,options)=>{
+    request={url,...options};
+    return Response.json({shortLink:{shortUrl:short}});
   });
-  assert.deepEqual(result,{status:200,shortUrl:'https://go.test/s/Demo'});
+  assert.equal(request.url,'https://api-external.prod.4tm.im/tracker/short-links');
+  assert.equal(request.headers['X-Team-Id'],'746');
+  assert.equal(request.headers.Authorization,'Bearer '+env.TRAFFBRAZA_API_KEY);
+  assert.equal(request.redirect,'error');
+  assert.equal(request.method,'POST');
+  assert.deepEqual(JSON.parse(request.body),{domainId:1078,targetUrl:target.replace('[story]','%5Bstory%5D'),name:'MX_CBO1023_[story]_mx_demo_2026-12-31'});
+  assert.deepEqual(result,{status:200,shortUrl:short});
+});
+test('Manual preview fields and 7kWTF escaped sub1 are preserved without leaking unknown fields',async()=>{
+  let request;
+  const value=target.replace('[story]','%5Bstory%5D')+'&sub7={{campaign.id}}&sub8={{adset.id}}';
+  const result=await tb.createShortLink(mm,'go.test',value,{domainId:42,name:'Demo',previewTitle:'Title',previewDescription:'Description',teamId:1},env.TRAFFBRAZA_API_KEY,async(url,options)=>{
+    request=JSON.parse(options.body);
+    return Response.json({shortLink:{domainId:'1078',targetUrl:value.replaceAll('{','%7B').replaceAll('}','%7D'),shortUrl:'https://go.test/s/xyz'}});
+  });
+  assert.deepEqual(request,{name:'Demo',previewTitle:'Title',previewDescription:'Description',domainId:1078,targetUrl:value});
+  assert.equal(result.status,200);
+});
+test('Short-link permission check reads one row and never creates',async()=>{
+  let request;
+  const code=await tb.checkShortAccess(mm,env.TRAFFBRAZA_API_KEY,async(url,options)=>{
+    request={url,...options};
+    return Response.json({shortLinks:[]});
+  });
+  assert.equal(request.url,'https://api-external.prod.4tm.im/tracker/short-links/list');
+  assert.equal(request.method,'POST');
+  assert.deepEqual(JSON.parse(request.body),{page:1,pageSize:1});
+  assert.equal(code,200);
+});
+test('Invalid targets and domains cannot send requests. Unverified creates never retry or expose upstream output',async()=>{
+  let calls=0;
+  for(const value of ['https://go.test/s/test','javascript:alert(1)','https://me:pass@other.test','https://site.test/'+'x'.repeat(8000)]){
+    assert.equal((await tb.createStoryLink(mm,'go.test',value,'test',()=>calls++)).status,400);
+  }
+  assert.equal(calls,0);
+  for(const reply of [new Response(env.TRAFFBRAZA_API_KEY,{status:403}),new Response('',{status:429}),new Response('html'),
+    Response.json({shortLink:{shortUrl:'https://other.test/s/demo'}}),Response.json({shortLink:{shortUrl:short,domainId:5}}),
+    Response.json({shortLink:{shortUrl:short,targetUrl:target+'0'}}),null]){
+    calls=0;
+    const result=await tb.createStoryLink(mm,'go.test',target,env.TRAFFBRAZA_API_KEY,async()=>{calls++;if(!reply)throw Error(env.TRAFFBRAZA_API_KEY);return reply;});
+    assert.equal(calls,1);
+    assert.equal(result.safeToRetry,[403,429].includes(reply?.status));
+    assert.equal(JSON.stringify(result).includes(env.TRAFFBRAZA_API_KEY),false);
+    assert.equal(result.shortUrl,undefined);
+  }
 });
 test('MM Team blocks inactive domains, reports denied credentials and avoids retry after uncertain responses',async()=>{
   let calls=0;
@@ -160,6 +170,6 @@ test('MM Team blocks inactive domains, reports denied credentials and avoids ret
   assert.equal(unknown.status,422);assert.equal(calls,0);
   const denied=await tb.createStoryLink(mm,'go.test',target,'test',deny);
   assert.equal(denied.status,403);assert.equal(denied.safeToRetry,true);assert.equal(calls,1);
-  const mismatch=await tb.createStoryLink(mm,'go.test',target,'test',async()=>Response.json({result:{data:{shortLink:{domainId:1078,targetUrl:target+'0',shortUrl:'https://go.test/s/abc'}}}}));
+  const mismatch=await tb.createStoryLink(mm,'go.test',target,'test',async()=>Response.json({shortLink:{domainId:1078,targetUrl:target+'0',shortUrl:'https://go.test/s/abc'}}));
   assert.equal(mismatch.safeToRetry,false);assert.equal(mismatch.status,502);
 });
