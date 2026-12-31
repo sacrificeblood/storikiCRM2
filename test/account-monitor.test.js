@@ -1,0 +1,52 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {merge,visible,state,delivery,issue}=require('../account-monitor');
+const start=Date.parse('2026-12-31T01:00:00Z'),hour=3600000;
+const day='2026-12-31';
+const account={accountId:'1',account:'test',status:'ACTIVE',firstSeenAt:'2026-12-01T10:00:00Z'};
+const campaign={campaignId:'1',adAccountId:'act_1',name:'BR_CBO2938_car_br_deo_2026-12-27',spend:0,effectiveStatus:'ACTIVE'};
+const admin={role:'admin'};
+test('Ban timestamp survives sync, auto archives at 72h, unarchives and restarts on a new ban',()=>{
+ const disabled={...account,status:'2'};
+ let rows=merge([],[disabled],[campaign],day,start);
+ rows=merge(rows,[disabled],[campaign],day,start+hour);
+ assert.equal(rows[0].added,Date.parse(account.firstSeenAt));
+ assert.equal(rows[0].bannedAt,start);
+ assert.equal(visible(rows,admin,[],start,start+71*hour)[0].archived,false);
+ assert.equal(visible(rows,admin,[],start,start+72*hour)[0].archived,true);
+ rows=merge(rows,[account],[campaign],day,start+73*hour);
+ assert.equal(rows[0].lastBan,start);
+ assert.equal(rows[0].bannedAt,null);
+ rows=merge(rows,[disabled],[campaign],day,start+74*hour);
+ assert.equal(rows[0].bannedAt,start+74*hour);
+});
+test('Active zero spend, growth, stalls and day rollover use observed times',()=>{
+ let rows=merge([],[account],[campaign],day,start);
+ const current=()=>rows[0].campaigns[0];
+ assert.equal(delivery(current(),start),'idle');
+ const paid={...campaign,spend:2};
+ rows=merge(rows,[account],[paid],day,start+hour);
+ assert.equal(delivery(current(),start+hour),'growing');
+ rows=merge(rows,[account],[paid],day,start+2*hour);
+ assert.equal(delivery(current(),start+2*hour),'idle');
+ assert.equal(current().since,start+hour);
+ rows=merge(rows,[account],[campaign],'2027-01-01',start+24*hour);
+ assert.equal(current().since,start+24*hour);
+ rows=merge(rows,[account],[{...campaign,effectiveStatus:'PAUSED'}],day,start+25*hour);
+ assert.equal(delivery(current(),start+25*hour),'off');
+});
+test('Account scoped by exact buyer/assistant match, even for shared accounts',()=>{
+ const buyer={id:'a',role:'buyer',display_name:'deo.lanos'};
+ const assistant={id:'b',workspace_id:'a',role:'assistant',display_name:'lance'};
+ const users=[buyer,assistant];
+ const rows=merge([],[account],[campaign,{...campaign,campaignId:'2',name:campaign.name.replace('deo','minon')},{...campaign,campaignId:'3',name:campaign.name.replace('deo','deo_lance')}],day,start);
+ assert.deepEqual(visible(rows,buyer,users,start,start)[0].campaigns.map(c=>c.id),['1','3']);
+ assert.deepEqual(visible(rows,assistant,users,start,start)[0].campaigns.map(c=>c.id),['3']);
+ assert.equal(visible(rows,{role:'buyer',id:'missing'},users,start,start).length,0);
+});
+test('Generic errors are not payment or page bans',()=>{
+ assert.equal(state('UNSETTLED'),'payment');
+ assert.equal(issue('PAGE_DISABLED'),'page');
+ assert.equal(issue('WITH_ISSUES'),'');
+ assert.equal(state('CLOSED'),'closed');
+});

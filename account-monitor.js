@@ -1,0 +1,164 @@
+const stats=require('./campaign-stats');
+const tb=require('./traffbraza');
+const minute=60000,interval=5*minute,archiveAfter=72*60*minute,stallAfter=30*minute;
+const normalized=v=>String(v??'').trim().toUpperCase().replace(/[ -]+/g,'_');
+const accountId=v=>String(v||'').replace(/^act_/i,'');
+const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
+function issue(value){
+  const code=normalized(value);
+  if(/(?:PAGE|FANPAGE)_(?:BANNED|BLOCKED|DISABLED|RESTRICTED|UNPUBLISHED)/.test(code))return 'page';
+  if(/PAYMENT_(?:FAILED|ERROR|ISSUE|REQUIRED)|BILLING_(?:ERROR|ISSUE)|UNSETTLED|PENDING_BILLING_INFO/.test(code))return 'payment';
+  return '';
+}
+function state(value){
+  const code=normalized(value).replace(/^(?:AD_)?ACCOUNT_STATUS_/,'');
+  if(['1','ACTIVE'].includes(code))return 'active';
+  if(['2','DISABLED','BLOCKED','BANNED'].includes(code))return 'banned';
+  if(['3','8','PENDING_SETTLEMENT'].includes(code)||issue(code)==='payment')return 'payment';
+  if(['101','100','CLOSED','PENDING_CLOSURE'].includes(code))return 'closed';
+  if(['7','9','PENDING_RISK_REVIEW','IN_GRACE_PERIOD','RESTRICTED'].includes(code))return 'review';
+  return 'unknown';
+}
+function observe(c,prev,day,now){
+  const value=Number(c.spend);
+  const spend=Number.isFinite(value)?value:0;
+  const status=normalized(c.effectiveStatus)||normalized(c.status)||'UNKNOWN';
+  const same=prev&&prev.day===day&&prev.status===status&&spend>=prev.spend;
+  const growth=same&&spend>prev.spend;
+  const since=same&&!growth?prev.since:now;
+  const parsed=stats.parse(c.name);
+  return {id:String(c.campaignId),name:c.name||String(c.campaignId),
+    buyer:parsed?.buyer||'',assistant:parsed?.assistant||'',day,status,spend,since,
+    growth:growth?now:same?prev.growth:null,issue:issue(status)||issue(c.status)};
+}
+function delivery(c,at){
+  if(c.status!=='ACTIVE')return 'off';
+  if(c.spend===0||at-c.since>=stallAfter)return 'idle';
+  return c.growth?'growing':'observing';
+}
+function merge(previous,accounts,campaigns,day,now){
+  const former=new Map(previous.map(a=>[a.id,a])),grouped=new Map();
+  for(const c of campaigns){
+    const key=accountId(c.adAccountId);
+    if(!key||!c.campaignId)continue;
+    if(!grouped.has(key))grouped.set(key,new Map());
+    grouped.get(key).set(String(c.campaignId),c);
+  }
+  const byId=new Map(accounts.map(a=>[accountId(a.accountId),a]));
+  const result=[];
+  for(const id of new Set([...former.keys(),...grouped.keys()])){
+    const old=former.get(id),a=byId.get(id);
+    const group=grouped.get(id),sample=group?.values().next().value;
+    if(!a&&!sample){
+      if(old)result.push({...old,missing:true});
+      continue;
+    }
+    const raw=a?.status||sample?.accountStatus||'';
+    const kind=state(raw);
+    const bannedAt=kind==='banned'?(old?.bannedAt||now):kind==='unknown'?old?.bannedAt||null:null;
+    const prior=new Map(old?.campaigns.map(c=>[c.id,c])||[]);
+    const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):old.campaigns;
+    result.push({id,name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
+      status:String(raw),kind,bannedAt,lastBan:bannedAt||old?.lastBan||null,
+      added:timestamp(a?.firstSeenAt)||old?.added||now,observed:!timestamp(a?.firstSeenAt)&&(old?.observed??true),
+      synced:timestamp(a?.lastSyncedAt),missing:!group,campaigns:rows});
+  }
+  return result;
+}
+function visible(accounts,user,users,at,now){
+  const result=[];
+  for(const a of accounts){
+    const allowed=stats.scope({rows:a.campaigns},user,users).rows;
+    if(!allowed.length)continue;
+    const campaigns=allowed.map(c=>({...c,delivery:a.missing?'unknown':delivery(c,at)}));
+    result.push({...a,campaigns,archived:!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
+  }
+  return result;
+}
+async function list(team,resource,field,day,filters={}){
+  async function fetchPage(pageNumber){
+    const data=await stats.limited(()=>stats.request(team,'metricflow/ads-manager/'+resource+'/list',{
+      dateFrom:day,dateTo:day,onlyWithSpend:false,...filters,pagination:{pageNumber,pageSize:100}
+    }));
+    const count=Number(data.pagination?.totalCount);
+    if(!Number.isSafeInteger(count)||count<0||(!Array.isArray(data[field])&&count!==0))throw Error('Incomplete account data');
+    return {items:data[field]||[],count};
+  }
+  const first=await fetchPage(1);
+  if(first.count>20000)throw Error('Account list too large');
+  const result=first.items;
+  for(let i=2;i<=Math.ceil(first.count/100);i+=2){
+    const pages=await Promise.all(i*100<first.count?[fetchPage(i),fetchPage(i+1)]:[fetchPage(i)]);
+    for(const page of pages)result.push(...page.items);
+  }
+  if(result.length!==first.count)throw Error('Account page count changed');
+  return result;
+}
+async function read(db,team){
+  const {rows}=await db.query('SELECT account_id,data FROM fb_account_monitor WHERE team_id=$1',[team]);
+  const meta=rows.find(r=>r.account_id==='@sync')?.data;
+  return {at:meta?.at||0,accounts:rows.filter(r=>r.account_id!=='@sync').map(r=>r.data)};
+}
+async function sync(pool,team,force){
+  const db=await pool.connect();
+  let locked=false;
+  try{
+    locked=(await db.query('SELECT pg_try_advisory_lock(810724,hashtext($1)) AS ok',[String(team)])).rows[0].ok;
+    const last=await read(db,team);
+    if(!locked||Date.now()-last.at<(force?30000:interval-10000))return last;
+    const day=stats.today();
+    const [accounts,campaigns]=await Promise.all([
+      list(team,'ad-accounts','accounts',day),list(team,'campaigns','campaigns',day)
+    ]);
+    if(day!==stats.today()||!accounts.length||!campaigns.length)throw Error('No complete account snapshot');
+    const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at);
+    const values=next.map(data=>({id:data.id,data}));
+    values.push({id:'@sync',data:{at}});
+    await db.query(`INSERT INTO fb_account_monitor(team_id,account_id,data)
+      SELECT $1,id,data FROM jsonb_to_recordset($2::jsonb) AS v(id text,data jsonb)
+      ON CONFLICT(team_id,account_id) DO UPDATE SET data=EXCLUDED.data
+      WHERE fb_account_monitor.data IS DISTINCT FROM EXCLUDED.data`,[team,JSON.stringify(values)]);
+    return {at,accounts:next};
+  }finally{
+    try{if(locked)await db.query('SELECT pg_advisory_unlock(810724,hashtext($1))',[String(team)]);}
+    finally{db.release();}
+  }
+}
+async function teamId(){
+  const info=await tb.connection();
+  if(!info.teamId||info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team unavailable');
+  return String(info.teamId);
+}
+function register(app,pool){
+  let running=null,failed=false;
+  function refresh(team,force){
+    if(!running)running=sync(pool,team,force).then(data=>{failed=false;return data;})
+      .catch(err=>{failed=true;throw err;}).finally(()=>{running=null;});
+    return running;
+  }
+  function trigger(force=false){
+    teamId().then(team=>refresh(team,force)).catch(err=>console.warn('Account monitor:',err.message.slice(0,90)));
+  }
+  const permit=(req,res,next)=>req.user.role!=='admin'&&req.user.permissions?.accs===false?res.sendStatus(403):next();
+  async function scoped(data,user){
+    const users=user.role==='admin'?[]:(await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin'")).rows;
+    return visible(data.accounts,user,users,data.at,Date.now());
+  }
+  app.get('/api/account-monitor',permit,async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{
+      const team=await teamId();
+      let data=await read(pool,team);
+      if(req.query.refresh==='1'||!data.at){
+        try{data=await refresh(team,true);}catch(e){if(!data.at)throw e;}
+      }else if(Date.now()-data.at>=interval&&!running)trigger();
+      res.json({at:data.at,failed,updating:!!running,accounts:await scoped(data,req.user)});
+    }catch{res.status(502).json({error:'Не удалось загрузить кабинеты TraffBraza.'});}
+  });
+  return {trigger:()=>trigger(true),start(){
+    if(!process.env.TRAFFBRAZA_API_KEY)return;
+    trigger();
+    setInterval(()=>trigger(),interval).unref();
+  }};
+}
+module.exports={register,state,merge,visible,delivery,issue};

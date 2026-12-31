@@ -1,0 +1,130 @@
+(()=>{
+const $=id=>document.getElementById(id);
+const view=$('fbMonitor'),list=$('fmRows'),opened=new Set();
+const dates=new Intl.DateTimeFormat('ru-RU',{timeZone:'Africa/Dar_es_Salaam',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+const dollars=new Intl.NumberFormat('en-US',{currency:'USD',style:'currency'});
+const date=v=>v?dates.format(v):'—';
+const money=n=>dollars.format(n);
+const el=(tag,text,cls='')=>{const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;};
+const labels={active:'Активен',banned:'Забанен',payment:'Ошибка оплаты',closed:'Закрыт',review:'Проверка',unknown:'Нет статуса',page:'Бан фанпейджа'};
+const badge=(text,kind)=>el('span',text,'fmBadge '+kind);
+const total=rows=>rows.reduce((n,c)=>n+c.spend,0);
+const idle=(a,c)=>!a.missing&&a.kind==='active'&&c.delivery==='idle';
+let accounts=[],archive=false,timer,busy=false,seq=0;
+function campaignRow(a,c){
+  const row=el('div','','fmCampaign');
+  const name=el('div',c.name);
+  name.append(el('small',[c.buyer||'Без привязки',c.assistant,c.id].filter(Boolean).join(' · ')));
+  const status=el('span','');
+  const active=c.status==='ACTIVE';
+  const reason=c.issue||(['banned','payment','closed'].includes(a.kind)?a.kind:'');
+  const issue=reason==='banned'?'Бан кабинета':labels[reason];
+  const activity=el('div','');
+  if(a.missing){status.append(badge('Нет свежих данных','unknown'));}
+  else if(issue){status.append(badge(issue,'banned'));}
+  else if(!active){
+    const state={PAUSED:'На паузе',DELETED:'Удалена',ARCHIVED:'В архиве',WITH_ISSUES:'Ошибка',DISAPPROVED:'Отклонена',PENDING_REVIEW:'На проверке',UNKNOWN:'Нет статуса'};
+    status.append(badge(state[c.status]||c.status,c.status==='WITH_ISSUES'||c.status==='DISAPPROVED'?'banned':'unknown'));
+  }else if(idle(a,c)){
+    status.append(badge(c.spend?'Расход не растёт':'Без расхода','idle'));
+    activity.textContent='С '+date(c.since);
+  }else if(c.delivery==='growing'){
+    status.append(badge('Есть расход','active'));activity.textContent='Рост в '+date(c.growth);
+  }else{
+    status.append(badge('Активна','unknown'));activity.textContent='Наблюдаем с '+date(c.since);
+  }
+  if(issue&&!a.missing)activity.textContent=active?'Активна в FB':c.status;
+  if(c.adIssue){
+    status.append(badge(c.adIssue,'banned'));
+  }
+  row.append(name,status,activity,el('span',a.missing?'—':money(c.spend)));
+  return row;
+}
+function createAccount(a,rows){
+  const wrap=el('div','','fmAccount');
+  const header=el('button','','fmGrid fmAccountHead');
+  header.type='button';
+  const title=el('span',a.name,'fmName');
+  title.append(el('small',[a.id,...new Set(rows.map(c=>c.buyer||'Без привязки'))].join(' · ')));
+  const kind=el('span','');
+  kind.append(badge(a.kind==='unknown'&&a.status?a.status:labels[a.kind],a.kind));
+  if(a.missing)kind.append(el('small','Нет свежих данных'));
+  else if(a.synced)kind.title='Синхронизация FB · '+date(a.synced);
+  const added=el('span',date(a.added));
+  if(a.observed)added.append(el('small','Замечен в CRM'));
+  const ban=el('span',date(a.lastBan));
+  if(a.lastBan&&!a.bannedAt)ban.append(el('small','Снят'));
+  const count=el('span',rows.length+' всего');
+  const stopped=rows.filter(c=>idle(a,c)).length;
+  if(stopped)count.append(el('small',stopped+' без расхода','fmWarn'));
+  header.append(title,kind,added,ban,count,el('strong',a.missing?'—':money(total(rows))));
+  const panel=el('div','','fmChildren');
+  function toggle(on){
+    header.setAttribute('aria-expanded',String(on));panel.hidden=!on;
+    if(on){
+      opened.add(a.id);
+      const sorted=[...rows].sort((x,y)=>Number(idle(a,y))-Number(idle(a,x))||y.spend-x.spend);
+      panel.replaceChildren(...sorted.map(c=>campaignRow(a,c)));
+    }else opened.delete(a.id);
+  }
+  toggle(opened.has(a.id));header.onclick=()=>toggle(panel.hidden);
+  wrap.append(header,panel);
+  return wrap;
+}
+function draw(){
+  const buyer=$('fmBuyer').value,status=$('fmStatus').value,q=$('fmSearch').value.trim().toLowerCase();
+  const items=[];
+  let archived=0,active=0;
+  for(const a of accounts){
+    const accountMatch=(a.id+' '+a.name).toLowerCase().includes(q);
+    const rows=a.campaigns.filter(c=>(!buyer||c.buyer===buyer)&&(accountMatch||(c.name+' '+c.id).toLowerCase().includes(q))&&(!$('fmIdle').checked||idle(a,c)));
+    if(!rows.length)continue;
+    if(a.archived)archived++;else active++;
+    if(archive!==a.archived)continue;
+    if(status==='other'?['active','banned','payment'].includes(a.kind):status&&a.kind!==status)continue;
+    items.push({a,rows,spend:a.missing?0:total(rows)});
+  }
+  $('fmCurrent').textContent='Кабинеты · '+active;$('fmArchive').textContent='Архив · '+archived;
+  $('fmCurrent').setAttribute('aria-pressed',String(!archive));$('fmArchive').setAttribute('aria-pressed',String(archive));
+  items.sort((x,y)=>y.spend-x.spend||x.a.name.localeCompare(y.a.name));
+  const all=items.flatMap(x=>x.rows);
+  const noSpend=items.reduce((n,{a,rows})=>n+rows.filter(c=>idle(a,c)).length,0);
+  $('fmSummary').textContent='Кабинетов '+items.length+'   ·   Кампаний '+all.length+'   ·   Без расхода '+noSpend+'   ·   Сегодня '+money(items.reduce((n,x)=>n+x.spend,0));
+  list.replaceChildren(...items.map(({a,rows})=>createAccount(a,rows)));
+  if(!items.length)list.append(el('p',archive?'В архиве нет подходящих кабинетов':'Нет кабинетов по этим фильтрам','fmEmpty'));
+}
+async function load(force=false){
+  if(view.hidden||busy)return;
+  const current=++seq;busy=true;clearTimeout(timer);
+  $('fmRefresh').disabled=true;
+  $('fmTime').textContent=accounts.length?'Обновление…':'Загружаю кабинеты…';
+  let delay=60000;
+  try{
+    const res=await fetch('/api/account-monitor'+(force?'?refresh=1':''));
+    if(current!==seq)return;
+    if(!res.ok){
+      if([401,403].includes(res.status)){accounts=[];draw();}
+      throw Error(res.status===403?'Нет доступа к аккаунтам':'Не удалось обновить кабинеты');
+    }
+    const data=await res.json();
+    if(current!==seq)return;
+    const old=$('fmBuyer').value;
+    accounts=data.accounts;
+    const tags=[...new Set(accounts.flatMap(a=>a.campaigns.map(c=>c.buyer)).filter(Boolean))].sort();
+    $('fmBuyer').replaceChildren(new Option('Все баеры',''),...tags.map(v=>new Option(v,v)));
+    if(tags.includes(old))$('fmBuyer').value=old;
+    $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':'Проверено ')+date(data.at);
+    if(data.updating)delay=10000;
+    draw();
+  }catch(e){if(current===seq)$('fmTime').textContent=e.message+' · данные могут устареть';}
+  finally{
+    if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
+  }
+}
+for(const id of ['fmSearch','fmBuyer','fmStatus','fmIdle'])$(id).oninput=draw;
+$('fmRefresh').onclick=()=>load(true);
+$('fmCurrent').onclick=()=>{archive=false;draw();};
+$('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
+window.closeAccountMonitor=()=>{view.hidden=true;seq++;busy=false;clearTimeout(timer);};
+window.openAccountMonitor=()=>{view.hidden=false;load();};
+})();

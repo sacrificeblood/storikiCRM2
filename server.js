@@ -646,7 +646,8 @@ app.use('/api/shortener',(req,res,next)=>{
   if(!linkWorkspace(req)||!hasEditAccess(req.user,'linkBuilder')) return res.status(403).json({error:'Доступ к билдеру отключён'});
   next();
 });
-require('./campaign-stats').register(app,pool);
+const monitor=require('./account-monitor').register(app,pool);
+require('./campaign-stats').register(app,pool,monitor);
 app.get('/api/shortener/traffbraza/domains',async(req,res)=>{
   const catalog=traffbraza.storyDomains(await traffbraza.connection());
   res.set('Cache-Control','no-store').status(catalog.error?503:200).json(catalog);
@@ -1193,6 +1194,7 @@ initSchema()
     await seedDefaultDailyTasks();
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
     if(process.env.TRAFFBRAZA_API_KEY){
+      monitor.start();
       traffbraza.connection().then(async check=>{
         if(check.team?.toLowerCase()==='mm team'){
           const stats=require('./campaign-stats');

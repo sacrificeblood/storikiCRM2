@@ -204,7 +204,7 @@ function teamBreakdown({rows,audit,loadedAt}){
   }
   return {rows:[...groups.values()],audit,loadedAt};
 }
-function register(app,pool){
+function register(app,pool,monitor){
   const users=async()=> (await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin' ORDER BY display_name")).rows;
   app.get('/api/campaign-stats/users',async(req,res)=>{
     if(req.user.role!=='admin')return res.sendStatus(403);
@@ -231,10 +231,11 @@ function register(app,pool){
     try{
       const info=await tb.connection();
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');
+      if(req.query.refresh==='1')monitor?.trigger();
       const data=await report(info.teamId,from,to,req.query.refresh==='1',req.query.preview==='1');
       const result=teamView?teamBreakdown(data):scope(data,req.user,await users());
       res.set('Cache-Control','no-store').json({...result,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={teamBreakdown,register,parse,aggregate,scope,report,today};
+module.exports={limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};

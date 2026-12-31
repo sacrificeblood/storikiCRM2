@@ -11,6 +11,10 @@ const pool = new Pool({
 });
 
 async function initSchema(){
+  await pool.query(`CREATE TABLE IF NOT EXISTS fb_account_monitor (
+    team_id TEXT NOT NULL, account_id TEXT NOT NULL, data JSONB NOT NULL,
+    PRIMARY KEY (team_id,account_id)
+  )`);
   // Every fanpage, creative, link, account, campaign, geo, etc. is its own row here.
   // Saving one entity is a single UPDATE on a single row — it can never collide with,
   // race against, or overwrite a save of a DIFFERENT entity, unlike the old single-blob design.

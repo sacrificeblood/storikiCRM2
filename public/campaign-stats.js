@@ -127,8 +127,8 @@ function sub1Cell(first,r){
     const top=rect.bottom+3+pop.offsetHeight<=innerHeight-8?rect.bottom+3:rect.top-3-pop.offsetHeight;
     pop.style.top=Math.max(8,top)+'px';
   }
-  line.onmouseenter=display;
-  line.onmouseleave=scheduleClose;
+  dot.onmouseenter=display;
+  dot.onmouseleave=scheduleClose;
   dot.onfocus=dot.onclick=display;
   dot.onblur=scheduleClose;
   line.append(dot,name);
