@@ -67,7 +67,7 @@ function campaignRow(a,c){
   }else{
     status.append(badge('Активна','unknown'));activity.textContent='Наблюдаем с '+date(c.since);
   }
-  if(issue&&!a.missing)activity.textContent=active?'Активна в FB':c.status;
+  if(issue&&!a.missing)activity.textContent=a.kind==='banned'?'Неактивна':active?'Активна в FB':c.status;
   if(c.ads){
     const info=c.ads;
     name.append(el('small','Объявления · активны '+info.active+' из '+info.count));

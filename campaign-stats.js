@@ -1,3 +1,8 @@
+const {state}=require('./fb-status');
+const metrics=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
+function validColumns(keys){
+  return Array.isArray(keys)&&keys.length===metrics.length&&metrics.every(k=>keys.includes(k));
+}
 const tb=require('./traffbraza');
 const timezone='Africa/Dar_es_Salaam';
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:timezone}).format(new Date());
@@ -38,6 +43,11 @@ function collectAccount(row,c){
     row.accounts.set(key,account);
   }
   account.count++;
+  if(state(c.accountStatus)==='banned'){
+    account.banned=true;
+    account.active=account.unknown=0;
+  }
+  if(account.banned)return;
   const status=(String(c.effectiveStatus||'').trim()||String(c.status||'').trim()).toUpperCase();
   if(status==='ACTIVE')account.active++;
   else if(!['PAUSED','ARCHIVED','DELETED','CAMPAIGN_PAUSED','ADSET_PAUSED','PENDING_REVIEW','DISAPPROVED','WITH_ISSUES','IN_PROCESS','PENDING_BILLING_INFO','INACTIVE'].includes(status))account.unknown++;
@@ -204,7 +214,22 @@ function teamBreakdown({rows,audit,loadedAt}){
   }
   return {rows:[...groups.values()],audit,loadedAt};
 }
+// Apply fresh account bans after scoping, never mutate the shared period cache.
+function applyBans(report,banned){
+  return {...report,rows:report.rows.map(row=>({...row,accounts:row.accounts.map(a=>
+    banned.has(a.id.replace(/^act_/i,''))?{...a,active:0,unknown:0,banned:true}:a
+  ).sort((a,b)=>b.active-a.active||b.count-a.count)}))};
+}
 function register(app,pool,monitor){
+  app.put('/api/campaign-stats/columns',async(req,res)=>{
+    const columns=req.body?.columns;
+    if(req.get('X-CRM-User')!==req.user.id)return res.sendStatus(403);
+    if(!validColumns(columns))return res.sendStatus(400);
+    try{
+      const saved=await pool.query('UPDATE users SET stats_columns=$1 WHERE id=$2 AND active',[columns,req.user.id]);
+      res.sendStatus(saved.rowCount===1?204:403);
+    }catch{res.sendStatus(500);}
+  });
   const users=async()=> (await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin' ORDER BY display_name")).rows;
   app.get('/api/campaign-stats/users',async(req,res)=>{
     if(req.user.role!=='admin')return res.sendStatus(403);
@@ -233,9 +258,15 @@ function register(app,pool,monitor){
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');
       if(req.query.refresh==='1')monitor?.trigger();
       const data=await report(info.teamId,from,to,req.query.refresh==='1',req.query.preview==='1');
-      const result=teamView?teamBreakdown(data):scope(data,req.user,await users());
-      res.set('Cache-Control','no-store').json({...result,stale:!!data.stale});
+      const [prefs,people,disabled]=await Promise.all([
+        pool.query('SELECT stats_columns FROM users WHERE id=$1',[req.user.id]),
+        teamView?null:users(),
+        teamView?null:pool.query("SELECT account_id FROM fb_account_monitor WHERE team_id=$1 AND data->>'kind'='banned'",[String(info.teamId)])
+      ]);
+      const columns=prefs.rows[0]?.stats_columns;
+      const result=teamView?teamBreakdown(data):applyBans(scope(data,req.user,people),new Set(disabled.rows.map(a=>a.account_id)));
+      res.set('Cache-Control','no-store').json({...result,columns:validColumns(columns)?columns:metrics,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};
+module.exports={applyBans,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};

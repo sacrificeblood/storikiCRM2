@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=29">
+<link rel="stylesheet" href="/workspace.css?v=30">
 <link rel="stylesheet" href="/account-monitor.css?v=4">
 
 <style>
@@ -1640,7 +1640,17 @@
       <form id="statForm"><label>Начало периода<input type="date" id="from" required></label><label>Конец периода<input type="date" id="to" required></label>
         <div class="periods"><button type="button" aria-pressed="true" data-days="1">Сегодня</button><button type="button" data-days="0">Вчера</button><button type="button" data-days="7">7 дней</button><button type="button" data-days="30">30 дней</button></div><button class="btn btn-fan">Обновить</button>
       </form>
-      <p id="statStatus" role="status"></p>
+      <div class="statTools">
+        <p id="statStatus" role="status"></p>
+        <span id="statSaved" role="status"></span>
+        <button type="button" id="statConfigure" aria-haspopup="dialog">Колонки</button>
+      </div>
+      <dialog id="statLayout" aria-labelledby="statLayoutTitle">
+        <strong id="statLayoutTitle">Порядок колонок</strong>
+        <p>Перетаскивай заголовки в таблице или меняй порядок стрелками здесь.</p>
+        <div id="statOrder"></div>
+        <div class="statButtons"><button type="button" id="statReset">По умолчанию</button><button type="button" id="statCancel">Отмена</button><button type="button" id="statApply">Применить</button></div>
+      </dialog>
       <div id="statData" hidden>
         <div class="statFilters"><label>Баер<select id="buyer"></select></label><label>Ассист<select id="assistant"></select></label><label>GEO<select id="geo"></select></label><label>Поиск<input id="query" type="search" placeholder="Крео, CBO или sub1"></label></div>
         <div id="statCards"></div>
@@ -1688,8 +1698,8 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=4"></script>
-<script src="campaign-stats.js?v=15"></script>
+<script src="account-monitor.js?v=5"></script>
+<script src="campaign-stats.js?v=16"></script>
 <script src="app.js?v=81"></script>
 <script src="storage-shim.js?v=29"></script>
 </body>

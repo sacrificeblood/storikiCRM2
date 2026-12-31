@@ -105,3 +105,7 @@ test('A stale or invalid change date never archives a new block or an unknown st
    assert.equal(visible(unknown,admin,[],start,start+90*hour)[0].archived,false);
  }
 });
+test('Disabled cabinets do not flag active campaigns as waiting for spend',()=>{
+ const rows=merge([],[{...account,status:'DISABLED'}],[campaign],day,start);
+ assert.equal(visible(rows,admin,[],start,start)[0].campaigns[0].delivery,'off');
+});

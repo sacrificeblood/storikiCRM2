@@ -727,3 +727,20 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #app #statsView.personalStats #statHead th:nth-child(2){padding-right:10px!important}
   #statsView .subName{letter-spacing:-.015em}
 }
+#statsView .statTools{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:10px 0}
+#statsView #statStatus{margin:0;flex:1 1 260px}
+#statsView #statSaved{font-size:12px;color:var(--ui-muted)}
+#app #statsView #statHead [draggable] button{cursor:grab;user-select:none}
+#app #statsView #statHead .dropLeft{box-shadow:inset 3px 0 var(--blue)}
+#app #statsView #statHead .dropRight{box-shadow:inset -3px 0 var(--blue)}
+#statsView #statLayout{margin:auto;padding:18px;width:min(390px,93vw);max-height:90dvh;box-sizing:border-box;border:1px solid var(--ui-border);border-radius:14px;background:var(--ui-panel);color:var(--ui-text)}
+#statsView #statLayout::backdrop{background:rgb(0 0 0 / .55)}
+#statsView #statLayout[open]{display:flex;flex-direction:column}
+#statsView #statOrder{overflow:auto;min-height:0;overscroll-behavior:contain}
+#statsView #statOrder>div,#statsView .statButtons{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--ui-border)}
+#statsView .statButtons{padding-top:14px;flex-wrap:wrap}
+#statsView #statOrder span,#statsView #statReset{margin-right:auto}
+#statsView :is(#statConfigure,#statLayout button){min-height:32px;padding:5px 10px}
+#statsView #statOrder button{width:36px;font-size:16px}
+#statsView #statLayout button:disabled{opacity:.3;cursor:default}
+#statsView #statApply{background:var(--ui-text);color:var(--ui-bg)}

@@ -164,3 +164,40 @@ test('Sub1 placements use effective status, deduplicate paid campaigns and remai
  assert.equal(rows.rows[0].spend,15);
  assert.equal('accounts' in teamBreakdown(rows).rows[0],false);
 });
+test('A banned cabinet disables only its campaigns, preserving spend and the cached report',()=>{
+ const {applyBans}=require('../campaign-stats');
+ const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
+ const cached=aggregate([],[ad,{...ad,campaignId:'2',status:'UNKNOWN'},{...ad,adAccountId:'302'}]);
+ const result=applyBans(cached,new Set(['301']));
+ assert.equal(result.rows[0].spend,21);
+ assert.equal(result.rows[0].count,3);
+ assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,0]]);
+ assert.equal(cached.rows[0].accounts[0].active,1);
+ assert.equal(applyBans(cached,new Set()).rows[0].accounts[0].unknown,1);
+ for(const accountStatus of ['DISABLED','BANNED','AD_ACCOUNT_STATUS_DISABLED',2]){
+   const r=aggregate([],[ad,{...ad,campaignId:'2',accountStatus},{...ad,campaignId:'3'}]);
+   assert.equal(r.rows[0].accounts[0].active,0);
+   assert.equal(r.rows[0].accounts[0].banned,true);
+   assert.equal(r.rows[0].spend,21);
+ }
+});
+test('Metric order is saved for the logged in user only, with a complete permutation',async()=>{
+ const {register}=require('../campaign-stats');
+ const columns='roi spend revenue profit deposits cpd installs cpi epc ctr cpc regs cpr'.split(' ');
+ let save,code;
+ const db=new Map();
+ const pool={query:async(sql,[order,user])=>{assert.match(sql,/WHERE id=\$2/);db.set(user,order);return {rowCount:1};}};
+ register({get(){},put(path,fn){if(path.endsWith('/columns'))save=fn;}},pool);
+ const put=async(user,columns,actor=user)=>{
+   await save({user:{id:user},get:()=>actor,body:{columns,id:'other'}},{sendStatus:n=>{code=n;}});
+   return code;
+ };
+ assert.equal(await put('a',columns),204);
+ assert.equal(await put('b',columns.slice().reverse()),204);
+ assert.equal(await put('a',columns,'b'),403);
+ assert.equal(await put('a',columns.slice(1)),400);
+ assert.equal(await put('b',columns.map(k=>k==='roi'?'cpi':k)),400);
+ assert.equal(db.size,2);
+ assert.equal(db.get('a')[0],'roi');
+ assert.equal(db.get('b')[0],'cpr');
+});
