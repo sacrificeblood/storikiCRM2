@@ -48,3 +48,11 @@ test('Team totals combine creatives without publishing sub1',()=>{
  assert.equal(result.rows[0].count,2);
  assert.equal('sub1' in result.rows[0],false);
 });
+test('Team breakdown retains creative names and splits GEO without sales',()=>{
+ const {teamBreakdown}=require('../campaign-stats');
+ const {rows}=teamBreakdown(aggregate([{groups:[{value:name}],metrics:{sales:{today:9},depts:{today:2}}}],
+ [name,name.replace('my_story','second'),name.replace('NL','DE').replace('_nl_', '_de_')].map(name=>({name,spend:5}))));
+ assert.deepEqual(rows.map(r=>[r.creative,r.geo]),[['my_story','NL'],['second','NL'],['my_story','DE']]);
+ assert.equal(rows[0].deposits,2);
+ assert.equal('sales' in rows[0],false);
+});
