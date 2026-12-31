@@ -92,3 +92,15 @@ test('Page totals are not added twice and duplicate campaigns produce a visible 
  assert.equal(data.audit.source,101);
  assert.equal(data.audit.included,100);
 });
+test('Fractions of cents aggregate before rounding, also for unassigned campaigns',()=>{
+ const data=aggregate([],[{name,spend:1.005},{name,spend:1.005},{name:'legacy',spend:0.004},{name:'other',spend:0.004}],2.018);
+ assert.equal(data.rows[0].spend,2.01);
+ assert.deepEqual(data.audit,{source:2.02,included:2.02,unassigned:0.01});
+});
+test('Duplicated calendar suffix joins original tracker sub1 and preserves the buyer',()=>{
+ const id='GCCML_CBO7057_gavnochust_gccml_Puzhuk_2026-12-21';
+ const {rows,audit}=aggregate([{groups:[{value:id}],metrics:{sales:{today:2}}}],[{name:id+'-12-21',spend:18.21}]);
+ assert.equal(rows[0].buyer,'puzhuk');
+ assert.equal(rows[0].deposits,2);
+ assert.equal(audit.unassigned,0);
+});

@@ -82,7 +82,7 @@ function draw(){
   keys.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
   for(const r of [total,...visible]){
     const tr=el('tr','',r.level||''),first=el('td','');
-    if(r===total)first.textContent=team?'Итого по выборке':'Итого · '+list.length+' sub1';
+    if(r===total)first.textContent=team?'Итого по выборке':'Итого · '+list.length+' строк';
     else if(!team){
       first.textContent=r.sub1;
       first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · ')));
@@ -123,6 +123,7 @@ function showAudit(data){
   const lines=panel.querySelector('div');
   lines.replaceChildren(el('p','По строкам CRM '+money(audit.included)+'. Кампании без привязки включены в общий расход.'));
   if(!team)for(const r of data.rows.filter(r=>r.buyer==='Без привязки'))lines.append(el('p',money(r.spend)+' · '+r.sub1));
+  panel.open=!!gap;
 }
 async function load(refresh=false){
   const seq=++request,from=$('from').value,to=$('to').value;
@@ -132,6 +133,10 @@ async function load(refresh=false){
     const data=await res.json().catch(()=>({}));
     if(seq!==request)return;
     if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
+    if(from!==$('from').value||to!==$('to').value){
+      $('statStatus').textContent='Период изменён. Нажми «Обновить», чтобы загрузить данные.';
+      return;
+    }
     rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.creative,r.geo].join(' · '):r.sub1}));
     showAudit(data);filters();draw();$('statData').hidden=false;
     $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');

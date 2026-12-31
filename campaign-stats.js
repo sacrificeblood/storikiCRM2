@@ -18,7 +18,7 @@ function facebook(team,from,to,pageNumber,pageSize){
   return request(team,'metricflow/ads-manager/campaigns/list',{dateFrom:from,dateTo:to,onlyWithSpend:true,pagination:{pageNumber,pageSize}});
 }
 function parse(value){
-  const text=String(value||'');
+  const text=String(value||'').replace(/(_\d{4})(-\d\d-\d\d)\2(?![\d-])/g,'$1$2');
   // Prefer the repeated GEO for legacy names with underscores in the creative.
   const m=text.match(/(?:^|[^a-z0-9])(([a-z0-9]{2,12})_CBO\d+_(.+?)_\2_([^_\s]+)(?:_([^_\s]+))?_\d{4}(?:-\d\d-\d\d)?)(?![\d-])/i)
     ||text.match(/(?:^|[^a-z0-9])(([a-z0-9]{2,12})_CBO\d+_(.+?)_[a-z]{2}_([^_\s]+)(?:_([^_\s]+))?_\d{4}(?:-\d\d-\d\d)?)(?![\d-])/i);
@@ -26,7 +26,8 @@ function parse(value){
   const [,sub1,geo,creative,buyer,assistant='']=m;
   return {sub1,creative,geo:geo.toUpperCase(),buyer:buyer.toLowerCase(),assistant:assistant.toLowerCase()};
 }
-const cents=value=>Math.round(Number(value)*100);
+// Keep the source precision through the grouping steps. Round only the audit totals.
+const displayAmount=value=>Number(value.toLocaleString("en-US",{useGrouping:false,maximumFractionDigits:2}));
 const unassigned='Без привязки';
 function aggregate(events,campaigns,sourceSpend=null){
   const rows=new Map(),seen=new Set();
@@ -62,12 +63,12 @@ function aggregate(events,campaigns,sourceSpend=null){
     const clicks=c.clicks!=null?Number(c.clicks):c.cpc>0?Math.round(c.spend/c.cpc):0;
     row.fbClicks+=clicks;
     row.impressions+=c.impressions!=null?Number(c.impressions):c.ctr>0?Math.round(100*clicks/c.ctr):0;
-    row.spend=(cents(row.spend)+cents(c.spend))/100;row.count++;
+    row.spend+=Number(c.spend);row.count++;
   }
   const paid=[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend);
-  const total=items=>items.reduce((sum,r)=>sum+cents(r.spend),0)/100;
+  const total=items=>displayAmount(items.reduce((sum,r)=>sum+r.spend,0));
   return {rows:paid,unmatchedFB,unmatchedTracker,audit:{
-    source:sourceSpend, included:total(paid), unassigned:total(paid.filter(r=>r.buyer===unassigned))
+    source:sourceSpend==null?null:displayAmount(sourceSpend), included:total(paid), unassigned:total(paid.filter(r=>r.buyer===unassigned))
   }};
 }
 async function pages(fn,team,from,to){
@@ -84,7 +85,7 @@ async function pages(fn,team,from,to){
   const known=Number.isFinite(first.count)&&first.count>0;
   const last=known?Math.ceil(first.count/size):200;
   if(last>200)throw Error('Неполный ответ. Сократи период.');
-  const batch=isFB&&known?3:1;
+  const batch=known?(isFB?3:2):1;
   for(let page=2;page<=last;page+=batch){
     if(!known&&list.length<(page-1)*size)break;
     const results=await Promise.all(Array.from({length:Math.min(batch,last-page+1)},(_,i)=>fetchPage(page+i)));
