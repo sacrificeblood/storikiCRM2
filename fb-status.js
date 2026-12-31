@@ -31,4 +31,7 @@ function delivery(c,at){
   if(c.spend===0||at-c.since>=stallAfter)return 'idle';
   return c.growth?'growing':'observing';
 }
-module.exports={delivery,normalized,issue,state,effectiveKind,lastActivity};
+function campaignLive(kind,c,day){
+  return kind==='active'&&c.day===day&&c.status==='ACTIVE'&&c.spend>0&&!c.issue&&c.ads?.active!==0;
+}
+module.exports={campaignLive,delivery,normalized,issue,state,effectiveKind,lastActivity};

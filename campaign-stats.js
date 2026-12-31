@@ -1,11 +1,12 @@
-const {state,effectiveKind}=require('./fb-status');
+const {state,effectiveKind,campaignLive}=require('./fb-status');
 const metrics=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
 function validColumns(keys){
   return Array.isArray(keys)&&keys.length===metrics.length&&metrics.every(k=>keys.includes(k));
 }
 const tb=require('./traffbraza');
 const timezone='Africa/Dar_es_Salaam';
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:timezone}).format(new Date());
+const dayFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone});
+const today=(now=Date.now())=>dayFormat.format(now);
 async function request(team,path,body){
   const r=await fetch('https://api-external.prod.4tm.im/'+path,{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
@@ -221,14 +222,14 @@ function teamBreakdown({rows,audit,loadedAt}){
 // Apply current account status after scoping, never mutate the period cache.
 const accountKey=id=>String(id||'').trim().replace(/^act_/i,'');
 function applyAccountStatus(report,accounts,now=Date.now()){
-  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone}).format(now);
+  const day=today(now);
   const status=new Map();
   for(const account of accounts){
     const kind=effectiveKind(account,now);
     const live=new Set();
     if(kind==='active')for(const c of account.campaigns||[]){
       // A flat spend graph is a warning. It does not imply a pause.
-      if(c.day===day&&c.status==='ACTIVE'&&c.spend>0&&!c.issue&&c.ads?.active!==0)live.add(String(c.id));
+      if(campaignLive(kind,c,day))live.add(String(c.id));
     }
     status.set(accountKey(account.account_id),{kind,live});
   }

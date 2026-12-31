@@ -1,8 +1,8 @@
 const stats=require('./campaign-stats');
 const {inventory,spendHistory,resolveOwner,accountActivity}=require('./account-inventory');
 const tb=require('./traffbraza');
-const minute=60000,interval=5*minute,archiveAfter=72*60*minute;
-const {normalized,issue,state,effectiveKind,delivery}=require('./fb-status');
+const minute=60000,interval=5*minute;
+const {normalized,issue,state,effectiveKind,delivery,campaignLive}=require('./fb-status');
 const accountId=v=>String(v||'').replace(/^act_/i,'');
 const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
 function observe(c,prev,day,now){
@@ -55,8 +55,10 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
     // account creation date. Repeated polls must not restart the clock.
     const monitoredSince=old?.monitoredSince||now;
     const missingSince=a||group?null:old?.missingSince||now;
+    // Only a successful inventory can remove a cached profile binding.
+    const profile=directory?binding?.profile||null:old?.profile;
     if(!a&&!sample){
-      if(old)result.push({...old,monitoredSince,missingSince,missing:true});
+      if(old)result.push({...old,profile,monitoredSince,missingSince,missing:true});
       continue;
     }
     const raw=a?.status||sample?.accountStatus||old?.status||'';
@@ -70,7 +72,6 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
     const reported=Math.max(Number(a?.totalSpend)||0,rows.reduce((sum,c)=>sum+c.spend,0));
     const seenSpend=reported>0&&(old?.spendDay!==day||reported>old?.reportedSpend);
     const recentSpend=Math.max(old?.recentSpend||0,reassigned?0:history.get(id)||0,seenSpend?now:0)||null;
-    const profile=binding?binding.profile:old?.profile;
     const first=timestamp(a?.firstSeenAt);
     const added=Math.max(first||old?.added||profile?.issuedAt||now,profile?.issuedAt||0,reassigned?now:0,old?.reassignedAt||0);
     result.push({id,ownerId:binding?.ownerId||String(a?.ownerUserId||sample?.ownerUserId||old?.ownerId||''),
@@ -88,9 +89,9 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
 function present(a,allowed,at,now){
   const {inactive,activityAt}=accountActivity(a,now);
   const kind=effectiveKind(a,now);
-  const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
-  const banned=kind==='banned';
-  const archived=banned?!!a.bannedAt&&now-a.bannedAt>=archiveAfter:inactive;
+  const day=stats.today(now);
+  const campaigns=allowed.map(c=>({...c,live:campaignLive(kind,c,day),delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
+  const archived=!a.profile?.id;
   const active=!inactive&&!a.missing&&['active','unknown'].includes(a.kind);
   return {id:a.id,name:a.name,kind,status:a.status,added:a.added,observed:a.observed,estimated:a.estimated,
     lastBan:a.lastBan,banSource:a.banSource,bannedAt:a.bannedAt,synced:a.synced,missing:a.missing,
@@ -267,7 +268,7 @@ function canvasRows(data,actor,users,canvas,now){
     result.push({id:'profile:'+profile.id,profileOnly:true,name:profile.name,
       user:{id:member.id,name:member.display_name,role:member.role},
       profile:{id:profile.id,name:profile.name,expired:profile.expired},added,observed:!profile.issuedAt,
-      active:!inactive,archived:inactive,
+      active:!inactive,inactive,archived:false,
       kind:profile.expired?'gone':'active',campaigns:[]});
   }
   return result;

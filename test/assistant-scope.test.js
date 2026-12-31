@@ -30,3 +30,42 @@ test('Assistant defaults to an explicitly granted canvas and cannot select anoth
     assert.equal(result,canvas==='other'?403:'personal');
   }
 });
+
+const texts=require('../creative-texts');
+function textRequest({actor='seva',buyer='minon',canvas='main',scope='private:minon',version}={}){
+  const headers={'X-Text-Scope':scope,'X-Text-Version':version};
+  return {user:{id:actor,role:actor==='minon'?'buyer':'assistant'},assignedBuyer:buyer,canvasId:canvas,
+    method:'PUT',params:{id:'record'},get:key=>headers[key]};
+}
+test('Shared text scope follows a verified canvas and rejects a reassigned buyer or missing access',()=>{
+  assert.equal(texts.writableScope(textRequest()),'private:minon');
+  assert.equal(texts.writableScope(textRequest({actor:'minon'})),'private:minon');
+  assert.equal(texts.writableScope(textRequest({buyer:'deo'})),null);
+  assert.equal(texts.writableScope(textRequest({canvas:'unassigned:seva'})),null);
+  assert.equal(texts.writableScope(textRequest({scope:'private:seva'})),null);
+  assert.equal(texts.writableScope(textRequest({scope:'private:seva',version:'1'})),'private:seva');
+  assert.equal(texts.writableScope(textRequest({scope:'private:other',version:'1'})),null);
+});
+test('Text creation uses authenticated author, buyer storage ID and original author after edits',async()=>{
+  const req=textRequest(),data={id:'record',title:'File',variations:[],authorId:'minon'};
+  const row={author:'seva',owner_id:'seva',role:'assistant',workspace_id:'private:minon',version:'1'};
+  const logs=[];
+  const res={json:body=>body,status:code=>({json:()=>code})};
+  const pool={query:async(sql,args)=>{
+    assert.equal(args[0],'private:minon:creativeTextDoc:record');
+    assert.equal(args[3],args[4]?'minon':'seva');
+    assert.doesNotMatch(sql,/DO UPDATE SET owner_id/);
+    return {rows:[row],rowCount:1};
+  }};
+  const log=(...args)=>logs.push(args);
+  const first=await texts.write(pool,req,res,data,log);
+  assert.equal(first.text.author,'Джимми (seva)');
+  const next=await texts.write(pool,textRequest({actor:'minon',version:'1'}),res,data,log);
+  assert.equal(next.text.author,first.text.author);
+  assert.equal(texts.metadata(req,{...row,owner_id:'minon'}).canDelete,false);
+  assert.equal(logs[0][0].id,'seva');
+  assert.match(logs[0][1],/File/);
+  assert.equal(logs[0][2],'private:minon');
+  assert.equal(await texts.write({query:async()=>({rowCount:0})},req,res,data,log),409);
+  assert.equal(logs.length,2);
+});

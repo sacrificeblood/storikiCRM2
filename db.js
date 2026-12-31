@@ -202,6 +202,7 @@ async function initSchema(){
     ON CONFLICT (id) DO NOTHING
   `);
   await require('./transfer-stork').migrate(pool);
+  await require('./creative-texts').correctJimmy(pool);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_sessions (
       token_hash TEXT PRIMARY KEY,

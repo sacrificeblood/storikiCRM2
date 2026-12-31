@@ -6,6 +6,8 @@ const { pool, initSchema } = require('./db');
 const prepareLinkTarget=require('./link-target');
 const traffbraza=require('./traffbraza');
 
+const texts=require('./creative-texts');
+const textAuthor=texts.author;
 const visuals=require('./visual-storage');
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -770,10 +772,19 @@ app.delete('/api/shortener/links/:id',async(req,res)=>{const r=await pool.query(
 
 app.get('/api/entities', async (req, res) => {
   try{
-    const result = await pool.query(`SELECT id,type,data,updated_at FROM entities
-      WHERE (workspace_id=$1 AND type NOT IN ('linkBuilder','creativeTextDoc'))
-         OR (workspace_id=$2 AND type='creativeTextDoc') OR (workspace_id=$3 AND type='linkBuilder')`,
-      [workspaceFor(req),privateWorkspaceFor(req),linkWorkspace(req)]);
+    const textScope=texts.scope(req);
+    const result = await pool.query(`
+      SELECT e.id,e.type,e.data,e.updated_at,e.workspace_id,extract(epoch from e.updated_at)::text AS version,
+             a.owner_id,u.display_name AS author,u.role
+      FROM entities e LEFT JOIN creative_text_archive a ON e.type='creativeTextDoc' AND a.id=e.id
+      LEFT JOIN users u ON u.id=a.owner_id
+      WHERE (e.workspace_id=$1 AND e.type NOT IN ('linkBuilder','creativeTextDoc'))
+         OR (e.workspace_id IN ($2,$4) AND e.type='creativeTextDoc') OR (e.workspace_id=$3 AND e.type='linkBuilder')`,
+      [workspaceFor(req),privateWorkspaceFor(req),linkWorkspace(req),textScope]);
+    const entities=result.rows.filter(row=>hasEditAccess(req.user,row.type)).map(row=>({
+      id:row.id,type:row.type,data:row.data,updated_at:row.updated_at,
+      ...(row.type==='creativeTextDoc'&&{text:texts.metadata(req,row)})
+    }));
     let assistantFiles=[];
     if(['buyer','admin'].includes(req.user.role)){
       const team=await pool.query(`
@@ -786,7 +797,7 @@ app.get('/api/entities', async (req, res) => {
         [workspaceFor(req),req.user.id,req.user.role]);
       assistantFiles=team.rows.map(file=>({...file,author:textAuthor(file.author,'assistant')}));
     }
-    res.json({ assistantFiles, linkScope:linkWorkspace(req), entities: result.rows.filter(row=>hasEditAccess(req.user,row.type)) });
+    res.json({assistantFiles,linkScope:linkWorkspace(req),textScope,entities});
   }catch(e){
     console.error(e);
     res.status(500).json({ error: 'DB error: ' + e.message });
@@ -795,21 +806,17 @@ app.get('/api/entities', async (req, res) => {
 
 app.get('/api/creative-text-archive', requireRole('admin'), async (req,res)=>{
   try{
-    const result=await pool.query(`SELECT a.data,a.created_at,a.deleted_at,u.display_name AS author,u.email
+    const result=await pool.query(`SELECT a.data,a.created_at,a.deleted_at,u.display_name AS author,u.email,u.role
       FROM creative_text_archive a LEFT JOIN users u ON a.owner_id=u.id
       ORDER BY a.created_at DESC`);
     res.json({documents:result.rows.map(row=>({
       title:row.data?.title||'Без названия',
       createdAt:row.data?.createdAt||row.created_at,
       variations:row.data?.variations||[],
-      author:row.author,email:row.email,deletedAt:row.deleted_at
+      author:textAuthor(row.author,row.role),email:row.email,deletedAt:row.deleted_at
     }))});
   }catch(error){console.error('creative text archive failed',error);res.status(500).json({error:'Не удалось загрузить архив текстов'});}
 });
-
-function textAuthor(name,role){
-  return role==='assistant'&&name?.trim().toLowerCase()==='stork'?'Лансер Сторк (stork)':name;
-}
 
 // The team library exposes document text only. Personal presets and links stay in their owner's workspace.
 app.get('/api/creative-text-library', async (req,res)=>{
@@ -871,6 +878,10 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     let data = normalizeEntityPayload(req.body);
     if(typeof data !== 'object' || data === null) return res.status(400).json({ error: 'body must be a JSON object' });
 
+    if(type==='creativeTextDoc'){
+      if(!hasEditAccess(req.user,type))return res.sendStatus(403);
+      return await texts.write(pool,req,res,data,logActivity);
+    }
     const workspaceId=entityWorkspaceFor(req,type);
     if(type==='linkBuilder'&&!workspaceId)return res.sendStatus(403);
     // Some installations still have rows from an early migration where the
@@ -960,21 +971,11 @@ app.put('/api/entities/:type/:id', async (req, res) => {
     }
 
     const storageId=existing?.id || physicalId;
-    if(type==='creativeTextDoc'&&!existing){
-      const moved=await pool.query("SELECT 1 FROM app_migrations WHERE key='transferred:'||$1",[storageId]);
-      if(moved.rowCount)return res.status(409).json({error:'Файл перенесён другому автору. Обнови страницу.'});
-    }
     await pool.query(
       `INSERT INTO entities (id, type, data, workspace_id, updated_at) VALUES ($1,$2,$3,$4, now())
        ON CONFLICT (id) DO UPDATE SET type=$2, data=$3, workspace_id=$4, updated_at=now()`,
       [storageId, type, JSON.stringify(data), workspaceId]
     );
-    if(type==='creativeTextDoc')await pool.query(`
-      INSERT INTO creative_text_archive (id,owner_id,data,updated_at)
-      VALUES ($1,$2,$3,now())
-      ON CONFLICT (id) DO UPDATE SET data=$3,updated_at=now(),deleted_at=NULL`,
-      [storageId,req.user.id,JSON.stringify(data)]);
-
     if(notifyMsg) await sendTaskTelegramOnce(id, notifyEventKey, notifyMsg);
     logActivity(req.user, `${existing ? 'Изменил' : 'Создал'}: ${type}`, workspaceId);
     res.json({ ok: true });
@@ -991,6 +992,10 @@ function escapeHtmlTg(s){
 app.delete('/api/entities/:type/:id', async (req, res) => {
   try{
     const { type, id } = req.params;
+    if(type==='creativeTextDoc'){
+      if(!hasEditAccess(req.user,type))return res.sendStatus(403);
+      return await texts.write(pool,req,res,null,logActivity);
+    }
     const workspaceId=entityWorkspaceFor(req,type);
     if(type==='linkBuilder'&&!workspaceId)return res.sendStatus(403);
     const physicalId=entityIdFor(req,type,id);
@@ -1009,7 +1014,6 @@ app.delete('/api/entities/:type/:id', async (req, res) => {
         notifyMsg = `🗑️ <b>Задача удалена:</b> ${escapeHtmlTg((existing.rows[0].data||{}).title || id)}`;
       }
     }
-    if(type==='creativeTextDoc')await pool.query('UPDATE creative_text_archive SET deleted_at=now() WHERE id=$1 AND owner_id=$2',[found.rows[0].id,req.user.id]);
     await pool.query('DELETE FROM entities WHERE id=$1 AND workspace_id=$2', [found.rows[0].id,workspaceId]);
     if(notifyMsg) await sendTaskTelegramOnce(id, 'deleted', notifyMsg);
     logActivity(req.user, `Удалил: ${type}`, workspaceId);
@@ -1163,7 +1167,7 @@ app.get('/api/activity', async (req, res) => {
       : await pool.query(`SELECT user_email, action, created_at FROM activity_log
           WHERE EXISTS (
             SELECT 1 FROM users u WHERE u.email=activity_log.user_email AND u.role='assistant'
-              AND ((u.workspace_id=$1 AND activity_log.workspace_id='private:'||u.id)
+              AND ((u.workspace_id=$1 AND activity_log.workspace_id IN ('private:'||u.id,'private:'||$1))
                 OR activity_log.workspace_id IN (SELECT id FROM crm_canvases WHERE owner_id=$1))
           ) ORDER BY created_at DESC LIMIT 100`,[req.user.id]);
     res.json({ entries: result.rows });

@@ -5576,9 +5576,10 @@
     docTitle.disabled=!doc;
     const share=document.getElementById('shareText');
     share.hidden=!doc||!['buyer','assistant'].includes(window.currentUser?.role);
-    share.onclick=()=>window.copyTextLink(share,'private:'+window.currentUser.id+':creativeTextDoc:'+doc.id);
+    share.onclick=()=>window.copyTextLink(share,window.textShareId(doc.id));
     document.getElementById('showVisuals').textContent='Визуалы · '+(doc?.visuals?.length||0);
-    document.getElementById('deleteCreativeTextDocBtn').disabled=!doc;
+    document.getElementById('deleteCreativeTextDocBtn').disabled=!doc||!window.textInfo(doc.id).canDelete;
+    document.getElementById('documentAuthor').textContent=doc?'Автор · '+(window.textInfo(doc.id).author||'—'):'';
     document.getElementById('addCreativeTextVariationBtn').disabled=!doc;
     document.getElementById('addCreativeTextChildBtn').disabled=!variation||isDefaultText(variation);
     document.getElementById('creativeTextLibrary').style.display=creativeTextMode==='library'?'block':'none';
@@ -5668,7 +5669,7 @@
     const query=fileQuery.value.trim().toLowerCase();
     const filtered=docs.filter(doc=>
       (!fileDate.value||textDocDateKey(doc.createdAt)===fileDate.value)&&
-      (!query||String(doc.title).toLowerCase().includes(query)||(doc.variations||[]).some(v=>String(v.title).toLowerCase().includes(query))));
+      (!query||String(window.textInfo(doc.id).author||'').toLowerCase().includes(query)||String(doc.title).toLowerCase().includes(query)||(doc.variations||[]).some(v=>String(v.title).toLowerCase().includes(query))));
     filtered.sort((a,b)=>fileOrder.value==='title'
       ?String(a.title).localeCompare(String(b.title),'ru',{numeric:true})
       :(fileOrder.value==='old'?1:-1)*(Number(a.createdAt||0)-Number(b.createdAt||0)));
@@ -5679,7 +5680,7 @@
       const id=escapeHtmlAttr(doc.id);
       const preview=titles.slice(0,3).map(t=>'<span>'+escapeHtml(t)+'</span>').join('');
       return `<tr data-file="${id}">
-        <td><button class="record-link" data-text-doc-id="${id}" type="button">${window.crmIcon('file')}${escapeHtml(doc.title||'Без названия')}</button></td>
+        <td><button class="record-link" data-text-doc-id="${id}" type="button">${window.crmIcon('file')}${escapeHtml(doc.title||'Без названия')}</button><small>${escapeHtml(window.textInfo(doc.id).author||'—')}</small></td>
         <td><div class="variant-preview" title="${escapeHtmlAttr(titles.join(', '))}"><b>${titles.length}</b>${preview}${titles.length>3?'+'+(titles.length-3):''}</div></td>
         <td>${textDocDateLabel(doc.createdAt)}</td>
         <td>${canShare?`<button class="copy-file" type="button" title="Скопировать ссылку" aria-label="Скопировать ссылку на ${escapeHtmlAttr(doc.title||'файл')}">${window.crmIcon('link')}</button>`:''}</td></tr>`;
@@ -5719,7 +5720,7 @@
     const row=event.target.closest('[data-file]');
     if(!row)return;
     const copy=event.target.closest('.copy-file');
-    if(copy)return window.copyTextLink(copy,'private:'+window.currentUser.id+':creativeTextDoc:'+row.dataset.file);
+    if(copy)return window.copyTextLink(copy,window.textShareId(row.dataset.file));
     activeTextDocId=row.dataset.file;
     activeTextVariationId=null;
     creativeTextMode='editor';

@@ -6,14 +6,15 @@ const day='2026-12-31';
 const account={accountId:'1',account:'test',status:'ACTIVE',firstSeenAt:'2026-12-30T10:00:00Z'};
 const campaign={campaignId:'1',adAccountId:'act_1',name:'BR_CBO2938_car_br_deo_2026-12-27',spend:0,effectiveStatus:'ACTIVE'};
 const admin={role:'admin'};
-test('Ban timestamp survives sync, auto archives at 72h, unarchives and restarts on a new ban',()=>{
+const linked={byId:new Map([['1',{profile:{id:'linked'}}]])};
+test('Ban timestamp survives sync, does not archive linked accounts and restarts on a new ban',()=>{
  const disabled={...account,status:'2'};
- let rows=merge([],[disabled],[campaign],day,start);
+ let rows=merge([],[disabled],[campaign],day,start,linked);
  rows=merge(rows,[disabled],[campaign],day,start+hour);
  assert.equal(rows[0].added,Date.parse(account.firstSeenAt));
  assert.equal(rows[0].bannedAt,start);
  assert.equal(visible(rows,admin,[],start,start+71*hour)[0].archived,false);
- assert.equal(visible(rows,admin,[],start,start+72*hour)[0].archived,true);
+ assert.equal(visible(rows,admin,[],start,start+720*hour)[0].archived,false);
  rows=merge(rows,[account],[campaign],day,start+73*hour);
  assert.equal(rows[0].lastBan,start);
  assert.equal(rows[0].bannedAt,null);
@@ -91,15 +92,15 @@ test('Old imports use labelled account change estimate once, including pre-upgra
    rows=merge(rows,[{...disabled,changedAt:new Date(start).toISOString()}],[campaign],day,start+2*hour);
    assert.equal(rows[0].bannedAt,Date.parse(disabled.changedAt));
    rows=merge(rows,[account],[campaign],day,start+3*hour);
-   assert.equal(visible(rows,admin,[],start,start+3*hour)[0].archived,false);
+   assert.equal(visible(rows,admin,[],start,start+3*hour)[0].archived,true);
    rows=merge(rows,[disabled],[campaign],day,start+4*hour);
    assert.equal(rows[0].bannedAt,start+4*hour);
    assert.equal(rows[0].banSource,'observed');
  }
 });
-test('A stale or invalid change date never archives a new block or an unknown status',()=>{
+test('A stale or invalid change date does not archive a linked cabinet',()=>{
  for(const changedAt of [null,'bad','2026-01-01T00:00:00Z','2027-01-01T00:00:00Z']){
-   const rows=merge([],[{...account,status:'2',changedAt}],[campaign],day,start);
+   const rows=merge([],[{...account,status:'2',changedAt}],[campaign],day,start,linked);
    assert.equal(rows[0].bannedAt,start);
    const unknown=merge(rows,[{...account,status:'UNKNOWN'}],[campaign],day,start+90*hour);
    assert.equal(visible(unknown,admin,[],start,start+90*hour)[0].archived,false);
@@ -125,7 +126,7 @@ test('One spending campaign keeps a mixed cabinet live, even with diagnostics or
  assert.equal(group([error]),'error');
  assert.equal(group([paid],{kind:'banned'}),'ban');
  assert.equal(group([paid],{archived:true,kind:'banned'}),'archive');
- assert.equal(group([paid],{archived:true,kind:'stale'}),'staleArchive');
+ assert.equal(group([paid],{archived:true,kind:'stale'}),'archive');
  assert.equal(group([paid],{kind:'stale'}),'stale');
  assert.equal(group([paid],{missing:true}),'other');
  assert.ok(ctx.priority({kind:'active'},zero)>ctx.priority({kind:'active'},paid));
@@ -134,7 +135,7 @@ test('Stale ACTIVE is not a ban or an idle campaign and recovers with fresh Face
  const stale={...account,lastSyncedAt:new Date(start-24*hour).toISOString()};
  const fresh={...account,lastSyncedAt:new Date(start).toISOString()};
  const read=rows=>visible(rows,admin,[],start,start)[0];
- const rows=merge([],[stale],[campaign],day,start);
+ const rows=merge([],[stale],[campaign],day,start,linked);
  assert.equal(read(rows).kind,'stale');
  assert.equal(read(rows).archived,false);
  assert.equal(read(rows).bannedAt,null);
@@ -163,31 +164,31 @@ test('Polling a frozen total does not renew freshness, observed spend does, incl
 test('A new cabinet needs no campaign for five days. Sync alone never extends that period',()=>{
  const fresh={...account,firstSeenAt:new Date(start).toISOString(),lastSyncedAt:new Date(start).toISOString()};
  const read=(rows,t)=>visible(rows,admin,[],t,t)[0];
- let rows=merge([],[fresh],[],day,start);
+ let rows=merge([],[fresh],[],day,start,linked);
  assert.equal(read(rows,start).active,true);
  assert.deepEqual(read(rows,start).campaigns,[]);
  const boundary=start+120*hour;
  rows=merge(rows,[{...fresh,lastSyncedAt:new Date(boundary).toISOString()}],[],'2027-01-05',boundary);
  assert.equal(read(rows,boundary).active,true);
  assert.equal(read(rows,boundary).archived,false);
- assert.equal(read(rows,boundary+1).archived,true);
+ assert.equal(read(rows,boundary+1).archived,false);
  assert.equal(read(rows,boundary+1).active,false);
  const later=boundary+hour;
  rows=merge(rows,[fresh],[{...campaign,spend:2}],'2027-01-05',later);
  assert.equal(read(rows,later).active,true);
  assert.equal(read(rows,later).archived,false);
  rows=merge(rows,[fresh],[{...campaign,spend:2}],'2027-01-05',later+hour);
- assert.equal(read(rows,later+120*hour+1).archived,true);
+ assert.equal(read(rows,later+120*hour+1).archived,false);
 });
-test('Missing issue date uses first observation and repeated snapshots do not postpone archiving',()=>{
+test('Missing issue date uses first observation and repeated snapshots do not postpone inactivity',()=>{
  const unknown={...account,firstSeenAt:undefined};
  let rows=merge([],[unknown],[campaign],day,start);
  rows=merge(rows,[unknown],[campaign],day,start+70*hour);
  const check=h=>visible(rows,admin,[],start,start+h*hour)[0];
- assert.equal(check(120).archived,false);
- assert.equal(check(121).archived,true);
+ assert.equal(check(120).inactive,false);
+ assert.equal(check(121).inactive,true);
  rows=merge(rows,[],[],day,start+123*hour);
- assert.equal(check(123).archived,true);
+ assert.equal(check(123).inactive,true);
 });
 test('Ad rejection and WITH_ISSUES take precedence over zero spend before opening the cabinet',async()=>{
  const {loadActiveAds}=require('../account-monitor');
@@ -198,7 +199,7 @@ test('Ad rejection and WITH_ISSUES take precedence over zero spend before openin
  const campaigns=['1','2','3','4','5'].map(campaignId=>({...campaign,campaignId}));
  campaigns[4].effectiveStatus='PAUSED';
  const rows=merge([],[active,{...active,accountId:'2',status:'DISABLED'}],
-  [...campaigns,{...campaign,adAccountId:'2',campaignId:'6'}],day,start);
+  [...campaigns,{...campaign,adAccountId:'2',campaignId:'6'}],day,start,linked);
  await loadActiveAds(rows,'team',day,start,async(team,path,field,date,filters)=>{
    assert.deepEqual(filters.campaignIds,['1','2','3','4']);
    return ['WITH_ISSUES','DISAPPROVED','PENDING_REVIEW','ACTIVE'].map((effectiveStatus,i)=>({
@@ -325,4 +326,31 @@ test('A token warning is independent of five-day activity and explicit bans stil
  assert.equal(snapshot('ACTIVE').profile.expired,true);
  assert.equal(snapshot('ACTIVE').active,true);
  assert.equal(snapshot('DISABLED').active,false);
+});
+
+test('Archive follows profile loss and reconnection, including missing advertisers and partial sync',()=>{
+ const blocked={...account,status:'DISABLED'};
+ const read=rows=>visible(rows,admin,[],start,start+200*hour)[0];
+ const detached={byId:new Map()};
+ let rows=merge([],[blocked],[campaign],day,start,linked);
+ assert.equal(read(rows).archived,false);
+ assert.equal(read(merge(rows,[],[],day,start+hour)).archived,false);
+ assert.equal(read(merge(rows,[],[],day,start+hour,detached)).archived,true);
+ rows=merge(rows,[blocked],[campaign],day,start+hour,detached);
+ assert.equal(read(rows).archived,true);
+ rows=merge(rows,[blocked],[campaign],day,start+2*hour,linked);
+ assert.equal(read(rows).archived,false);
+ assert.equal(read(rows).kind,'banned');
+ assert.equal(read(rows).bannedAt,start);
+});
+
+test('Campaign indicator uses only current spend on eligible cabinets',()=>{
+ const live={...account,lastSyncedAt:new Date(start).toISOString()};
+ const rows=merge([],[live],[campaign,{...campaign,campaignId:'2',spend:10},{...campaign,campaignId:'3',spend:11,effectiveStatus:'PAUSED'}],day,start,linked);
+ const check=(a,at=start)=>visible(a,admin,[],at,at)[0].campaigns.map(c=>c.live);
+ assert.deepEqual(check(rows),[false,true,false]);
+ assert.equal(check([{...rows[0],kind:'banned'}]).some(Boolean),false);
+ assert.equal(check(rows,start+21*hour).some(Boolean),false);
+ rows[0].campaigns[1].ads={active:0};
+ assert.equal(check(rows).some(Boolean),false);
 });

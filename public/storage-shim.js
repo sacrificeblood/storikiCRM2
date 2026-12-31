@@ -8,7 +8,20 @@
     return new Error(data.error||`${fallback} (${res.status})`);
   }
   // ---------- Entities API — one call per entity, never a shared document ----------
-  let linkScope;
+  let linkScope,textScope;
+  const documents=new Map();
+  window.textInfo=id=>{
+    const user=window.currentUser;
+    const nick=user.name?.trim().toLowerCase();
+    const fallback=user.role!=='assistant'?user.name:nick==='seva'?'Джимми (seva)':nick==='stork'?'Лансер Сторк (stork)':user.name;
+    return documents.get(id)||{author:fallback,canDelete:true,scope:textScope||'private:'+user.id};
+  };
+  window.textShareId=id=>window.textInfo(id).scope+':creativeTextDoc:'+id;
+  function textHeaders(type,id){
+    if(type!=='creativeTextDoc')return {};
+    const {scope,version}=window.textInfo(id);
+    return {'X-Text-Scope':scope,...(version&&{'X-Text-Version':version})};
+  }
   const scopeHeaders=type=>({
     'X-CRM-User':window.currentUser.id,
     ...(type==='linkBuilder'&&linkScope?{'X-Link-Scope':linkScope}:{})
@@ -19,26 +32,35 @@
       if(!res.ok) throw await responseError(res,'Не удалось загрузить данные');
       const data = await res.json();
       if(linkScope===undefined)linkScope=data.linkScope;
+      if(textScope===undefined)textScope=data.textScope||'private:'+window.currentUser.id;
+      // Loading a backup must not silently advance the open editor's version.
+      for(const item of data.entities||[])if(item.type==='creativeTextDoc'&&item.text&&!documents.has(item.data.id))
+        documents.set(item.data.id,item.text);
       window.renderAssistantFiles(data.assistantFiles||[]);
       return data.entities || [];
     },
     async saveEntity(type, id, data){
       const res = await fetch('/api/entities/' + encodeURIComponent(type) + '/' + encodeURIComponent(id)+workspace(), {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...scopeHeaders(type) },
+        headers: { 'Content-Type': 'application/json', ...scopeHeaders(type),...textHeaders(type,id) },
         credentials: 'include',
         body: JSON.stringify(data)
       });
       if(!res.ok) throw await responseError(res,'Не удалось сохранить '+type);
+      if(type==='creativeTextDoc'){
+        const {text}=await res.json();
+        if(text)documents.set(id,text);
+      }
       return true;
     },
     async deleteEntity(type, id){
       const res = await fetch('/api/entities/' + encodeURIComponent(type) + '/' + encodeURIComponent(id)+workspace(), {
-        method: 'DELETE',headers:scopeHeaders(type),
+        method: 'DELETE',headers:{...scopeHeaders(type),...textHeaders(type,id)},
         credentials: 'include',
         keepalive: true
       });
       if(!res.ok) throw await responseError(res,'Не удалось удалить '+type);
+      if(type==='creativeTextDoc')documents.delete(id);
       return true;
     },
     async startTaskReminderTimer(id){
@@ -120,7 +142,7 @@
       window.activeWorkspace=explicitCanvas&&available.some(x=>x.id===explicitCanvas)?explicitCanvas:defaultCanvas;
       localStorage.setItem('minon-active-canvas',window.activeWorkspace);
       const current=available.find(x=>x.id===window.activeWorkspace);
-      document.getElementById('textAuthorInfo').textContent='Автор · '+(user.role==='assistant'&&user.name?.toLowerCase()==='stork'?'Лансер Сторк (stork)':user.name)+
+      document.getElementById('textAuthorInfo').textContent='Вы вошли как '+window.textInfo().author+
         (user.role==='assistant'?'   /   Баер · '+(current?.owner_name||'нет полотна'):'');
       if(user.role==='admin'||available.length>1||user.role==='assistant'&&current){
         const select=document.getElementById('workspaceSwitcher'); select.style.display='inline-block';

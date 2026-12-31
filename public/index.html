@@ -1119,8 +1119,8 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=33">
-<link rel="stylesheet" href="/account-monitor.css?v=9">
+<link rel="stylesheet" href="/workspace.css?v=34">
+<link rel="stylesheet" href="/account-monitor.css?v=10">
 <link rel="stylesheet" href="/interface.css?v=3">
 
 <style>
@@ -1544,7 +1544,7 @@
     <div id="creativeTextsView" style="display:none;">
       <section id="creativeTextLibrary" class="creative-text-library">
         <div class="library-title">
-          <div><h2>Мои тексты <span id="fileCount"></span></h2><p id="textAuthorInfo"></p></div>
+          <div><h2>Тексты крео <span id="fileCount"></span></h2><p id="textAuthorInfo"></p></div>
           <div class="file-actions">
             <button class="btn btn-ghost" id="openCreativeTextArchiveBtn" type="button" hidden>Архив команды</button>
             <button class="btn btn-fan" type="button" id="newFile">Новый файл</button>
@@ -1562,12 +1562,12 @@
         </dialog>
         <section id="assistantFiles" hidden></section>
         <div class="file-filters">
-          <label class="file-query"><input id="fileQuery" type="search" aria-label="Поиск по названию файла и вариации" placeholder="Найти файл или вариацию"></label>
+          <label class="file-query"><input id="fileQuery" type="search" aria-label="Поиск по файлу, автору и вариации" placeholder="Файл, автор или вариация"></label>
           <label>Дата создания<input id="creativeTextDateFilter" type="date"></label>
           <label>Порядок<select id="fileOrder"><option value="recent">Новые</option><option value="old">Старые</option><option value="title">По названию</option></select></label>
           <button class="btn btn-ghost" id="clearCreativeTextDateFilterBtn" type="button">Сбросить</button>
         </div>
-        <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл</th><th scope="col" class="variation-col">Вариации</th><th scope="col">Создан</th><th scope="col" aria-label="Ссылка"></th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
+        <div class="record-scroll creative-files-table"><table class="record-table"><thead><tr><th scope="col">Файл и автор</th><th scope="col" class="variation-col">Вариации</th><th scope="col">Создан</th><th scope="col" aria-label="Ссылка"></th></tr></thead><tbody id="creativeTextDocList"></tbody></table></div>
         <section id="creativeTextArchive" class="story-archive" hidden><div class="story-archive-head"><h3>Архив текстов всех пользователей</h3><button class="btn btn-ghost" id="closeCreativeTextArchiveBtn" type="button">Закрыть</button></div><div id="creativeTextArchiveList"></div></section>
       </section>
       <section id="creativeTextWorkspace" class="creative-text-main" style="display:none;">
@@ -1579,6 +1579,7 @@
         <div class="document-grid">
           <aside class="document-nav">
             <div class="document-nav-actions"><button class="btn btn-ghost" id="addCreativeTextVariationBtn" type="button">Добавить вариации</button><button class="btn btn-ghost" id="addCreativeTextChildBtn" type="button">Подвариация</button></div>
+            <small id="documentAuthor"></small>
             <nav id="creativeTextVariationList" class="creative-text-variation-list" aria-label="Дерево вариаций"></nav>
           </aside>
           <article class="document-paper">
@@ -1632,7 +1633,7 @@
 
     <section id="fbMonitor" hidden>
       <div class="fmBar">
-        <div class="fmTabs"><button id="fmCurrent" aria-pressed="true">Кабинеты</button><button id="fmArchive" aria-pressed="false">Архив</button></div>
+        <div class="fmTabs"><button id="fmCurrent" aria-pressed="true">Кабинеты</button><button id="fmArchive" title="Архив кабинетов без соцпрофиля" aria-pressed="false">Без соцпрофиля</button></div>
         <span id="fmTime" role="status"></span>
         <button id="fmRefresh">Обновить</button>
       </div>
@@ -1644,10 +1645,10 @@
       </div>
       <div id="fmSummary"></div>
       <div class="fmScroll">
-        <div class="fmGrid fmHeader"><span>Соцаккаунт / рекламодатель</span><span>Статус</span><span>Добавлен</span><span>Блокировка</span><span>Кампании</span><span>Расход сегодня</span></div>
+        <div class="fmGrid fmHeader"><span>Соцаккаунт / рекламодатель</span><span>Статус</span><span>Добавлен</span><span>Блокировка</span><span>Активны / всего</span><span>Расход сегодня</span></div>
         <div id="fmRows"></div>
       </div>
-      <details class="fmHelp"><summary>Как определяются статусы и архив</summary><p>Время UTC+3. Новый кабинет активен даже без кампаний. Если с выдачи или последнего расхода прошло больше пяти суток, кабинет попадает в архив. Рост расхода возвращает его обратно. Синхронизация FB сама по себе срок не продлевает. При отсутствии точной даты показываем дату подключения или первого наблюдения в CRM. Блокировки уходят в архив через 72 часа. «≈» — оценка даты бана. Проверить расход — активные кампании без выявленных ошибок с нулём за сегодня или без роста от 30 минут. Если сегодня уже был расход, задержка сама по себе не выключает кампанию.</p></details>
+      <details class="fmHelp"><summary>Как определяются статусы и архив</summary><p>Время UTC+3. Новый кабинет активен даже без кампаний. Через пять суток без расхода кабинет становится неактивным. Заблокированные и неактивные кабинеты остаются у своего соцпрофиля. «Без соцпрофиля» — архив кабинетов без привязки. При повторном подключении они вернутся к профилю. «≈» — оценка даты бана. Проверить расход — активные кампании без выявленных ошибок с нулём за сегодня или без роста от 30 минут. Если сегодня уже был расход, задержка сама по себе не выключает кампанию.</p></details>
     </section>
     <section id="statsView" hidden>
       <form id="statForm">
@@ -1731,9 +1732,9 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=17"></script>
+<script src="account-monitor.js?v=18"></script>
 <script src="campaign-stats.js?v=22"></script>
-<script src="app.js?v=84"></script>
-<script src="storage-shim.js?v=30"></script>
+<script src="app.js?v=85"></script>
+<script src="storage-shim.js?v=31"></script>
 </body>
 </html>

@@ -91,6 +91,12 @@ async function inventory(team,day,accounts,campaigns,previous,list,request=stats
     // profile ownership must not grant a different buyer this cabinet.
     byId.set(aid,{ownerId,ownerName:names.get(ownerId)||'',profile:profile||null});
   }
+  // A campaign can still identify a linked cabinet omitted by the advertiser list.
+  for(const [aid,pid] of linked){
+    if(byId.has(aid))continue;
+    const profile=social.get(pid);
+    byId.set(aid,{profile});
+  }
   return {byId,profiles:[...social.values()]};
 }
 
