@@ -19,6 +19,10 @@ function rates(r){
 const value=(r,k)=>r[k]===null?'—':k==='ctr'?r.ctr.toFixed(2)+'%':['cpd','epc','cpc','cpi'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let team=false,rows=[],sort='spend',dir=-1,request=0;
+function cpiHint(r){
+  if(r.uniqueClicks==null)return 'Трекер не передал уникальные клики';
+  return 'Расход FB / уникальные клики трекера по sub1 с расходом: '+money(r.spend)+' / '+r.uniqueClicks+' = '+value(r,'cpi');
+}
 function filters(){
   for(const key of ['buyer','assistant','geo']){
     const field=$(key),old=field.value;
@@ -98,7 +102,11 @@ function draw(){
 
     }
     tr.append(first);
-    for(const k of keys)tr.append(el('td',value(r,k),k==='profit'||k==='roi'&&r.spend?sign(r.profit):''));
+    for(const k of keys){
+      const cell=el('td',value(r,k),['profit','roi'].includes(k)?sign(r.profit):'');
+      if(k==='cpi')cell.title=cpiHint(r);
+      tr.append(cell);
+    }
     body.append(tr);
   }
   $('statEmpty').hidden=!!list.length;

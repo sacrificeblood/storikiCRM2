@@ -671,3 +671,4 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #statsView #statForm .btn{width:100%}
   #statsView .periods{width:100%;justify-content:space-between}
 }
+#statsView #statCards .cpi span,#statRows td[title]{cursor:help;text-decoration:underline dotted var(--ui-muted);text-underline-offset:4px}
