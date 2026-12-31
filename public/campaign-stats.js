@@ -4,9 +4,14 @@ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'}).f
 const money=v=>v.toLocaleString('en-US',{style:'currency',currency:'USD'});
 const sign=v=>v>0?'positive':v<0?'negative':'';
 const roi=r=>r.spend?((r.revenue-r.spend)*100/r.spend).toFixed(1)+'%':'—';
-const keys=['spend','revenue','profit','roi','installs','regs','deposits','sales','count'];
-const labels=['Расход FB','Доход','Профит','ROI','Инсталлы','Регистрации','Депозиты','Продажи','Кампании'];
-const value=(r,k)=>(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
+const keys=['spend','revenue','profit','roi','cpd','epc','clicks','installs','regs','deposits','sales','count'];
+const labels=['Расход FB','Доход','Профит','ROI','CPD','EPC','Клики','Инсталлы','Регистрации','Депозиты','Продажи','Кампании'];
+function rates(r){
+  r.cpd=r.deposits>0?r.spend/r.deposits:null;
+  r.epc=r.clicks>0?r.revenue/r.clicks:null;
+  return r;
+}
+const value=(r,k)=>r[k]===null?'—':['cpd','epc'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let rows=[],sort='spend',dir=-1,request=0;
 function filters(){
@@ -20,13 +25,14 @@ function filters(){
 function draw(){
   const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
   const total={};
-  for(const k of keys)if(k!=='roi')total[k]=list.reduce((n,r)=>n+r[k],0);
+  for(const k of keys)if(!['roi','cpd','epc'].includes(k))total[k]=list.reduce((n,r)=>n+r[k],0);
+  rates(total);
   const cards=$('statCards');cards.replaceChildren();
-  for(const k of ['spend','installs','deposits','revenue','profit','roi']){
+  for(const k of ['spend','installs','deposits','revenue','profit','roi','cpd','epc']){
     const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));cards.append(box);
   }
   const body=$('statRows');body.replaceChildren();
-  list.sort((a,b)=>dir*(a[sort]-b[sort]));
+  list.sort((a,b)=>a[sort]==null||b[sort]==null?Number(a[sort]==null)-Number(b[sort]==null):dir*(a[sort]-b[sort]));
   cards.hidden=!list.length;
   view.querySelector('.statTable').hidden=!list.length;
   keys.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
@@ -47,7 +53,7 @@ async function load(){
     const data=await res.json().catch(()=>({}));
     if(seq!==request)return;
     if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
-    rows=data.rows.filter(r=>r.spend>0).map(r=>({...r,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
+    rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
     filters();draw();$('statData').hidden=false;
     $('statStatus').textContent='Данные за '+$('from').value+' — '+$('to').value+' · UTC+3'+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
   }catch(e){if(seq===request)$('statStatus').textContent=e.message;}

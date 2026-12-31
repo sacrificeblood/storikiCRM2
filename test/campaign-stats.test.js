@@ -23,3 +23,8 @@ test('Only paid campaigns count, including paid campaigns without events',()=>{
  assert.equal(result.rows[0].count,1);
  assert.equal(result.rows[0].spend,10);
 });
+test('Tracker clicks accumulate per sub1 independently of Facebook campaign count',()=>{
+ const event=clicks=>({groups:[{value:name}],metrics:{clicks:{today:clicks}}});
+ const {rows}=aggregate([event('15'),event(5)],[{name,spend:30},{name,spend:20}]);
+ assert.equal(rows[0].clicks,20);
+});

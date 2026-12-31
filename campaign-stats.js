@@ -30,7 +30,7 @@ function aggregate(events,campaigns){
     const parsed=parse(name);
     if(!parsed)return;
     const id=parsed.sub1.toLowerCase();
-    if(!rows.has(id))rows.set(id,{...parsed,installs:0,deposits:0,sales:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
+    if(!rows.has(id))rows.set(id,{...parsed,clicks:0,installs:0,deposits:0,sales:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
     return rows.get(id);
   }
   for(const event of events){
@@ -38,7 +38,7 @@ function aggregate(events,campaigns){
     if(!row){unmatchedTracker++;continue;}
     const n=k=>Number(event.metrics?.[k]?.today||0);
     row.tracked=true;
-    row.installs+=n('leads');row.deposits+=n('depts');row.sales+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
+    row.clicks+=n('clicks');row.installs+=n('leads');row.deposits+=n('depts');row.sales+=n('sales');row.regs+=n('regs');row.revenue+=n('revenue');
   }
   for(const c of campaigns){
     if(!Number.isFinite(Number(c.spend))||Number(c.spend)<=0)continue;

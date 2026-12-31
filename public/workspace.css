@@ -600,7 +600,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView .periods{display:flex;flex-wrap:wrap;gap:4px}
 #statsView button[aria-pressed=true],#statsView #statForm .btn{color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 13%,var(--ui-panel))!important;border:1px solid color-mix(in srgb,var(--blue) 38%,transparent)!important}
 #statsView #statForm .btn{height:38px;border-radius:8px}
-#statCards{grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0}
+#statCards{grid-template-columns:repeat(8,minmax(0,1fr));margin:16px 0}
 #statCards>div{--tone:var(--blue);padding:14px;background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 8%,transparent),transparent),var(--ui-panel)}
 #statCards .installs{--tone:var(--violet)}
 #statCards .deposits{--tone:var(--amber)}
@@ -617,7 +617,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView th:is([aria-sort=ascending],[aria-sort=descending]) button{color:var(--blue)}
 #statsView tbody tr:hover td{background:var(--ui-hover)}
 #statsView #statEmpty{padding:28px;text-align:center;border:1px dashed var(--ui-border);border-radius:10px}
-@media(max-width:1220px){#statCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1420px){#statCards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:600px){#statCards{grid-template-columns:repeat(2,minmax(0,1fr))}#statsView tr>:first-child{min-width:130px;max-width:145px}#statsView .periods button{padding:6px}}
 #app #statsView table tbody tr td.positive{color:var(--gain)!important}
 #app #statsView table tbody tr td.negative{color:var(--loss)!important}
@@ -625,3 +625,6 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #app #statsView table th button{border:0!important;background:transparent!important;padding:0!important;min-height:24px!important}
 #app #statsView table tr>:first-child{min-width:220px;width:26%}
 @media(max-width:600px){#app #statsView table tr>:first-child{min-width:125px}}
+
+#statCards .cpd{--tone:var(--amber)}
+#statCards .epc{--tone:var(--violet)}
