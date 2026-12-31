@@ -578,11 +578,9 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView :is(button,summary){cursor:pointer}
 #statsView button:hover{border-color:var(--ui-muted)}
 #statsView :is(p,small){display:block;color:var(--ui-muted);font-size:12px;line-height:1.6;margin:14px 0}
-#statCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:20px 0}
-#statCards>div,#statAdmin,.statTable{border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel)}
-#statCards>div,#statAdmin{padding:16px}
+#statAdmin,.statTable{border:1px solid var(--ui-border);border-radius:10px;background:var(--ui-panel)}
+#statAdmin{padding:16px}
 #statCards span{font-size:13px;color:var(--ui-muted)}
-#statCards strong{display:block;font:600 21px system-ui;margin-top:8px;overflow-wrap:anywhere}
 #statsView .statTable{overflow:auto;max-height:57vh}
 #statsView table{width:100%;min-width:1050px;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
 #statsView :is(td,th){text-align:right;padding:12px 10px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);white-space:nowrap;font:500 13px system-ui}
@@ -600,14 +598,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView .periods{display:flex;flex-wrap:wrap;gap:4px}
 #statsView button[aria-pressed=true],#statsView #statForm .btn{color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 13%,var(--ui-panel))!important;border:1px solid color-mix(in srgb,var(--blue) 38%,transparent)!important}
 #statsView #statForm .btn{height:38px;border-radius:8px}
-#statCards{grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0}
-#statCards>div{--tone:var(--blue);padding:14px;background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 8%,transparent),transparent),var(--ui-panel)}
-#statCards .installs{--tone:var(--violet)}
-#statCards .deposits{--tone:var(--amber)}
-#statCards .revenue,#statCards>div:has(.positive){--tone:var(--gain)}
 #statCards>div:has(.negative){--tone:var(--loss)}
-#statCards span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tone);margin-right:7px}
-#statCards strong{font-size:clamp(16px,1.6vw,23px);font-variant-numeric:tabular-nums}
 #statsView .positive{color:var(--gain)}
 #statsView .negative{color:var(--loss)}
 #statsView td:is(.positive,.negative){font-weight:700}
@@ -617,8 +608,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView th:is([aria-sort=ascending],[aria-sort=descending]) button{color:var(--blue)}
 #statsView tbody tr:hover td{background:var(--ui-hover)}
 #statsView #statEmpty{padding:28px;text-align:center;border:1px dashed var(--ui-border);border-radius:10px}
-@media(max-width:1420px){#statCards{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(max-width:600px){#statCards{grid-template-columns:repeat(2,minmax(0,1fr))}#statsView tr>:first-child{min-width:130px;max-width:145px}#statsView .periods button{padding:6px}}
+@media(max-width:600px){#statsView tr>:first-child{min-width:130px;max-width:145px}#statsView .periods button{padding:6px}}
 #app #statsView table tbody tr td.positive{color:var(--gain)!important}
 #app #statsView table tbody tr td.negative{color:var(--loss)!important}
 #app #statsView table tbody tr td:nth-child(5):is(.positive,.negative){background:color-mix(in srgb,currentColor 11%,var(--ui-panel))!important}
@@ -626,8 +616,6 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #app #statsView table tr>:first-child{min-width:220px;width:26%}
 @media(max-width:600px){#app #statsView table tr>:first-child{min-width:125px}}
 
-#statCards .cpd{--tone:var(--amber)}
-#statCards .epc{--tone:var(--violet)}
 #statRows tr:is(.buyer,.creative){cursor:pointer}
 #app #statsView .buyerToggle{display:flex;align-items:center;gap:9px;width:100%;padding:0;min-height:24px;border:0;background:transparent;font-weight:700}
 #statsView .buyerToggle:before{content:"";width:6px;height:6px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(-45deg)}
@@ -639,3 +627,47 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView #statRows tr.geo td{font-size:12px;padding-block:8px}
 
 #statsView #statRows tr.creative .buyerToggle{font-weight:500;color:var(--ui-text)}
+
+/* Fit the report to the working area, including when the sidebar is open. */
+#statsView{container-type:inline-size;padding-block:18px}
+#statsView #statForm label{flex:0 1 164px;min-width:0}
+#statsView #statForm .btn{margin-left:auto}
+#statsView .periods{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:9px;padding:3px;gap:2px}
+#statsView .periods button{font-size:12px;min-height:30px;padding:4px 12px;border:1px solid transparent;background:transparent;border-radius:6px}
+#statsView .periods button:hover{background:var(--ui-hover)}
+#statsView #statStatus{margin:9px 0 12px}
+#statsView .statFilters{display:grid;grid-template-columns:1fr 1fr .8fr 1.7fr}
+#statsView :is(.statFilters,#statForm) :is(input,select){width:100%;min-width:0;height:38px;box-sizing:border-box}
+#statCards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:18px 0 16px;border:1px solid var(--ui-border);border-radius:12px;overflow:hidden;background:var(--ui-panel)}
+#statCards>div{container-type:inline-size;min-width:0;padding:12px 10px;text-align:center;border-top:1px solid var(--ui-border);border-inline-start:1px solid var(--ui-border)}
+#statCards>div:nth-child(-n+4){grid-column:span 2;padding:16px 18px;text-align:left;border-top:none;background:linear-gradient(110deg,color-mix(in srgb,var(--tone,var(--blue)) 8%,transparent),transparent)}
+#statCards>div:nth-child(1),#statCards>div:nth-child(5){border-inline-start:none}
+#statCards .revenue,#statCards>div:has(.positive){--tone:var(--gain)}
+#statCards>div:has(.negative){--tone:var(--loss)}
+#statCards>div:nth-child(-n+4) span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tone,var(--blue));margin-right:8px}
+#statCards strong{display:block;white-space:nowrap;overflow-wrap:normal;font:600 min(17px,calc(155cqi / var(--digits)))/1.25 system-ui;letter-spacing:-.025em;margin-top:5px;font-variant-numeric:tabular-nums}
+#statCards>div:nth-child(-n+4) strong{font-size:min(26px,calc(155cqi / var(--digits)))}
+#statCards>div:nth-child(n+5) span{font-size:12px}
+@container (max-width:1020px){
+  #statCards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #statCards>div:nth-child(-n+4){grid-column:span 1;padding:14px 10px}
+  #statCards>div:nth-child(9){border-inline-start:none}
+  #statCards>div:nth-child(n+5){padding-block:9px}
+}
+@container (max-width:800px){
+  #statsView #statForm label{flex:1 1 40%}
+  #statsView .statFilters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:660px){
+  #statCards>div:nth-child(-n+4){grid-column:span 2}
+  #statCards>div:nth-child(3){border-inline-start:none}
+  #statCards>div:nth-child(3),#statCards>div:nth-child(4){border-top:1px solid var(--ui-border)}
+  #statsView .periods button{padding-inline:6px}
+}
+@container (max-width:460px){
+  #statCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #statCards>div:nth-child(-n+4){grid-column:span 1}
+  #statCards>div:nth-child(odd){border-inline-start:none}
+  #statsView #statForm .btn{width:100%}
+  #statsView .periods{width:100%;justify-content:space-between}
+}

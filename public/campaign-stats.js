@@ -66,8 +66,10 @@ function draw(){
   const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
-  for(const k of ['spend','installs','deposits','revenue','profit','roi','cpd','cpi','epc','ctr','cpc','regs']){
-    const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));cards.append(box);
+  for(const k of ['spend','revenue','profit','roi','installs','regs','deposits','cpd','cpi','epc','ctr','cpc']){
+    const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));const amount=box.lastChild;
+    amount.style.setProperty('--digits',Math.max(10,amount.textContent.length));
+    cards.append(box);
   }
   const body=$('statRows');body.replaceChildren();
   const visible=team?teamRows(list):list.sort(compare);
