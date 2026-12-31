@@ -139,3 +139,27 @@ test('Prefer coinstrike-app.online only when supplied by the authorized catalog'
   info.domainStatus['coinstrike-app.online']='awaiting_ns';
   assert.deepEqual(tb.storyDomains(info),{domains:['a.test','z.test'],unavailable:[{host:'coinstrike-app.online',why:'ожидает NS'}]});
 });
+const mm={teamId:21,teams:[{id:21,name:'MM Team'}],connected:true,stage:'ready',domains:['go.test'],domainStatus:{'go.test':'active'},domainIds:{'go.test':1078}};
+test('MM Team uses observed create request, authenticated domain ID and matching nested response',async()=>{
+  const result=await tb.createStoryLink(mm,'go.test',target,'test',async(url,options)=>{
+    assert.equal(url,'https://api.prod.4tm.im/trpc/service.tracker.shortLink.createShortLink');
+    assert.equal(options.headers['X-Team-Id'],'21');
+    assert.equal(options.headers.Authorization,'Bearer test');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.method,'POST');
+    const input=JSON.parse(options.body);
+    assert.deepEqual(input,{domainId:1078,targetUrl:target.replace('{{adset.name}}','%7B%7Badset.name%7D%7D'),name:'',notes:'',previewDescription:'',previewTitle:''});
+    return Response.json({result:{data:{shortLink:{...input,shortUrl:'https://go.test/s/Demo'}}}});
+  });
+  assert.deepEqual(result,{status:200,shortUrl:'https://go.test/s/Demo'});
+});
+test('MM Team blocks inactive domains, reports denied credentials and avoids retry after uncertain responses',async()=>{
+  let calls=0;
+  const deny=async()=>{calls++;return new Response('private',{status:401});};
+  const unknown=await tb.createStoryLink(mm,'other.test',target,'test',deny);
+  assert.equal(unknown.status,422);assert.equal(calls,0);
+  const denied=await tb.createStoryLink(mm,'go.test',target,'test',deny);
+  assert.equal(denied.status,403);assert.equal(denied.safeToRetry,true);assert.equal(calls,1);
+  const mismatch=await tb.createStoryLink(mm,'go.test',target,'test',async()=>Response.json({result:{data:{shortLink:{domainId:1078,targetUrl:target+'0',shortUrl:'https://go.test/s/abc'}}}}));
+  assert.equal(mismatch.safeToRetry,false);assert.equal(mismatch.status,502);
+});

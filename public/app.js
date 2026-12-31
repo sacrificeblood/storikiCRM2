@@ -5773,6 +5773,7 @@
   const storyProvider=document.getElementById('storyProvider');
   const usingMM=()=>storyProvider.value==='mm';
   const mmInstalled=()=>document.documentElement.dataset.mmBridge==='1';
+  const useMMBridge=()=>mmInstalled()&&document.getElementById('mmUseBridge').checked;
   let mmDomains=[],mmUnavailable=[],mmError='',mmLoading=false;
   async function loadMMDomains(){
     if(mmLoading)return;
@@ -5791,8 +5792,8 @@
     const mm=usingMM(),domain=document.getElementById('storyBuilderDubDomain');
     document.getElementById('mmTools').hidden=!mm;
     const button=document.getElementById('createStoryLinksBtn');
-    button.dataset.mmCount=mm?storyVariants(activeTextDoc()).size:0;
-    button.textContent=mm&&!mmInstalled()?'Подготовить ссылки для MM Team':'Создать ссылки для файла';
+    button.dataset.mmCount=mm&&useMMBridge()?storyVariants(activeTextDoc()).size:0;
+    button.textContent='Создать ссылки для файла';
     if(mm){
       const selected=reset||domain.dataset.explicit!=='yes'?'':domain.value;
       if(!selected||!mmDomains.includes(selected))delete domain.dataset.explicit;
@@ -5805,9 +5806,9 @@
       }
       document.getElementById('mmUnavailable').textContent=mmUnavailable.map(d=>d.host+' · '+d.why).join(', ');
       document.getElementById('mmReload').disabled=mmLoading;
-      document.getElementById('mmHelp').hidden=mmInstalled();
-      document.getElementById('mmStatus').textContent=mmError||(mmLoading?'Проверяю домены MM Team…':mmInstalled()?
-        'Расширение подключено. Откроется форма CRM-TB для каждого нового GEO.':'Без расширения можно вставить готовые ссылки по GEO.');
+      document.getElementById('mmHelp').hidden=!mmInstalled();
+      document.getElementById('mmStatus').textContent=mmError||(mmLoading?'Проверяю домены MM Team…':useMMBridge()?
+        'Расширение подключено. Откроется форма CRM-TB для каждого нового GEO.':'Запрос отправляется с сервера. Если CRM-TB отклонит ключ, вставь готовые ссылки по GEO.');
     }else{
       const selected=(!reset&&domain.value)||linkBuilderSettings().dubDomain||'';
       domain.replaceChildren(new Option(dubCatalog?.fallback||'Основной домен Dub',''));
@@ -5817,6 +5818,7 @@
     renderMMQueue();
   }
   document.getElementById('storyBuilderDubDomain').addEventListener('change',event=>{event.target.dataset.explicit='yes';});
+  document.getElementById('mmUseBridge').onchange=()=>renderStoryShortDomains();
   storyProvider.onchange=()=>{
     document.getElementById('storyBuilderMessage').textContent='';
     renderStoryShortDomains(true);
@@ -5856,7 +5858,10 @@
     dubPending.add(row.id);
     row.mmAttempt=target;saveState(true);
     try{
-      const result=await new Promise((resolve,reject)=>{
+      const result=!useMMBridge()?await fetch('/api/shortener/traffbraza/story'+shortenerCanvasQuery(),{
+        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({targetUrl:target,domain,platform:row.platform||'LinkiGroup',sub1:linkBuilderSub1(creative,row)})
+      }).then(r=>r.json()):await new Promise((resolve,reject)=>{
         function done(){clearTimeout(timer);window.removeEventListener('message',receive);}
         function receive(event){
           if(event.source!==window||event.origin!==location.origin||event.data?.type!=='mm:result'||event.data.id!==id)return;
@@ -5867,7 +5872,7 @@
         window.postMessage({type:'mm:start',id,job:{target,domain}},location.origin);
       });
       if(result?.safeToRetry){delete row.mmAttempt;saveState(true);}
-      if(!result?.shortUrl)throw Error(result?.error||'Нет ответа расширения. Проверь историю CRM-TB.');
+      if(!result?.shortUrl)throw Error(result?.error||'Нет ответа. Проверь историю CRM-TB.');
       storeShort(creative,row,target,checkedMMUrl(result.shortUrl,domain),'mm');
     }finally{dubPending.delete(row.id);}
   }
@@ -6018,17 +6023,13 @@
         if(!row.mmAttempt)row.mmDomain=variants.get(storyGeo(row.geo))?.linkDomains?.[platform]?.mmDomain||shortDomain;
       }
       saveState(true);
-      if(!mmInstalled()){
-        message.textContent='Подготовлено GEO: '+jobs.length+'. Создай ссылки в CRM-TB и вставь их ниже или подключи расширение.';
-        renderMMQueue();renderGeoDomains('storyBuilder');return;
-      }
     }
     message.textContent=mm?'Открываю MM Team…':'Сокращаю через Dub…';
     const button=document.getElementById('createStoryLinksBtn');
     button.disabled=true;
     const selector=document.getElementById('storyBuilderPlatform');
     selector.disabled=true;
-    storyProvider.disabled=true;
+    storyProvider.disabled=true;document.getElementById('mmUseBridge').disabled=true;
     document.getElementById('mmQueue').hidden=true;
     try{
       for(const {creative,row} of jobs){
@@ -6047,7 +6048,7 @@
     }catch(error){
       message.textContent=error.message;
     }finally{
-      button.disabled=false;selector.disabled=false;storyProvider.disabled=false;
+      button.disabled=false;selector.disabled=false;storyProvider.disabled=false;document.getElementById('mmUseBridge').disabled=false;
       if(storyDrawer.open){renderGeoDomains('storyBuilder');renderMMQueue();}
     }
   }

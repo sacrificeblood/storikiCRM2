@@ -1602,10 +1602,7 @@
           </div><div id="mmTools">
             <div class="mm-line"><span id="mmStatus" role="status"></span><button class="btn btn-ghost" id="mmReload" type="button">Обновить</button></div>
             <small id="mmUnavailable"></small>
-            <details id="mmHelp"><summary>Как создавать автоматически в Chrome</summary>
-              <p><a href="/mm-team-chrome.zip" download>Скачай расширение MM Team</a> и распакуй архив. Открой <code>chrome://extensions</code>, включи режим разработчика и нажми «Загрузить распакованное расширение». Выбери папку с manifest.json.</p>
-              <p>Войди в CRM-TB, выбери MM Team и обнови страницу редактора. Для каждого GEO откроется форма CRM-TB. После подтверждения адрес вернётся в текст.</p>
-            </details>
+            <div id="mmHelp" hidden><label><input type="checkbox" id="mmUseBridge" autocomplete="off"> Использовать установленное расширение</label></div>
           </div><details id="storyBuilderGeoDomains" class="geo-domains" hidden>
             <summary>Домены по GEO</summary>
             <div class="geo-domain-head"><span>GEO</span><span>Домен ссылки</span><span>Короткий домен</span></div>
@@ -1654,7 +1651,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 <script src="storage-shim.js?v=27"></script>
 </body>
 </html>

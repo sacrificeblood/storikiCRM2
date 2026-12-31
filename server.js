@@ -650,6 +650,35 @@ app.get('/api/shortener/traffbraza/domains',async(req,res)=>{
   const catalog=traffbraza.storyDomains(await traffbraza.connection());
   res.set('Cache-Control','no-store').status(catalog.error?503:200).json(catalog);
 });
+// Team and domain IDs always come from the server-side MM Team catalog.
+const mmJobs=new Map();
+app.post('/api/shortener/traffbraza/story',async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!hasEditAccess(req.user,'creativeTextDoc'))return res.status(403).json({error:'Нет доступа к текстам',safeToRetry:true});
+  const {targetUrl,domain,platform,sub1}=req.body||{};
+  try{
+    if(typeof targetUrl!=='string'||targetUrl.length>8000||!['7kWTF','LinkiGroup'].includes(platform))throw Error();
+    const target=new URL(targetUrl);
+    if(!sub1||target.searchParams.get('sub1')!==sub1||target.searchParams.getAll('sub1').length!==1)throw Error();
+    prepareLinkTarget(target,{platform,sub1});
+  }catch{
+    return res.status(422).json({error:'Проверь адрес, платформу и параметры ссылки.',safeToRetry:true});
+  }
+  const id=crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,targetUrl])).digest('hex');
+  try{
+    if(!mmJobs.has(id)){
+      const job=traffbraza.connection().then(info=>traffbraza.createStoryLink(info,domain,targetUrl));
+      mmJobs.set(id,job);
+      const release=()=>mmJobs.delete(id);
+      job.then(result=>{
+        if(result.safeToRetry)release();
+        else setTimeout(release,60000).unref();
+      },release);
+    }
+    const {status,...data}=await mmJobs.get(id);
+    res.status(status).json(data);
+  }catch{res.status(502).json({error:'Проверь подтверждение в CRM-TB.'});}
+});
 // Manual admin trial only. Never fall back to a second provider on failure.
 app.get('/api/shortener/traffbraza/status',requireRole('admin'),async(req,res)=>{
   res.set('Cache-Control','no-store').json(await traffbraza.connection(req.get('X-TB-Team')));
@@ -1164,7 +1193,7 @@ initSchema()
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
     if(process.env.TRAFFBRAZA_API_KEY){
       traffbraza.connection().then(async check=>{
-        console.log('MM Team short links HTTP '+await traffbraza.checkShortAccess(check));
+        if(process.env.TRAFFBRAZA_SHORTLINK_TOKEN)console.log('MM Team short links HTTP '+await traffbraza.checkShortAccess(check));
         console.log(`TraffBraza check connected=${check.connected} stage=${check.stage} mmDomains=${traffbraza.storyDomains(check).domains.length} preferred=${traffbraza.storyDomains(check).domains[0]==='coinstrike-app.online'} code=${check.code||0} teams=${check.teams.length} domains=${check.domains.length}`);
       }).catch(()=>console.warn('TraffBraza check unavailable'));
     }

@@ -164,7 +164,7 @@ const shortService='https://api.prod.4tm.im/trpc/service.tracker.shortLink.';
 function teamHeaders(teamId,key){
   return {Authorization:'Bearer '+key.trim(),'X-Team-Id':String(teamId),Accept:'application/json'};
 }
-async function checkShortAccess(info,key=process.env.TRAFFBRAZA_API_KEY,send=fetch){
+async function checkShortAccess(info,key=process.env.TRAFFBRAZA_SHORTLINK_TOKEN,send=fetch){
   if(!key||!storyDomains(info).domains.some(host=>info.domainIds?.[host]))return 0;
   const today=new Date().toISOString().slice(0,10);
   const input={page:1,pageSize:1,from:today,to:today,timezone:'UTC',filter:{}};
@@ -177,3 +177,35 @@ async function checkShortAccess(info,key=process.env.TRAFFBRAZA_API_KEY,send=fet
   }catch{return 0;}
 }
 module.exports={status,shorten,inspectConnection,connection,storyDomains,checkShortAccess};
+
+// The team website submits plain JSON. Resolve both IDs on the server.
+async function createStoryLink(info,domain,targetUrl,key=process.env.TRAFFBRAZA_SHORTLINK_TOKEN||process.env.TRAFFBRAZA_API_KEY,send=fetch){
+  const catalog=storyDomains(info);
+  const fail=(status,error,safeToRetry=false)=>({status,error,safeToRetry});
+  if(!key||!catalog.domains.includes(domain)||!info.domainIds?.[domain])
+    return fail(422,'Выбери активный домен MM Team.',true);
+  let target;
+  try{
+    target=new URL(targetUrl);
+    if(!['http:','https:'].includes(target.protocol)||target.username||target.password||
+      targetUrl.length>8000||info.domains.includes(target.hostname))throw Error();
+  }catch{return fail(400,'Проверь адрес назначения.',true);}
+  const domainId=info.domainIds[domain];
+  const unconfirmed=()=>fail(502,'Нет подтверждения от MM Team. Проверь историю перед повтором.');
+  try{
+    const response=await send(shortService+'createShortLink',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+      headers:{...teamHeaders(info.teamId,key),'Content-Type':'application/json'},
+      body:JSON.stringify({domainId,targetUrl:target.href.replace(/\{\{([a-zA-Z0-9._]+)\}\}/g,m=>encodeURIComponent(m)),name:'',notes:'',previewDescription:'',previewTitle:''})
+    });
+    if([401,403].includes(response.status))return fail(403,'CRM-TB отклонила серверный ключ. Нужен доступ к createShortLink. Можно вставить готовые ссылки ниже.',true);
+    if(response.status===429)return fail(429,'Лимит MM Team. Повтори позже.',true);
+    if(!response.ok)return unconfirmed();
+    const link=(await response.json())?.result?.data?.shortLink;
+    const short=httpsUrl(link?.shortUrl);
+    if(!short||short.host!==domain||short.search||short.hash||!/^\/s\/[a-zA-Z0-9_-]+$/.test(short.pathname)||
+       link.domainId!==domainId||new URL(link.targetUrl).href.replace(/%7B|%7D/gi,decodeURIComponent)!==target.href.replace(/%7B|%7D/gi,decodeURIComponent))return unconfirmed();
+    return {status:200,shortUrl:short.href};
+  }catch{return unconfirmed();}
+}
+module.exports.createStoryLink=createStoryLink;
