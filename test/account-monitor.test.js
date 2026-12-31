@@ -191,3 +191,29 @@ test('No sync date uses first observation, repeated snapshots do not postpone th
  rows=merge(rows,[],[],day,start+73*hour);
  assert.equal(check(73).archived,true);
 });
+test('Ad rejection and WITH_ISSUES take precedence over zero spend before opening the cabinet',async()=>{
+ const {loadActiveAds}=require('../account-monitor');
+ const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor'),'utf8');
+ const ctx={};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('const idle='),source.indexOf('const groups='))+';this.isIdle=idle',ctx);
+ const active={...account,lastSyncedAt:new Date(start).toISOString()};
+ const campaigns=['1','2','3','4','5'].map(campaignId=>({...campaign,campaignId}));
+ campaigns[4].effectiveStatus='PAUSED';
+ const rows=merge([],[active,{...active,accountId:'2',status:'DISABLED'}],
+  [...campaigns,{...campaign,adAccountId:'2',campaignId:'6'}],day,start);
+ await loadActiveAds(rows,'team',day,start,async(team,path,field,date,filters)=>{
+   assert.deepEqual(filters.campaignIds,['1','2','3','4']);
+   return ['WITH_ISSUES','DISAPPROVED','PENDING_REVIEW','ACTIVE'].map((effectiveStatus,i)=>({
+     adAccountId:'act_1',adId:String(i+1),campaignId:String(i+1),effectiveStatus,pageName:'Example'
+   })).concat({adAccountId:'2',campaignId:'4',adId:'7',effectiveStatus:'DISAPPROVED'});
+ });
+ const [a]=visible(rows,admin,[],start,start);
+ assert.deepEqual(a.campaigns.map(ctx.campaignProblem),['error','rejected','review','','']);
+ assert.deepEqual(a.campaigns.map(c=>ctx.isIdle(a,c)),[false,false,false,true,false]);
+ assert.deepEqual(a.campaigns.map(c=>ctx.priority(a,c)),[3,3,1,2,0]);
+ assert.equal(ctx.groupOf(a),'error');
+ assert.equal(ctx.campaignProblem({...a.campaigns[0],ads:{active:0,count:1,issues:[]}}),'noAds');
+ assert.equal(ctx.groupOf({...a,campaigns:[...a.campaigns,{...a.campaigns[3],delivery:'growing',spend:5}]}),'live');
+ const next=merge(rows,[active],campaigns,day,start+60000);
+ assert.equal(next[0].campaigns[0].ads,undefined);
+});

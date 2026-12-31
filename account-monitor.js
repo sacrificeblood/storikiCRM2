@@ -130,6 +130,8 @@ async function sync(pool,team,force){
     ]);
     if(day!==stats.today()||!accounts.length||!campaigns.length)throw Error('No complete account snapshot');
     const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at);
+    await loadActiveAds(next,team,day,at);
+    if(day!==stats.today())throw Error('Account snapshot crossed midnight');
     const values=next.map(data=>({id:data.id,data}));
     values.push({id:'@sync',data:{at}});
     await db.query(`INSERT INTO fb_account_monitor(team_id,account_id,data)
@@ -168,6 +170,31 @@ function adDiagnostics(ads,account){
     }
   }
   return [...groups.values()];
+}
+// Fetch active campaign diagnostics in batches before computing the tree.
+// Opening a cabinet still loads details for paused campaigns and retries failures.
+async function loadActiveAds(accounts,team,day,at,fetchList=list){
+  const targets=[];
+  for(const a of accounts){
+    if(effectiveKind(a,at)!=='active'||a.missing)continue;
+    for(const c of a.campaigns)if(c.status==='ACTIVE')targets.push([a,c]);
+  }
+  for(let i=0;i<targets.length;i+=50){
+    const batch=targets.slice(i,i+50);
+    let ads;
+    try{
+      ads=await fetchList(team,'ads','ads',day,{campaignIds:batch.map(([,c])=>c.id)});
+    }catch{
+      console.warn('Account monitor: ad diagnostics unavailable for batch');
+      continue;
+    }
+    const byAccount=new Map();
+    for(const [a,c] of batch){
+      if(!byAccount.has(a))byAccount.set(a,new Map(adDiagnostics(ads,a).map(d=>[d.id,d])));
+      const info=byAccount.get(a).get(c.id);
+      if(info)c.ads=info;
+    }
+  }
 }
 // Resolve the selected canvas on the server, including when an admin previews
 // someone else's workspace. Never pass an admin role to the stats scope here.
@@ -254,4 +281,4 @@ function register(app,pool){
     setInterval(()=>trigger(),interval).unref();
   }};
 }
-module.exports={canvasRows,adDiagnostics,register,state,merge,visible,delivery,issue};
+module.exports={canvasRows,adDiagnostics,loadActiveAds,register,state,merge,visible,delivery,issue};

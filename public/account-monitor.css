@@ -48,6 +48,10 @@
 #fbMonitor .fmAccountHead .fmName{margin-left:20px}
 #fbMonitor .fmAccountHead .fmName:after,#fbMonitor .fmCampaign>div:first-child:before{content:'';position:absolute;top:0;left:-10px;width:8px;height:10px;border:solid var(--ui-border);border-width:0 0 1px 1px;border-bottom-left-radius:4px}
 #fbMonitor .fmCampaign{padding-left:74px;color:var(--ui-text)}
+#fbMonitor .fmCampaign.fmProblem{
+  background:color-mix(in srgb,var(--bad) 6%,var(--ui-bg));
+  box-shadow:inset 3px 0 var(--bad)
+}
 #fbMonitor .fmCampaign.fmIdleCampaign{
   background:color-mix(in srgb,var(--warn) 6%,var(--ui-bg));
   box-shadow:inset 3px 0 var(--warn)
