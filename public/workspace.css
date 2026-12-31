@@ -723,5 +723,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #campaignAccounts .campaignAccount{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--ui-border);margin-top:9px;padding-top:9px}
 #campaignAccounts .campaignAccount span{flex:none;text-align:right;font-variant-numeric:tabular-nums}
 @container (max-width:1260px){
-  #app #statsView.personalStats table :is(td,th):not(:first-child){padding-inline:4px!important;min-width:50px}
+  #app #statsView.personalStats table :is(td,th):not(:first-child){padding-inline:4px!important;min-width:53px!important}
+  #app #statsView.personalStats #statHead th:nth-child(2){padding-right:10px!important}
+  #statsView .subName{letter-spacing:-.015em}
 }
