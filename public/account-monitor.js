@@ -26,7 +26,10 @@ function groupOf(a,rows){
   if(!a.missing&&a.kind==='active'&&rows.some(c=>c.status==='ACTIVE'))return 'live';
   return 'other';
 }
-const groups={error:'Требуют вмешательства',idle:'Проверить расход',live:'В работе',ban:'Недавние блокировки',other:'Остальные кабинеты',archive:'Блокировка от 72 часов'};
+const groups={
+  live:'Активные',idle:'Проверить расход',ban:'Недавние блокировки',
+  error:'Требуют вмешательства',other:'Остальные кабинеты',archive:'Блокировка от 72 часов'
+};
 const expanded=new Map();
 function branch(key,items,filtered){
   const wrap=el('div','','fmBranch '+key);
