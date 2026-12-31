@@ -29,6 +29,19 @@ function parse(value){
 // Keep the source precision through the grouping steps. Round only the audit totals.
 const displayAmount=value=>Number(value.toLocaleString("en-US",{useGrouping:false,maximumFractionDigits:2}));
 const unassigned='Без привязки';
+function collectAccount(row,c){
+  const id=String(c.adAccountId||'').trim(),name=String(c.parents?.accountName||'').trim();
+  const key=id||'name:'+name;
+  let account=row.accounts.get(key);
+  if(!account){
+    account={id,name,count:0,active:0,unknown:0};
+    row.accounts.set(key,account);
+  }
+  account.count++;
+  const status=(String(c.effectiveStatus||'').trim()||String(c.status||'').trim()).toUpperCase();
+  if(status==='ACTIVE')account.active++;
+  else if(!['PAUSED','ARCHIVED','DELETED','CAMPAIGN_PAUSED','ADSET_PAUSED','PENDING_REVIEW','DISAPPROVED','WITH_ISSUES','IN_PROCESS','PENDING_BILLING_INFO','INACTIVE'].includes(status))account.unknown++;
+}
 function aggregate(events,campaigns,sourceSpend=null){
   const rows=new Map(),seen=new Set();
   let unmatchedFB=0,unmatchedTracker=0;
@@ -41,7 +54,7 @@ function aggregate(events,campaigns,sourceSpend=null){
       if(facebookId)unmatchedFB++;else unmatchedTracker++;
     }
     const id=parsed.sub1.toLowerCase();
-    if(!rows.has(id))rows.set(id,{...parsed,fbClicks:0,impressions:0,uniqueClicks:0,clicks:0,installs:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
+    if(!rows.has(id))rows.set(id,{...parsed,accounts:new Map(),fbClicks:0,impressions:0,uniqueClicks:0,clicks:0,installs:0,deposits:0,regs:0,revenue:0,spend:0,count:0,tracked:false});
     return rows.get(id);
   }
   for(const event of events){
@@ -60,12 +73,16 @@ function aggregate(events,campaigns,sourceSpend=null){
     if(c.campaignId&&seen.has(id))continue;
     seen.add(id);
     const row=get(c.name,id);
+    collectAccount(row,c);
     const clicks=c.clicks!=null?Number(c.clicks):c.cpc>0?Math.round(c.spend/c.cpc):0;
     row.fbClicks+=clicks;
     row.impressions+=c.impressions!=null?Number(c.impressions):c.ctr>0?Math.round(100*clicks/c.ctr):0;
     row.spend+=Number(c.spend);row.count++;
   }
   const paid=[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend);
+  for(const row of paid){
+    row.accounts=[...row.accounts.values()].sort((a,b)=>b.active-a.active||b.count-a.count);
+  }
   const total=items=>displayAmount(items.reduce((sum,r)=>sum+r.spend,0));
   return {rows:paid,unmatchedFB,unmatchedTracker,audit:{
     source:sourceSpend==null?null:displayAmount(sourceSpend), included:total(paid), unassigned:total(paid.filter(r=>r.buyer===unassigned))

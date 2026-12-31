@@ -72,7 +72,70 @@ function teamRows(list){
   }
   return visible;
 }
+// One floating panel for the whole table, outside the scroll container.
+const pop=el('div','','campaignPop');
+pop.id='campaignAccounts';
+pop.setAttribute('role','tooltip');
+pop.hidden=true;
+document.body.append(pop);
+let anchor,hideTimer;
+function closeAccounts(){
+  clearTimeout(hideTimer);
+  if(anchor)anchor.removeAttribute('aria-describedby');
+  anchor=null;
+  pop.hidden=true;
+}
+function scheduleClose(){clearTimeout(hideTimer);hideTimer=setTimeout(closeAccounts,160);}
+pop.onmouseenter=()=>clearTimeout(hideTimer);
+pop.onmouseleave=scheduleClose;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAccounts();});
+document.addEventListener('pointerdown',e=>{
+  if(anchor&&!anchor.contains(e.target)&&!pop.contains(e.target))closeAccounts();
+});
+document.addEventListener('scroll',e=>{if(anchor&&e.target!==pop)closeAccounts();},true);
+window.addEventListener('resize',closeAccounts);
+function sub1Cell(first,r){
+  const accounts=r.accounts||[];
+  const active=accounts.reduce((n,a)=>n+a.active,0);
+  const unknown=accounts.length?accounts.reduce((n,a)=>n+a.unknown,0):r.count;
+  const state=active?'live':unknown?'unknown':'off';
+  const caption='Активны '+active+' из '+r.count+(unknown?' · Статус неизвестен у '+unknown:'');
+  const line=el('div','','subLine');
+  const dot=el('button','','campaignDot '+state);
+  dot.type='button';
+  dot.setAttribute('aria-label','Кампании Facebook · '+caption);
+  const name=el('span',r.sub1,'subName');
+  function display(){
+    clearTimeout(hideTimer);
+    if(anchor===dot)return;
+    closeAccounts();
+    anchor=dot;
+    dot.setAttribute('aria-describedby',pop.id);
+    pop.replaceChildren(el('strong',r.sub1),el('div',caption,'campaignSummary'),
+      el('div','Кампании с расходом за период · статус на момент загрузки','campaignNote'));
+    for(const account of accounts){
+      const item=el('div','','campaignAccount'),label=el('div',account.name||account.id||'Кабинет не указан');
+      if(account.name&&account.id)label.append(el('small',account.id));
+      const counts=el('span',account.active+' из '+account.count+' активны');
+      if(account.unknown)counts.append(el('small','Неизвестно · '+account.unknown));
+      item.append(label,counts);pop.append(item);
+    }
+    pop.hidden=false;
+    pop.scrollTop=0;
+    const rect=dot.getBoundingClientRect();
+    pop.style.left=Math.max(8,Math.min(rect.left,innerWidth-pop.offsetWidth-8))+'px';
+    const top=rect.bottom+3+pop.offsetHeight<=innerHeight-8?rect.bottom+3:rect.top-3-pop.offsetHeight;
+    pop.style.top=Math.max(8,top)+'px';
+  }
+  line.onmouseenter=display;
+  line.onmouseleave=scheduleClose;
+  dot.onfocus=dot.onclick=display;
+  dot.onblur=scheduleClose;
+  line.append(dot,name);
+  first.append(line,el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · '),'subOwner'));
+}
 function draw(){
+  closeAccounts();
   const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
@@ -89,8 +152,7 @@ function draw(){
   for(const r of visible){
     const tr=el('tr','',r.level||''),first=el('td','');
     if(!team){
-      first.textContent=r.sub1;
-      first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · ')));
+      sub1Cell(first,r);
     }else if(r.branch){
       const toggle=el('button',r.name,'buyerToggle');
       toggle.setAttribute('aria-expanded',String(expanded.has(r.branch)));
@@ -109,7 +171,7 @@ function draw(){
     tr.append(first);
     for(const k of keys){
       const cell=el('td',value(r,k),['profit','roi'].includes(k)?sign(r.profit):'');
-      cell.dataset.metric=k;
+
       if(r[k]===null)cell.classList.add('missing');
       if(k==='cpi')cell.title=cpiHint(r);
       if(k==='cpr')cell.title='Расход FB / регистрации трекера';
@@ -135,6 +197,7 @@ function showAudit(data){
 }
 let pending,timer;
 function cancelLoad(){
+  closeAccounts();
   clearTimeout(timer);
   pending?.abort();
   request++;
@@ -234,6 +297,7 @@ window.openCampaignStats=(shared=false)=>{
     for(const id of ['buyer','assistant','geo','query'])$(id).value='';
     team=shared;
   }
+  view.classList.toggle('personalStats',!team);
   $('statHead').firstElementChild.textContent=team?'Баер / Крео / GEO':'Sub1';
   $('query').placeholder=team?'Баер, ассист, крео или GEO':'Крео, CBO или sub1';
   $('statAdmin').hidden=team||window.currentUser?.role!=='admin';

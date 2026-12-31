@@ -614,9 +614,6 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statRows tr:hover{--row:color-mix(in srgb,var(--blue) 10%,var(--ui-panel))}
 #app #statsView #statRows td{background:var(--row)!important;height:52px}
 #app #statsView #statRows td:not(:first-child){min-width:59px}
-#app #statsView #statRows td:is([data-metric=cpd],[data-metric=cpi],[data-metric=cpr],[data-metric=cpc]):not(.missing){color:var(--amber)!important}
-#app #statsView #statRows td:is([data-metric=ctr],[data-metric=epc]):not(.missing){color:var(--blue)!important}
-#app #statsView #statRows td[data-metric=deposits]{color:var(--gain)!important;font-weight:650}
 #app #statsView #statRows td.missing{color:var(--ui-muted)!important}
 #app #statsView #statRows tr.creative td:first-child{padding-left:30px!important}
 #app #statsView #statRows tr.geo td:first-child{padding-left:52px!important;color:var(--blue)}
@@ -708,3 +705,23 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statAudit summary:hover{color:var(--ui-text)}
 #statAudit>div{padding:0 14px 10px;border-top:1px solid var(--ui-border)}
 #statsView #statAudit p{margin:8px 0 0}
+
+/* Campaign placement details stay inside the personal Sub1 report. */
+#app #statsView.personalStats table tr>:first-child{width:1%;min-width:0;max-width:none;padding-inline:8px!important}
+#statsView .subLine{display:flex;align-items:center;gap:3px;width:max-content;max-width:min(44cqi,480px)}
+#statsView .subName{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#statsView .subOwner{margin:1px 0 0 25px;font-size:11px}
+#app #statsView .campaignDot{display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;min-height:0;padding:0;border:0;background:none;cursor:help}
+#app #statsView .campaignDot::before{display:block;content:"";width:8px;height:8px;border-radius:50%;background:var(--ui-muted)}
+#app #statsView .campaignDot.live::before{background:var(--gain);box-shadow:0 0 0 3px color-mix(in srgb,var(--gain) 12%,transparent)}
+#app #statsView .campaignDot.unknown::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ui-muted)}
+#campaignAccounts{position:fixed;z-index:9999;box-sizing:border-box;width:min(370px,calc(100vw - 16px));max-height:45vh;overflow:auto;overscroll-behavior:contain;padding:14px;background:var(--ui-raised);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:11px;box-shadow:0 8px 26px #0003;font:500 13px/1.45 system-ui;overflow-wrap:anywhere}
+#campaignAccounts[hidden]{display:none!important}
+#campaignAccounts strong{font-size:12px}
+#campaignAccounts .campaignSummary{margin:6px 0;font-weight:650}
+#campaignAccounts :is(small,.campaignNote){display:block;color:var(--ui-muted);font-size:11px}
+#campaignAccounts .campaignAccount{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--ui-border);margin-top:9px;padding-top:9px}
+#campaignAccounts .campaignAccount span{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+@container (max-width:1260px){
+  #app #statsView.personalStats table :is(td,th):not(:first-child){padding-inline:4px!important;min-width:50px}
+}

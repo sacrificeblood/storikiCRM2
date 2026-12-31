@@ -152,3 +152,15 @@ test('Tracker pagination respects a capped block and includes each sale once',as
  assert.deepEqual(offsets,[0,100,200]);
  assert.equal(data.rows[0].deposits,205);
 });
+test('Sub1 placements use effective status, deduplicate paid campaigns and remain private',()=>{
+ const {teamBreakdown}=require('../campaign-stats');
+ const a={name,spend:5,campaignId:'1',adAccountId:'301',status:'ACTIVE',parents:{accountName:'First'}};
+ const rows=aggregate([],[a,a,{...a,campaignId:'2',effectiveStatus:'PAUSED'},
+  {...a,adAccountId:'302',status:'',parents:null},{...a,campaignId:'3',spend:0}]);
+ assert.deepEqual(rows.rows[0].accounts,[
+  {id:'301',name:'First',count:2,active:1,unknown:0},
+  {id:'302',name:'',count:1,active:0,unknown:1}
+ ]);
+ assert.equal(rows.rows[0].spend,15);
+ assert.equal('accounts' in teamBreakdown(rows).rows[0],false);
+});
