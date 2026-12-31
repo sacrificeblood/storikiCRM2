@@ -18,12 +18,15 @@ function priority(a,c){
   if(c.status==='ACTIVE'&&c.ads?.issues.some(i=>i.code!=='review'))return 3;
   return idle(a,c)?2:0;
 }
-function groupOf(a,rows){
+function groupOf(a){
+  // Use the entire authorized canvas even if search or the idle filter hides spend.
+  const rows=a.campaigns;
   if(a.archived)return 'archive';
   if(a.kind==='banned')return 'ban';
+  if(!a.missing&&a.kind==='active'&&rows.some(c=>c.spend>0&&
+    (c.delivery==='growing'||c.delivery==='observing')))return 'live';
   if(a.kind==='payment'||rows.some(c=>priority(a,c)===3))return 'error';
   if(rows.some(c=>idle(a,c)))return 'idle';
-  if(!a.missing&&a.kind==='active'&&rows.some(c=>c.status==='ACTIVE'))return 'live';
   return 'other';
 }
 const groups={
@@ -63,6 +66,7 @@ function campaignRow(a,c){
     const state={PAUSED:'На паузе',DELETED:'Удалена',ARCHIVED:'В архиве',WITH_ISSUES:'Ошибка',DISAPPROVED:'Отклонена',PENDING_REVIEW:'На проверке',UNKNOWN:'Нет статуса'};
     status.append(badge(state[c.status]||c.status,c.status==='WITH_ISSUES'||c.status==='DISAPPROVED'?'banned':'unknown'));
   }else if(idle(a,c)){
+    row.classList.add('fmIdleCampaign');
     status.append(badge(c.spend?'Расход не растёт':'Без расхода','idle'));
     activity.textContent='С '+date(c.since);
   }else if(c.delivery==='growing'){
@@ -120,7 +124,7 @@ function createAccount(a,rows){
       if(panel.isConnected&&!panel.hidden){
         if(ads.size){
           // Refresh both the campaign rows and the parent warning count.
-          const group=groupOf(a,rows);
+          const group=groupOf(a);
           if(!wrap.closest('.fmBranch')?.classList.contains(group))draw();
           else wrap.replaceWith(createAccount(a,rows));
         }
@@ -166,7 +170,7 @@ function draw(){
   const noSpend=items.reduce((n,{a,rows})=>n+rows.filter(c=>idle(a,c)).length,0);
   $('fmSummary').textContent='Кабинетов '+items.length+'   ·   Кампаний '+all.length+'   ·   Без расхода '+noSpend+'   ·   Сегодня '+money(items.reduce((n,x)=>n+x.spend,0));
   const sections=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]));
-  for(const item of items)sections[groupOf(item.a,item.rows)].push(item);
+  for(const item of items)sections[groupOf(item.a)].push(item);
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);
   const filtered=!!(q||status||$('fmIdle').checked);
   list.replaceChildren(...Object.entries(sections).filter(([,entries])=>entries.length).map(([key,entries])=>branch(key,entries,filtered)));

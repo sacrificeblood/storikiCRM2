@@ -109,3 +109,22 @@ test('Disabled cabinets do not flag active campaigns as waiting for spend',()=>{
  const rows=merge([],[{...account,status:'DISABLED'}],[campaign],day,start);
  assert.equal(visible(rows,admin,[],start,start)[0].campaigns[0].delivery,'off');
 });
+test('One spending campaign keeps a mixed cabinet live, even with diagnostics or filtered rows',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor'),'utf8');
+ const ctx={};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('const idle='),source.indexOf('const groups=')),ctx);
+ const zero={status:'ACTIVE',spend:0,delivery:'idle'};
+ const paid={status:'ACTIVE',spend:7,delivery:'growing'};
+ const stalled={...paid,delivery:'idle'};
+ const group=(campaigns,extra={})=>ctx.groupOf({kind:'active',campaigns,...extra});
+ const error={...zero,ads:{issues:[{code:'rejected'}]}};
+ assert.equal(group([zero,paid,error]),'live');
+ assert.equal(group([stalled,{...paid,delivery:'observing'}]),'live');
+ assert.equal(group([zero,stalled]),'idle');
+ assert.equal(group([zero,{...paid,status:'PAUSED',delivery:'off'}]),'idle');
+ assert.equal(group([error]),'error');
+ assert.equal(group([paid],{kind:'banned'}),'ban');
+ assert.equal(group([paid],{archived:true,kind:'banned'}),'archive');
+ assert.equal(group([paid],{missing:true}),'other');
+ assert.ok(ctx.priority({kind:'active'},zero)>ctx.priority({kind:'active'},paid));
+});
