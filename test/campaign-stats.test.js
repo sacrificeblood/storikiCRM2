@@ -28,3 +28,23 @@ test('Tracker clicks accumulate per sub1 independently of Facebook campaign coun
  const {rows}=aggregate([event('15'),event(5)],[{name,spend:30},{name,spend:20}]);
  assert.equal(rows[0].clicks,20);
 });
+test('Deo Lanos buyer aliases match tracker and FB by exact deo tag',()=>{
+ const data=aggregate([{groups:[{value:name}],metrics:{depts:{today:2}}}],[{name,spend:15},{name:name.replace('_deo_', '_minon_'),spend:55}]);
+ for(const display_name of ['Део Ланос','DEO_LANOS','Deo-Lanos','deo']){
+   const buyer={id:'buyer',role:'buyer',display_name};
+   const {rows}=scope(data,buyer,[buyer]);
+   assert.equal(rows.length,1);
+   assert.equal(rows[0].deposits,2);
+   assert.equal(rows[0].spend,15);
+   buyer.stats_tags=[];
+   assert.equal(scope(data,buyer,[buyer]).rows.length,0);
+ }
+});
+test('Team totals combine creatives without publishing sub1',()=>{
+ const {teamBreakdown}=require('../campaign-stats');
+ const result=teamBreakdown(aggregate([],[{name,spend:10},{name:name.replace('1234','1235'),spend:20}]));
+ assert.equal(result.rows.length,1);
+ assert.equal(result.rows[0].spend,30);
+ assert.equal(result.rows[0].count,2);
+ assert.equal('sub1' in result.rows[0],false);
+});

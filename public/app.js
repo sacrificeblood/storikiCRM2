@@ -6419,10 +6419,10 @@
   }
 
   function setActiveTab(id){
-    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabStatsBtn'].forEach(btnId=>{
+    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabStatsBtn','tabTeamStatsBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabStatsBtn:'Статистика кампаний',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
+    const titles={tabTeamStatsBtn:'Итоги команды',tabStatsBtn:'Статистика кампаний',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -6460,6 +6460,10 @@
   document.getElementById('tabStatsBtn').addEventListener('click',()=>{
     currentView='stats';hideAllViews();setActiveTab('tabStatsBtn');
     document.getElementById('statsView').hidden=false;window.openCampaignStats();
+  });
+  document.getElementById('tabTeamStatsBtn').addEventListener('click',()=>{
+    currentView='team-stats';hideAllViews();setActiveTab('tabTeamStatsBtn');
+    document.getElementById('statsView').hidden=false;window.openCampaignStats(true);
   });
   document.getElementById('tabDatabaseBtn').addEventListener('click',()=>{
     currentView='database';

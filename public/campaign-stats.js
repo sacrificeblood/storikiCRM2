@@ -13,7 +13,7 @@ function rates(r){
 }
 const value=(r,k)=>r[k]===null?'—':['cpd','epc'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
-let rows=[],sort='spend',dir=-1,request=0;
+let team=false,rows=[],sort='spend',dir=-1,request=0;
 function filters(){
   for(const key of ['buyer','assistant','geo']){
     const field=$(key),old=field.value;
@@ -37,8 +37,8 @@ function draw(){
   view.querySelector('.statTable').hidden=!list.length;
   keys.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
   for(const r of [total,...list]){
-    const tr=el('tr',''),first=el('td',r===total?'Итого · '+list.length+' sub1':r.sub1);
-    if(r!==total)first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':!r.count?'Только трекер':''].filter(Boolean).join(' · ')));
+    const tr=el('tr',''),first=el('td',r===total?(team?'Итого по выборке':'Итого · '+list.length+' sub1'):r.sub1);
+    if(r!==total)first.append(el('small',[team?'':r.buyer,team?'':r.assistant,!r.tracked?'Только Facebook':!r.count?'Только трекер':''].filter(Boolean).join(' · ')));
     tr.append(first);
     for(const k of keys)tr.append(el('td',value(r,k),k==='profit'||k==='roi'&&r.spend?sign(r.profit):''));
     body.append(tr);
@@ -49,11 +49,11 @@ async function load(){
   const seq=++request;
   $('statStatus').textContent='Загружаю трекер и Facebook…';$('statData').hidden=true;
   try{
-    const res=await fetch('/api/campaign-stats?'+new URLSearchParams({from:$('from').value,to:$('to').value}));
+    const res=await fetch('/api/campaign-stats?'+new URLSearchParams({view:team?'team':'personal',from:$('from').value,to:$('to').value}));
     const data=await res.json().catch(()=>({}));
     if(seq!==request)return;
     if(!res.ok)throw Error(data.error||'Нет доступа к отчёту');
-    rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
+    rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.geo].join(' · '):r.sub1,profit:r.revenue-r.spend,roi:r.spend?r.revenue/r.spend-1:-Infinity}));
     filters();draw();$('statData').hidden=false;
     $('statStatus').textContent='Данные за '+$('from').value+' — '+$('to').value+' · UTC+3'+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
   }catch(e){if(seq===request)$('statStatus').textContent=e.message;}
@@ -87,5 +87,14 @@ $('statAdmin').ontoggle=async()=>{
     };wrap.append(line);
   }
 };
-window.openCampaignStats=()=>{$('statAdmin').hidden=window.currentUser?.role!=='admin';load();};
+window.openCampaignStats=(shared=false)=>{
+  if(team!==shared){
+    for(const id of ['buyer','assistant','geo','query'])$(id).value='';
+    team=shared;
+  }
+  $('statHead').firstElementChild.textContent=team?'Баер · Ассист · GEO':'Sub1';
+  $('query').placeholder=team?'Баер, ассист или GEO':'Крео, CBO или sub1';
+  $('statAdmin').hidden=team||window.currentUser?.role!=='admin';
+  load();
+};
 })();

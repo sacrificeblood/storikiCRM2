@@ -76,10 +76,12 @@ async function report(team,from,to){
   return cache.get(key).job;
 }
 function aliases(user){
-  if(user.stats_tags!=null)return user.stats_tags;
+  const normalize=s=>s.toLowerCase().trim();
+  const isDeo=s=>['deolanos','деоланос','деоланоса'].includes(normalize(s).replace(/[\s_.-]/g,''));
+  if(user.stats_tags!=null)return [...new Set(user.stats_tags.map(t=>user.role==='buyer'&&isDeo(t)?'deo':normalize(t)))];
   const name=user.display_name.toLowerCase().trim();
   if(['stork','lancer','lance','лансер сторк'].includes(name))return ['lancer','lance','stork'];
-  if(['deolanos','deo lanos','деоланос'].includes(name))return ['deo'];
+  if(user.role==='buyer'&&isDeo(name))return ['deo'];
   return /^[a-z0-9.-]+$/.test(name)?[name]:[];
 }
 function scope(report,user,users){
@@ -89,6 +91,18 @@ function scope(report,user,users){
   if(!owner||!me)return {rows:[]};
   const owns=(account,tag)=>aliases(account).includes(tag)&&!users.some(other=>other.id!==account.id&&other.role===account.role&&aliases(other).includes(tag));
   return {rows:report.rows.filter(r=>owns(owner,r.buyer)&&(me.role==='buyer'||owns(me,r.assistant)))};
+}
+function teamBreakdown({rows}){
+  const groups=new Map();
+  for(const r of rows){
+    const key=JSON.stringify([r.buyer,r.assistant,r.geo]);
+    if(!groups.has(key))groups.set(key,{buyer:r.buyer,assistant:r.assistant,geo:r.geo,tracked:false});
+    const group=groups.get(key);
+    group.tracked ||= r.tracked;
+    for(const k of ['spend','revenue','deposits','installs','regs','sales','count','clicks'])
+      group[k]=(group[k]||0)+r[k];
+  }
+  return {rows:[...groups.values()]};
 }
 function register(app,pool){
   const users=async()=> (await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin' ORDER BY display_name")).rows;
@@ -103,12 +117,14 @@ function register(app,pool){
     try{
       const list=await users(),u=list.find(x=>x.id===req.params.id);
       if(!u)return res.sendStatus(404);
-      if(list.some(x=>x.id!==u.id&&x.role===u.role&&aliases(x).some(t=>tags.includes(t))))return res.sendStatus(409);
-      await pool.query('UPDATE users SET stats_tags=$1 WHERE id=$2',[tags,u.id]);res.json({ok:true});
+      const resolved=aliases({...u,stats_tags:tags});
+      if(list.some(x=>x.id!==u.id&&x.role===u.role&&aliases(x).some(t=>resolved.includes(t))))return res.sendStatus(409);
+      await pool.query('UPDATE users SET stats_tags=$1 WHERE id=$2',[resolved,u.id]);res.json({ok:true});
     }catch{res.sendStatus(500);}
   });
   app.get('/api/campaign-stats',async(req,res)=>{
-    if(req.user.role!=='admin'&&req.user.permissions.reports===false)return res.sendStatus(403);
+    const teamView=req.query.view==='team';
+    if(!teamView&&req.user.role!=='admin'&&req.user.permissions.reports===false)return res.sendStatus(403);
     const {from,to}=req.query;
     const valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().startsWith(s);
     if(!valid(from)||!valid(to)||from>to||to>today()||Date.parse(to)-Date.parse(from)>90*86400000)return res.status(400).json({error:'Выбери период до 91 дня без будущих дат.'});
@@ -116,8 +132,8 @@ function register(app,pool){
       const info=await tb.connection();
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');
       const data=await report(info.teamId,from,to);
-      res.set('Cache-Control','no-store').json(scope(data,req.user,await users()));
+      res.set('Cache-Control','no-store').json(teamView?teamBreakdown(data):scope(data,req.user,await users()));
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={register,parse,aggregate,scope,report,today};
+module.exports={teamBreakdown,register,parse,aggregate,scope,report,today};
