@@ -217,3 +217,31 @@ test('Ad rejection and WITH_ISSUES take precedence over zero spend before openin
  const next=merge(rows,[active],campaigns,day,start+60000);
  assert.equal(next[0].campaigns[0].ads,undefined);
 });
+test('Tree follows an open cabinet on regrouping and preserves manually collapsed branches',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor'),'utf8');
+ const ctx={};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('function followAccounts('),source.indexOf('function draw(')),ctx);
+ const sections={idle:[],error:[{a:{id:'1'}}],other:[{a:{id:'2'}}]};
+ const state=new Map([['error',false],['other',false]]);
+ ctx.followAccounts(sections,new Map(),state);
+ assert.equal(state.get('error'),false);
+ ctx.followAccounts(sections,new Map([['1','idle']]),state);
+ assert.equal(state.get('error'),true);
+ assert.equal(state.get('other'),false);
+ ctx.followAccounts({live:sections.error},new Map([['1','error']]),state);
+ assert.equal(state.get('live'),true);
+});
+test('Diagnostics preserve visible campaign position and horizontal scroll when branches change height',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor'),'utf8');
+ const scroller={scrollTop:330,scrollLeft:55,querySelector:()=>({getBoundingClientRect:()=>({bottom:100})}),getBoundingClientRect:()=>({bottom:600})};
+ const row=(key,y)=>({dataset:{row:key},closest:()=>null,classList:{contains:()=>key.startsWith('campaign:')},getBoundingClientRect:()=>({top:y,bottom:y+60})});
+ const list={parentElement:scroller,querySelectorAll:()=>[row('group:live',100),row('campaign:1:2',160)]};
+ const ctx={list,document:{activeElement:null}};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('function followAccounts('),source.indexOf('function draw(')),ctx);
+ const restore=ctx.rememberTree({},new Map());
+ scroller.scrollLeft=0;
+ list.querySelectorAll=()=>[row('group:live',100),row('campaign:1:2',440)];
+ restore();
+ assert.equal(scroller.scrollTop,610);
+ assert.equal(scroller.scrollLeft,55);
+});

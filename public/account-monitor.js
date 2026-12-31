@@ -47,25 +47,30 @@ const groups={
   staleArchive:'Нет свежих данных FB от 72 часов'
 };
 const expanded=new Map();
+const searchExpanded=new Map();
 function branch(key,items,filtered){
   const wrap=el('div','','fmBranch '+key);
+  wrap.dataset.group=key;
+  const state=filtered?searchExpanded:expanded;
   const panel=el('div','');
   const count=items.reduce((n,i)=>n+i.rows.length,0);
   const head=el('button','','fmBranchHead');
+  head.dataset.row='group:'+key;
   head.type='button';head.onclick=()=>toggle(panel.hidden);
   head.append(el('span',groups[key],'fmName'),el('span',String(items.length),'fmCount'),
     el('span','Кампаний · '+count),el('strong',money(items.reduce((n,i)=>n+i.spend,0))));
   function toggle(on,remember=true){
-    if(remember)expanded.set(key,on);
+    if(remember)state.set(key,on);
     panel.hidden=!on;head.setAttribute('aria-expanded',String(on));
     if(on&&!panel.childElementCount)panel.append(...items.map(({a,rows})=>createAccount(a,rows)));
   }
   wrap.append(head,panel);
-  toggle(filtered||(expanded.get(key)??(key==='live'||key==='idle')),false);
+  toggle(state.get(key)??(filtered||key==='live'||key==='idle'),false);
   return wrap;
 }
 function campaignRow(a,c){
   const row=el('div','','fmCampaign');
+  row.dataset.row='campaign:'+a.id+':'+c.id;
   const name=el('div',c.name);
   name.append(el('small',[c.buyer||'Без привязки',c.assistant,c.id].filter(Boolean).join(' · ')));
   const status=el('span','');
@@ -109,6 +114,8 @@ function campaignRow(a,c){
 function createAccount(a,rows){
   const wrap=el('div','','fmAccount');
   const header=el('button','','fmGrid fmAccountHead');
+  header.dataset.row='account:'+a.id;
+  header.dataset.account=a.id;
   header.type='button';
   const title=el('span',a.name,'fmName');
   title.append(el('small',[a.id,...new Set(rows.map(c=>c.buyer||'Без привязки'))].join(' · ')));
@@ -143,7 +150,7 @@ function createAccount(a,rows){
       for(const c of a.campaigns)if(!c.ads)c.ads=ads.get(c.id);
       a.adsChecked=true;
       // Rebuild counters and filters together, even if the group did not change.
-      if(ads.size&&accounts.includes(a))draw();
+      if(ads.size&&accounts.includes(a))draw(true);
       else note.textContent='По этим кампаниям нет данных объявлений.';
     }catch{note.textContent='Статусы объявлений недоступны. Показаны данные кампаний.';}
     finally{a.checking=false;}
@@ -165,7 +172,40 @@ function createAccount(a,rows){
   wrap.append(header,panel);
   return wrap;
 }
-function draw(){
+// Only follow accounts the user can still see in an unfolded branch.
+function followAccounts(sections,previous,state){
+  for(const [key,items] of Object.entries(sections)){
+    if(items.some(({a})=>previous.has(String(a.id))&&previous.get(String(a.id))!==key))state.set(key,true);
+  }
+}
+function rememberTree(sections,state){
+  const scroller=list.parentElement;
+  const top=scroller.querySelector('.fmHeader').getBoundingClientRect().bottom;
+  const bottom=scroller.getBoundingClientRect().bottom;
+  const left=scroller.scrollLeft,scrollTop=scroller.scrollTop;
+  const previous=new Map(),anchors=[];
+  const focus=document.activeElement;
+  for(const row of list.querySelectorAll('[data-row]')){
+    if(row.closest('[hidden]'))continue;
+    const open=row.dataset.account&&row.getAttribute('aria-expanded')==='true';
+    if(open)previous.set(row.dataset.account,row.closest('.fmBranch').dataset.group);
+    const rect=row.getBoundingClientRect();
+    if(rect.bottom<=top||rect.top>=bottom)continue;
+    // Keep the clicked account in place, or the campaign being read deep in the list.
+    const rank=row===focus?0:open||row.classList.contains('fmCampaign')?1:2;
+    anchors.push({key:row.dataset.row,y:rect.top,rank});
+  }
+  followAccounts(sections,previous,state);
+  return ()=>{
+    const rows=new Map(Array.from(list.querySelectorAll('[data-row]'),row=>[row.dataset.row,row]));
+    const anchor=anchors.sort((a,b)=>a.rank-b.rank).find(a=>rows.has(a.key));
+    scroller.scrollLeft=left;
+    if(anchor)scroller.scrollTop+=rows.get(anchor.key).getBoundingClientRect().top-anchor.y;
+    else scroller.scrollTop=scrollTop;
+    if(focus?.dataset.row)rows.get(focus.dataset.row)?.focus({preventScroll:true});
+  };
+}
+function draw(preserve=false){
   const status=$('fmStatus').value,q=$('fmSearch').value.trim().toLowerCase();
   const items=[];
   let archived=0,active=0;
@@ -190,8 +230,11 @@ function draw(){
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);
   for(const key of ['stale','staleArchive'])sections[key].sort((x,y)=>(y.a.synced||0)-(x.a.synced||0));
   const filtered=!!(q||status||$('fmIdle').checked);
+  const restore=preserve&&list.childElementCount?rememberTree(sections,filtered?searchExpanded:expanded):null;
+  if(!preserve)searchExpanded.clear();
   list.replaceChildren(...Object.entries(sections).filter(([,entries])=>entries.length).map(([key,entries])=>branch(key,entries,filtered)));
   if(!items.length)list.append(el('p',archive?'В архиве нет подходящих кабинетов':'Нет кабинетов по этим фильтрам','fmEmpty'));
+  restore?.();
 }
 async function load(force=false){
   if(view.hidden||busy)return;
@@ -214,17 +257,17 @@ async function load(force=false){
     if(changed||force||!accounts.length)accounts=data.accounts;
     $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':'Проверено ')+date(data.at);
     if(data.updating)delay=10000;
-    if(changed||force||!list.childElementCount)draw();
+    if(changed||force||!list.childElementCount)draw(true);
   }catch(e){if(current===seq)$('fmTime').textContent=e.message+' · данные могут устареть';}
   finally{
     if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
   }
 }
-for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=draw;
+for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=()=>draw();
 $('fmRefresh').onclick=()=>load(true);
 $('fmCurrent').onclick=()=>{archive=false;draw();};
 $('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
-window.closeAccountMonitor=()=>{view.hidden=true;accounts=[];stamp=0;opened.clear();expanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
+window.closeAccountMonitor=()=>{view.hidden=true;accounts=[];stamp=0;opened.clear();expanded.clear();searchExpanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
 window.openAccountMonitor=()=>{
   view.hidden=false;
   $('fmCanvas').textContent=$('workspaceSwitcher')?.selectedOptions[0]?.textContent||window.currentUser?.name||'';
