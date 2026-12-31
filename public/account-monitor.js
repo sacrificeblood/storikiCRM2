@@ -35,8 +35,7 @@ function groupOf(a){
   if(a.archived)return a.kind==='stale'?'staleArchive':'archive';
   if(a.kind==='stale')return 'stale';
   if(a.kind==='banned')return 'ban';
-  if(!a.missing&&a.kind==='active'&&rows.some(c=>c.spend>0&&c.ads?.active!==0&&
-    (c.delivery==='growing'||c.delivery==='observing')))return 'live';
+  if(!a.missing&&a.kind==='active'&&rows.some(c=>c.status==='ACTIVE'&&c.spend>0&&!c.issue&&c.ads?.active!==0))return 'live';
   if(a.kind==='payment'||rows.some(c=>priority(a,c)===3))return 'error';
   if(rows.some(c=>idle(a,c)))return 'idle';
   return 'other';
@@ -135,7 +134,7 @@ function createAccount(a,rows){
   const stopped=rows.filter(c=>idle(a,c)).length;
   const errors=rows.filter(c=>priority(a,c)===3).length;
   if(errors)count.append(el('small','С ошибкой · '+errors,'fmDanger'));
-  if(stopped)count.append(el('small',stopped+' без расхода','fmWarn'));
+  if(stopped)count.append(el('small','Проверить расход · '+stopped,'fmWarn'));
   header.append(title,kind,added,ban,count,el('strong',a.missing?'—':money(total(rows))));
   const panel=el('div','','fmChildren');
   async function checkAds(){
@@ -224,7 +223,7 @@ function draw(preserve=false){
   const all=items.flatMap(x=>x.rows);
   const noSpend=items.reduce((n,{a,rows})=>n+rows.filter(c=>idle(a,c)).length,0);
   const errors=items.reduce((n,{a,rows})=>n+rows.filter(c=>priority(a,c)===3).length,0);
-  $('fmSummary').textContent='Кабинетов '+items.length+'   ·   Кампаний '+all.length+'   ·   С ошибкой '+errors+'   ·   Без расхода '+noSpend+'   ·   Сегодня '+money(items.reduce((n,x)=>n+x.spend,0));
+  $('fmSummary').textContent='Кабинетов '+items.length+'   ·   Кампаний '+all.length+'   ·   С ошибкой '+errors+'   ·   Проверить расход '+noSpend+'   ·   Сегодня '+money(items.reduce((n,x)=>n+x.spend,0));
   const sections=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]));
   for(const item of items)sections[groupOf(item.a)].push(item);
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);

@@ -120,7 +120,7 @@ test('One spending campaign keeps a mixed cabinet live, even with diagnostics or
  const error={...zero,ads:{issues:[{code:'rejected'}]}};
  assert.equal(group([zero,paid,error]),'live');
  assert.equal(group([stalled,{...paid,delivery:'observing'}]),'live');
- assert.equal(group([zero,stalled]),'idle');
+ assert.equal(group([zero,stalled]),'live');
  assert.equal(group([zero,{...paid,status:'PAUSED',delivery:'off'}]),'idle');
  assert.equal(group([error]),'error');
  assert.equal(group([paid],{kind:'banned'}),'ban');
@@ -214,6 +214,9 @@ test('Ad rejection and WITH_ISSUES take precedence over zero spend before openin
  assert.equal(ctx.groupOf(a),'error');
  assert.equal(ctx.campaignProblem({...a.campaigns[0],ads:{active:0,count:1,issues:[]}}),'noAds');
  assert.equal(ctx.groupOf({...a,campaigns:[...a.campaigns,{...a.campaigns[3],delivery:'growing',spend:5}]}),'live');
+ const flat={...a.campaigns[3],delivery:'idle',spend:1.14};
+ assert.equal(ctx.groupOf({...a,campaigns:[flat]}),'live');
+ assert.equal(ctx.isIdle(a,flat),true);
  const next=merge(rows,[active],campaigns,day,start+60000);
  assert.equal(next[0].campaigns[0].ads,undefined);
 });

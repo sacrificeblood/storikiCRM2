@@ -1,4 +1,4 @@
-const {state,effectiveKind,delivery}=require('./fb-status');
+const {state,effectiveKind}=require('./fb-status');
 const metrics=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
 function validColumns(keys){
   return Array.isArray(keys)&&keys.length===metrics.length&&metrics.every(k=>keys.includes(k));
@@ -227,8 +227,8 @@ function applyAccountStatus(report,accounts,now=Date.now()){
     const kind=effectiveKind(account,now);
     const live=new Set();
     if(kind==='active')for(const c of account.campaigns||[]){
-      if(c.day!==day||!(c.spend>0)||!c.since||c.issue||c.ads?.active===0)continue;
-      if(['growing','observing'].includes(delivery(c,now)))live.add(String(c.id));
+      // A flat spend graph is a warning. It does not imply a pause.
+      if(c.day===day&&c.status==='ACTIVE'&&c.spend>0&&!c.issue&&c.ads?.active!==0)live.add(String(c.id));
     }
     status.set(accountKey(account.account_id),{kind,live});
   }

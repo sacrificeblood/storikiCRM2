@@ -1627,14 +1627,14 @@
         <input type="search" id="fmSearch" placeholder="Кабинет, ID или кампания" aria-label="Поиск кабинета или кампании">
         <span id="fmCanvas"></span>
         <select id="fmStatus" aria-label="Статус кабинета"><option value="">Все статусы</option><option value="active">Активные</option><option value="banned">Забаненные</option><option value="payment">Ошибка оплаты</option><option value="stale">Нет свежих данных FB</option><option value="other">Остальные</option></select>
-        <label><input type="checkbox" id="fmIdle"> Без расхода</label>
+        <label><input type="checkbox" id="fmIdle"> Проверить расход</label>
       </div>
       <div id="fmSummary"></div>
       <div class="fmScroll">
         <div class="fmGrid fmHeader"><span>Кабинет / баер</span><span>Статус</span><span>Добавлен</span><span>Блокировка</span><span>Кампании</span><span>Расход сегодня</span></div>
         <div id="fmRows"></div>
       </div>
-      <p class="fmHelp">Время UTC+3. Если за 24 часа нет синхронизации FB и роста расхода, активность кабинета не подтверждена. После 72 ч без свежих данных или в бане кабинет переходит в архив. При восстановлении активности он вернётся автоматически. «≈» — оценка по последнему изменению в TraffBraza при импорте. Остальные даты — время обнаружения бана. Без расхода — активные кампании без выявленных ошибок с нулём за сегодня или без роста от 30 минут.</p>
+      <p class="fmHelp">Время UTC+3. Если за 24 часа нет синхронизации FB и роста расхода, активность кабинета не подтверждена. После 72 ч без свежих данных или в бане кабинет переходит в архив. При восстановлении активности он вернётся автоматически. «≈» — оценка по последнему изменению в TraffBraza при импорте. Остальные даты — время обнаружения бана. Проверить расход — активные кампании без выявленных ошибок с нулём за сегодня или без роста от 30 минут.</p>
     </section>
     <section id="statsView" hidden>
       <form id="statForm"><label>Начало периода<input type="date" id="from" required></label><label>Конец периода<input type="date" id="to" required></label>
@@ -1699,8 +1699,8 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=12"></script>
-<script src="campaign-stats.js?v=20"></script>
+<script src="account-monitor.js?v=13"></script>
+<script src="campaign-stats.js?v=21"></script>
 <script src="app.js?v=81"></script>
 <script src="storage-shim.js?v=29"></script>
 </body>

@@ -249,7 +249,7 @@ test('A paid historical sub1 needs current delivery on its own account and campa
    assert.equal(current({kind}).active,false);
  }
  for(const changes of [{ads:{active:0}}, {day:'2026-12-30'}, {status:'PAUSED'}, {spend:0},
-   {since:syncNow-30*60000}, {issue:'payment'}]){
+   {issue:'payment'}]){
    const row=current({campaigns:[{...live,...changes},{...live,id:'unrelated'}]});
    assert.equal(row.active,false);
    assert.equal(row.spend,7);
@@ -257,6 +257,6 @@ test('A paid historical sub1 needs current delivery on its own account and campa
  }
  assert.equal(current({missing:true}).active,false);
  assert.equal(current({campaigns:[]}).active,false);
- assert.equal(current({campaigns:[{...live,since:syncNow-29*60000,growth:syncNow-29*60000}]}).active,true);
+ assert.equal(current({campaigns:[{...live,since:syncNow-55*60000,growth:syncNow-55*60000}]}).active,true);
  assert.equal(current({}).active,true);
 });
