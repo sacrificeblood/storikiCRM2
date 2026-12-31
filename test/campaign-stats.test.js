@@ -213,3 +213,25 @@ test('Frozen FB status stops contributing active campaigns but keeps historical 
  assert.equal(result.rows[0].accounts[1].stale,true);
  assert.equal(applyAccountStatus(cached,[{...stale,synced:now}],now).rows[0].accounts[0].active,1);
 });
+test('Active-only report keeps shared sub1 metrics together and filters before the team rollup',()=>{
+ const {teamBreakdown,applyAccountStatus}=require('../campaign-stats');
+ const now=Date.parse('2026-12-31T01:00:00Z');
+ const ad={name,campaignId:'1',adAccountId:'act_42',status:'ACTIVE',spend:5};
+ const report=aggregate([{groups:[{value:name}],metrics:{sales:{today:2}}}],[
+   ad,{...ad,campaignId:'2',effectiveStatus:'PAUSED',spend:7},
+   {...ad,campaignId:'3',name:name.replace('1234','1235'),status:'PAUSED',spend:9},
+   {...ad,campaignId:'4',name:name.replace('1234','1236'),adAccountId:'43'},
+   {...ad,campaignId:'5',name:name.replace('1234','1237'),adAccountId:'44'},
+   {...ad,campaignId:'6',name:name.replace('1234','1238'),status:'UNKNOWN'}
+ ]);
+ const personal=applyAccountStatus(report,[
+   {account_id:'42',kind:'active',synced:now},{account_id:'43',kind:'banned'},
+   {account_id:'44',kind:'active',synced:now-48*3600000}
+ ],now);
+ const live=personal.rows.filter(r=>r.active);
+ assert.deepEqual(live.map(r=>[r.sub1,r.spend,r.deposits]),[[name,12,2]]);
+ const team=teamBreakdown(personal);
+ assert.deepEqual(team.rows.filter(r=>r.active).map(r=>[r.spend,r.deposits]),[[12,2]]);
+ assert.equal(team.rows.reduce((total,r)=>total+r.spend,0),36);
+ assert.ok(team.rows.every(r=>!('accounts' in r)&&!('sub1' in r)));
+});

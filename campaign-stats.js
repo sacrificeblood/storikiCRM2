@@ -205,8 +205,11 @@ function scope(report,user,users){
 function teamBreakdown({rows,audit,loadedAt}){
   const groups=new Map();
   for(const r of rows){
-    const key=JSON.stringify([r.buyer,r.assistant,r.geo,r.creative]);
-    if(!groups.has(key))groups.set(key,{buyer:r.buyer,assistant:r.assistant,creative:r.creative,geo:r.geo,tracked:false});
+    // Keep active and inactive sub1 totals separate until the user filters them.
+    // Team rows never carry raw sub1 names or account details.
+    const active=!!r.active;
+    const key=JSON.stringify([r.buyer,r.assistant,r.geo,r.creative,active]);
+    if(!groups.has(key))groups.set(key,{buyer:r.buyer,assistant:r.assistant,creative:r.creative,geo:r.geo,active,tracked:false});
     const group=groups.get(key);
     group.tracked ||= r.tracked;
     for(const k of ['spend','revenue','deposits','installs','regs','count','clicks','fbClicks','impressions','uniqueClicks'])
@@ -223,8 +226,10 @@ function applyAccountStatus(report,accounts,now=Date.now()){
     if(kind==='stale'||kind==='gone')return {...a,active:0,unknown:a.unknown+a.active,stale:true};
     return a;
   }
-  return {...report,rows:report.rows.map(row=>({...row,accounts:row.accounts.map(update)
-    .sort((a,b)=>b.active-a.active||b.count-a.count)}))};
+  return {...report,rows:report.rows.map(row=>{
+    const placements=row.accounts.map(update).sort((a,b)=>b.active-a.active||b.count-a.count);
+    return {...row,accounts:placements,active:placements.some(a=>a.active>0)};
+  })};
 }
 function register(app,pool,monitor){
   app.put('/api/campaign-stats/columns',async(req,res)=>{
@@ -267,12 +272,13 @@ function register(app,pool,monitor){
       const [prefs,people,monitorRows]=await Promise.all([
         pool.query('SELECT stats_columns FROM users WHERE id=$1',[req.user.id]),
         teamView?null:users(),
-        teamView?null:pool.query(`SELECT account_id, data->>'kind' AS kind, data->'missing' AS missing,
+        pool.query(`SELECT account_id, data->>'kind' AS kind, data->'missing' AS missing,
           data->'synced' AS synced, data->'lastSpendAt' AS "lastSpendAt"
           FROM fb_account_monitor WHERE team_id=$1 AND account_id<>'@sync'`,[String(info.teamId)])
       ]);
       const columns=prefs.rows[0]?.stats_columns;
-      const result=teamView?teamBreakdown(data):applyAccountStatus(scope(data,req.user,people),monitorRows.rows);
+      const current=applyAccountStatus(teamView?data:scope(data,req.user,people),monitorRows.rows);
+      const result=teamView?teamBreakdown(current):current;
       res.set('Cache-Control','no-store').json({...result,columns:validColumns(columns)?columns:metrics,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });

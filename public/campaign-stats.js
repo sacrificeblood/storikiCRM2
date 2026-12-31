@@ -58,7 +58,7 @@ function filters(){
 }
 const expanded=new Set();
 function sum(items){
-  const result={};
+  const result={active:items.some(r=>r.active)};
   for(const k of ['spend','revenue','clicks','installs','regs','deposits','fbClicks','impressions','uniqueClicks'])
     result[k]=items.reduce((n,r)=>n==null||r[k]==null?null:n+r[k],0);
   return rates(result);
@@ -158,7 +158,11 @@ function sub1Cell(first,r){
 }
 function draw(){
   closeAccounts();
-  const list=rows.filter(r=>['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)&&r.sub1.toLowerCase().includes($('query').value.trim().toLowerCase()));
+  const onlyActive=$('statActive').getAttribute('aria-pressed')==='true';
+  const query=$('query').value.trim().toLowerCase();
+  const list=rows.filter(r=>(!onlyActive||r.active)
+    &&['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)
+    &&r.sub1.toLowerCase().includes(query));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
   for(const k of keys){
@@ -174,6 +178,7 @@ function draw(){
   columns.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
   for(const r of visible){
     const tr=el('tr','',r.level||''),first=el('td','');
+    if(r.active)tr.classList.add('statLive');
     if(!team){
       sub1Cell(first,r);
     }else if(r.branch){
@@ -195,6 +200,7 @@ function draw(){
     for(const k of columns)tr.append(metric('td',r,k));
     body.append(tr);
   }
+  $('statEmpty').textContent=onlyActive?'Нет активных кампаний с расходом по этим фильтрам.':'Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.';
   $('statEmpty').hidden=!!list.length;
 }
 function showAudit(data){
@@ -290,6 +296,12 @@ for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
   $('to').value=n===0?ago(1):day;
   $('from').value=n<=1?$('to').value:ago(n-1);
   load();
+};
+$('statActive').onclick=()=>{
+  const toggle=$('statActive');
+  toggle.setAttribute('aria-pressed',String(toggle.getAttribute('aria-pressed')!=='true'));
+  draw();
+  view.querySelector('.statTable').scrollTop=0;
 };
 for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{if(id==='buyer')filters();draw();};
 let columns=keys.slice(),draft,dragged,revision=0,savedRevision=0;
@@ -398,6 +410,7 @@ $('statAdmin').ontoggle=async()=>{
 window.openCampaignStats=(shared=false)=>{
   if(team!==shared){
     for(const id of ['buyer','assistant','geo','query'])$(id).value='';
+    $('statActive').setAttribute('aria-pressed','false');
     team=shared;
   }
   view.classList.toggle('personalStats',!team);

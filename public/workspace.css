@@ -777,3 +777,23 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #app #statsView #statRows td:not(:first-child){min-width:48px}
   #statsView .statTable{max-height:max(265px,calc(100dvh - 378px))}
 }
+
+/* Activity is independent of the profit and ROI text colors. */
+#statsView #statActive{
+  display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:5px 10px;font-size:12px;
+}
+#statsView #statActive::before{
+  content:"";width:22px;height:13px;border-radius:9px;
+  background:radial-gradient(circle at 6.5px center,var(--ui-panel) 4px,transparent 4.7px),var(--ui-muted)
+}
+#statsView #statActive[aria-pressed=true]{
+  color:var(--gain)!important;border-color:color-mix(in srgb,var(--gain) 40%,var(--ui-border))!important;
+  background:color-mix(in srgb,var(--gain) 9%,var(--ui-panel))!important
+}
+#statsView #statActive[aria-pressed=true]::before{
+  background:radial-gradient(circle at 15.5px center,var(--ui-panel) 4px,transparent 4.7px),var(--gain)
+}
+#statRows tr.statLive{--row:color-mix(in srgb,var(--gain) 8%,var(--ui-panel))}
+#statRows tr.statLive:nth-child(odd){--row:color-mix(in srgb,var(--gain) 8%,var(--ui-bg))}
+#statRows tr.statLive:hover{--row:color-mix(in srgb,var(--gain) 14%,var(--ui-panel))}
+@media(min-width:1024px){#statsView #statActive{min-height:27px;padding-block:3px}}
