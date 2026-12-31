@@ -1121,7 +1121,7 @@
 </style>
 <link rel="stylesheet" href="/workspace.css?v=33">
 <link rel="stylesheet" href="/account-monitor.css?v=8">
-<link rel="stylesheet" href="/interface.css?v=2">
+<link rel="stylesheet" href="/interface.css?v=3">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1679,7 +1679,9 @@
           <button type="button" id="statActive" aria-pressed="false" title="Включённые кампании с расходом сегодня. Учитывается весь расход по подходящим sub1 за выбранный период.">Только активные</button>
           <button type="button" id="statConfigure" aria-haspopup="dialog">Колонки</button>
         </div>
-        <div class="statTable"><table><thead><tr id="statHead"><th>Sub1</th></tr></thead><tbody id="statRows"></tbody></table></div>
+        <div class="stat-frame">
+          <div class="statTable"><table><thead><tr id="statHead"><th>Sub1</th></tr></thead><tbody id="statRows"></tbody></table></div>
+        </div>
         <p id="statEmpty">Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.</p>
         <details id="statAudit" hidden><summary></summary><div></div></details>
       </div>
