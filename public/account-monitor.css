@@ -14,7 +14,7 @@
 #fbMonitor .fmFilters label{display:flex;align-items:center;gap:7px;padding:8px;cursor:pointer;color:var(--warn)}
 #fbMonitor input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--warn)}
 #fmSummary,#fbMonitor .fmHelp{color:var(--ui-muted);font-size:12px;line-height:1.6;margin-block:14px}
-#fbMonitor .fmScroll{overflow:auto;border:1px solid var(--ui-border);background:var(--ui-panel);border-radius:12px;max-height:65dvh}
+#fbMonitor .fmScroll{overflow:auto;overflow-anchor:none;border:1px solid var(--ui-border);background:var(--ui-panel);border-radius:12px;max-height:65dvh}
 #fbMonitor .fmGrid{display:grid;grid-template-columns:minmax(220px,2.1fr) minmax(118px,1fr) 1fr 1fr 1fr 1fr;min-width:940px;align-items:center;gap:14px;padding:14px 16px;text-align:left;width:100%;box-sizing:border-box}
 #fbMonitor .fmHeader{position:sticky;top:0;z-index:2;background:var(--ui-raised);color:var(--ui-muted);font-size:12px;font-weight:600}
 #fbMonitor .fmAccount{min-width:940px;border-top:1px solid var(--ui-border)}
@@ -59,13 +59,15 @@
 #fbMonitor .fmCampaign>div:first-child{position:relative}
 #fbMonitor .fmCampaign>div:first-child:before{left:-15px}
 @media (min-width:1024px){
-  #fbMonitor{padding-block:12px 32px}
+  #fbMonitor{display:flex;flex-direction:column;padding-block:12px 16px}
+  #fbMonitor > :not(.fmScroll){flex:none}
+  #fbMonitor .fmHelp{margin-block:8px 0}
   #fbMonitor .fmFilters{margin:10px 0 0}
   #fbMonitor .fmBar{gap:8px}
   #fbMonitor :is(input:not([type=checkbox]),select,.fmBar button){min-height:32px;font-size:12px;padding:5px 10px}
   #fbMonitor .fmTabs button{min-height:26px}
   #fbMonitor #fmSummary{margin-block:9px}
-  #fbMonitor .fmScroll{max-height:max(280px,calc(100dvh - 224px))}
+  #fbMonitor .fmScroll{flex:0 1 auto;min-height:min(220px,40dvh);max-height:none;overscroll-behavior:contain}
   #fbMonitor .fmGrid{padding:9px 13px;gap:10px}
   #app #fbMonitor .fmAccountHead{font-size:12px}
   #app #fbMonitor .fmBranchHead{padding:8px 13px}
