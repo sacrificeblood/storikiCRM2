@@ -1,4 +1,4 @@
-const {state,effectiveKind}=require('./fb-status');
+const {state,effectiveKind,delivery}=require('./fb-status');
 const metrics=['spend','revenue','profit','roi','deposits','cpd','installs','cpi','epc','ctr','cpc','regs','cpr'];
 function validColumns(keys){
   return Array.isArray(keys)&&keys.length===metrics.length&&metrics.every(k=>keys.includes(k));
@@ -39,10 +39,11 @@ function collectAccount(row,c){
   const key=id||'name:'+name;
   let account=row.accounts.get(key);
   if(!account){
-    account={id,name,count:0,active:0,unknown:0};
+    account={id,name,count:0,active:0,unknown:0,campaignIds:[]};
     row.accounts.set(key,account);
   }
   account.count++;
+  if(c.campaignId)account.campaignIds.push(String(c.campaignId));
   if(state(c.accountStatus)==='banned'){
     account.banned=true;
     account.active=account.unknown=0;
@@ -218,13 +219,25 @@ function teamBreakdown({rows,audit,loadedAt}){
   return {rows:[...groups.values()],audit,loadedAt};
 }
 // Apply current account status after scoping, never mutate the period cache.
+const accountKey=id=>String(id||'').trim().replace(/^act_/i,'');
 function applyAccountStatus(report,accounts,now=Date.now()){
-  const status=new Map(accounts.map(a=>[a.account_id,effectiveKind(a,now)]));
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:timezone}).format(now);
+  const status=new Map();
+  for(const account of accounts){
+    const kind=effectiveKind(account,now);
+    const live=new Set();
+    if(kind==='active')for(const c of account.campaigns||[]){
+      if(c.day!==day||!(c.spend>0)||!c.since||c.issue||c.ads?.active===0)continue;
+      if(['growing','observing'].includes(delivery(c,now)))live.add(String(c.id));
+    }
+    status.set(accountKey(account.account_id),{kind,live});
+  }
   function update(a){
-    const kind=status.get(a.id.replace(/^act_/i,''));
+    const current=status.get(accountKey(a.id)),kind=current?.kind;
     if(kind==='banned'||a.banned)return {...a,active:0,unknown:0,banned:true};
-    if(kind==='stale'||kind==='gone')return {...a,active:0,unknown:a.unknown+a.active,stale:true};
-    return a;
+    if(!current||kind==='stale'||kind==='gone'||kind==='unknown')return {...a,active:0,unknown:0,stale:true};
+    const active=a.campaignIds.filter(id=>current.live.has(id)).length;
+    return {...a,active,unknown:0,inactive:!active};
   }
   return {...report,rows:report.rows.map(row=>{
     const placements=row.accounts.map(update).sort((a,b)=>b.active-a.active||b.count-a.count);
@@ -273,8 +286,9 @@ function register(app,pool,monitor){
         pool.query('SELECT stats_columns FROM users WHERE id=$1',[req.user.id]),
         teamView?null:users(),
         pool.query(`SELECT account_id, data->>'kind' AS kind, data->'missing' AS missing,
-          data->'synced' AS synced, data->'lastSpendAt' AS "lastSpendAt"
-          FROM fb_account_monitor WHERE team_id=$1 AND account_id<>'@sync'`,[String(info.teamId)])
+          data->'synced' AS synced, data->'lastSpendAt' AS "lastSpendAt", data->'campaigns' AS campaigns
+          FROM fb_account_monitor WHERE team_id=$1 AND account_id=ANY($2::text[])`,
+          [String(info.teamId),[...new Set(data.rows.flatMap(r=>r.accounts.map(a=>accountKey(a.id))))]])
       ]);
       const columns=prefs.rows[0]?.stats_columns;
       const current=applyAccountStatus(teamView?data:scope(data,req.user,people),monitorRows.rows);

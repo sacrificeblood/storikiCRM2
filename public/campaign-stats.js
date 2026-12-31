@@ -48,6 +48,18 @@ function metric(tag,r,k){
   if(k==='cpd')cell.title='Расход FB / депозиты трекера';
   return cell;
 }
+function searchIndex(r){
+  const accounts=(r.accounts||[]).flatMap(a=>[a.name,a.id,...(a.campaignIds||[])]);
+  return [r.sub1,r.creative,r.geo,r.buyer,r.assistant||'Без ассиста',...accounts]
+    .filter(Boolean).join(' ').toLowerCase().replace(/[_\s]+/g,' ');
+}
+function searchTerms(query){
+  return query.toLowerCase().replace(/\bsub1=/g,' ').split(/[\s,;]+/).filter(Boolean)
+    .map(t=>t.replace(/_+/g,' '));
+}
+function matchesSearch(r,terms){
+  return terms.every(term=>r.search.includes(term));
+}
 function filters(){
   for(const key of ['buyer','assistant','geo']){
     const field=$(key),old=field.value;
@@ -57,6 +69,8 @@ function filters(){
   }
 }
 const expanded=new Set();
+const searchCollapsed=new Set();
+const isOpen=key=>$('query').value.trim()?!searchCollapsed.has(key):expanded.has(key);
 function sum(items){
   const result={active:items.some(r=>r.active)};
   for(const k of ['spend','revenue','clicks','installs','regs','deposits','fbClicks','impressions','uniqueClicks'])
@@ -82,12 +96,12 @@ function teamRows(list){
   for(const buyer of groups(list,'buyer')){
     const creatives=groups(buyer.items,'creative');
     visible.push({...buyer,level:'buyer',branch:buyer.name,size:creatives.length+' крео'});
-    if(!expanded.has(buyer.name))continue;
+    if(!isOpen(buyer.name))continue;
     for(const creative of creatives){
       const geos=groups(creative.items,'geo');
       const branch=JSON.stringify([buyer.name,creative.name]);
       visible.push({...creative,level:'creative',branch,size:geos.length+' GEO'});
-      if(expanded.has(branch))for(const geo of geos)visible.push({...geo,level:'geo'});
+      if(isOpen(branch))for(const geo of geos)visible.push({...geo,level:'geo'});
     }
   }
   return visible;
@@ -138,7 +152,8 @@ function sub1Cell(first,r){
       if(account.name&&account.id)label.append(el('small',account.id));
       const counts=el('span',account.active+' из '+account.count+' активны');
       if(account.banned)counts.append(el('small','Бан кабинета','negative'));
-      else if(account.stale)counts.append(el('small','Нет свежих данных FB'));
+      else if(account.stale)counts.append(el('small','Кабинет неактивен · нет свежих данных FB'));
+      else if(account.inactive)counts.append(el('small','Нет активных кампаний с ростом расхода'));
       else if(account.unknown)counts.append(el('small','Неизвестно · '+account.unknown));
       item.append(label,counts);pop.append(item);
     }
@@ -159,10 +174,10 @@ function sub1Cell(first,r){
 function draw(){
   closeAccounts();
   const onlyActive=$('statActive').getAttribute('aria-pressed')==='true';
-  const query=$('query').value.trim().toLowerCase();
+  const terms=searchTerms($('query').value);
   const list=rows.filter(r=>(!onlyActive||r.active)
     &&['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)
-    &&r.sub1.toLowerCase().includes(query));
+    &&matchesSearch(r,terms));
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
   for(const k of keys){
@@ -183,12 +198,13 @@ function draw(){
       sub1Cell(first,r);
     }else if(r.branch){
       const toggle=el('button',r.name,'buyerToggle');
-      toggle.setAttribute('aria-expanded',String(expanded.has(r.branch)));
+      toggle.setAttribute('aria-expanded',String(isOpen(r.branch)));
       toggle.dataset.branch=r.branch;
       toggle.append(el('span',r.size));
       first.append(toggle);
       tr.onclick=()=>{
-        if(expanded.has(r.branch))expanded.delete(r.branch);else expanded.add(r.branch);
+        const state=$('query').value.trim()?searchCollapsed:expanded;
+        if(state.has(r.branch))state.delete(r.branch);else state.add(r.branch);
         draw();
         Array.from(body.querySelectorAll('.buyerToggle')).find(b=>b.dataset.branch===r.branch)?.focus({preventScroll:true});
       };
@@ -200,7 +216,7 @@ function draw(){
     for(const k of columns)tr.append(metric('td',r,k));
     body.append(tr);
   }
-  $('statEmpty').textContent=onlyActive?'Нет активных кампаний с расходом по этим фильтрам.':'Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.';
+  $('statEmpty').textContent=terms.length?'По этому запросу ничего не найдено. Проверь период и фильтры.':onlyActive?'Нет активных кампаний с расходом по этим фильтрам.':'Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.';
   $('statEmpty').hidden=!!list.length;
 }
 function showAudit(data){
@@ -239,7 +255,7 @@ function renderReport(data,from,to,requestedRevision){
   }
   renderHead();
   $('statConfigure').disabled=false;
-  rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,sub1:team?[r.buyer,r.assistant||'Без ассиста',r.creative,r.geo].join(' · '):r.sub1}));
+  rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,search:searchIndex(r)}));
   showAudit(data);filters();draw();$('statData').hidden=false;
   $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
 }
@@ -303,7 +319,13 @@ $('statActive').onclick=()=>{
   draw();
   view.querySelector('.statTable').scrollTop=0;
 };
-for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{if(id==='buyer')filters();draw();};
+for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{
+  if(id==='buyer')filters();
+  searchCollapsed.clear();
+  draw();
+  const table=view.querySelector('.statTable');
+  table.scrollTop=table.scrollLeft=0;
+};
 let columns=keys.slice(),draft,dragged,revision=0,savedRevision=0;
 let writing=Promise.resolve();
 const layout=$('statLayout'),head=$('statHead'),saved=$('statSaved');
@@ -415,7 +437,7 @@ window.openCampaignStats=(shared=false)=>{
   }
   view.classList.toggle('personalStats',!team);
   $('statHead').firstElementChild.textContent=team?'Баер / Крео / GEO':'Sub1';
-  $('query').placeholder=team?'Баер, ассист, крео или GEO':'Крео, CBO или sub1';
+  $('query').placeholder=team?'Баер, ассист, крео или GEO':'Крео, sub1, кабинет или ID';
   $('statAdmin').hidden=team||window.currentUser?.role!=='admin';
   load();
 };

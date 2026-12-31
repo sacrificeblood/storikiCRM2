@@ -158,22 +158,26 @@ test('Sub1 placements use effective status, deduplicate paid campaigns and remai
  const rows=aggregate([],[a,a,{...a,campaignId:'2',effectiveStatus:'PAUSED'},
   {...a,adAccountId:'302',status:'',parents:null},{...a,campaignId:'3',spend:0}]);
  assert.deepEqual(rows.rows[0].accounts,[
-  {id:'301',name:'First',count:2,active:1,unknown:0},
-  {id:'302',name:'',count:1,active:0,unknown:1}
+  {id:'301',name:'First',count:2,active:1,unknown:0,campaignIds:['1','2']},
+  {id:'302',name:'',count:1,active:0,unknown:1,campaignIds:['1']}
  ]);
  assert.equal(rows.rows[0].spend,15);
  assert.equal('accounts' in teamBreakdown(rows).rows[0],false);
 });
+const syncNow=Date.parse('2026-12-31T01:00:00Z');
+function monitorAccount(account_id,changes={}){
+ return {account_id,kind:'active',synced:syncNow,campaigns:[{id:'1',day:'2026-12-31',since:syncNow,spend:5,status:'ACTIVE'}],...changes};
+}
 test('A banned cabinet disables only its campaigns, preserving spend and the cached report',()=>{
  const {applyAccountStatus}=require('../campaign-stats');
  const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
  const cached=aggregate([],[ad,{...ad,campaignId:'2',status:'UNKNOWN'},{...ad,adAccountId:'302'}]);
- const result=applyAccountStatus(cached,[{account_id:'301',kind:'banned'}]);
+ const result=applyAccountStatus(cached,[{account_id:'301',kind:'banned'},monitorAccount('302')],syncNow);
  assert.equal(result.rows[0].spend,21);
  assert.equal(result.rows[0].count,3);
  assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,0]]);
  assert.equal(cached.rows[0].accounts[0].active,1);
- assert.equal(applyAccountStatus(cached,[]).rows[0].accounts[0].unknown,1);
+ assert.equal(applyAccountStatus(cached,[]).rows[0].active,false);
  for(const accountStatus of ['DISABLED','BANNED','AD_ACCOUNT_STATUS_DISABLED',2]){
    const r=aggregate([],[ad,{...ad,campaignId:'2',accountStatus},{...ad,campaignId:'3'}]);
    assert.equal(r.rows[0].accounts[0].active,0);
@@ -206,10 +210,10 @@ test('Frozen FB status stops contributing active campaigns but keeps historical 
  const now=Date.parse('2026-12-31T01:00:00Z');
  const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
  const cached=aggregate([],[ad,{...ad,adAccountId:'302'}]);
- const stale={account_id:'301',kind:'active',synced:Date.parse('2026-11-14T07:15:00Z')};
- const result=applyAccountStatus(cached,[stale,{account_id:'302',kind:'active',synced:now}],now);
+ const stale=monitorAccount('301',{synced:Date.parse('2026-11-14T07:15:00Z')});
+ const result=applyAccountStatus(cached,[stale,monitorAccount('302')],now);
  assert.equal(result.rows[0].spend,14);
- assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,1]]);
+ assert.deepEqual(result.rows[0].accounts.map(a=>[a.id,a.active,a.unknown]),[['302',1,0],['act_301',0,0]]);
  assert.equal(result.rows[0].accounts[1].stale,true);
  assert.equal(applyAccountStatus(cached,[{...stale,synced:now}],now).rows[0].accounts[0].active,1);
 });
@@ -225,7 +229,7 @@ test('Active-only report keeps shared sub1 metrics together and filters before t
    {...ad,campaignId:'6',name:name.replace('1234','1238'),status:'UNKNOWN'}
  ]);
  const personal=applyAccountStatus(report,[
-   {account_id:'42',kind:'active',synced:now},{account_id:'43',kind:'banned'},
+   monitorAccount('42'),{account_id:'43',kind:'banned'},
    {account_id:'44',kind:'active',synced:now-48*3600000}
  ],now);
  const live=personal.rows.filter(r=>r.active);
@@ -234,4 +238,25 @@ test('Active-only report keeps shared sub1 metrics together and filters before t
  assert.deepEqual(team.rows.filter(r=>r.active).map(r=>[r.spend,r.deposits]),[[12,2]]);
  assert.equal(team.rows.reduce((total,r)=>total+r.spend,0),36);
  assert.ok(team.rows.every(r=>!('accounts' in r)&&!('sub1' in r)));
+});
+test('A paid historical sub1 needs current delivery on its own account and campaign',()=>{
+ const {applyAccountStatus}=require('../campaign-stats');
+ const ad={name,campaignId:'1',adAccountId:'act_301',status:'ACTIVE',spend:7};
+ const cached=aggregate([],[ad]);
+ const sync=monitorAccount('301'),live=sync.campaigns[0];
+ const current=changes=>applyAccountStatus(cached,[{...sync,...changes}],syncNow).rows[0];
+ for(const kind of ['closed','payment','gone','review','unknown','banned']){
+   assert.equal(current({kind}).active,false);
+ }
+ for(const changes of [{ads:{active:0}}, {day:'2026-12-30'}, {status:'PAUSED'}, {spend:0},
+   {since:syncNow-30*60000}, {issue:'payment'}]){
+   const row=current({campaigns:[{...live,...changes},{...live,id:'unrelated'}]});
+   assert.equal(row.active,false);
+   assert.equal(row.spend,7);
+   assert.equal(row.accounts[0].active,0);
+ }
+ assert.equal(current({missing:true}).active,false);
+ assert.equal(current({campaigns:[]}).active,false);
+ assert.equal(current({campaigns:[{...live,since:syncNow-29*60000,growth:syncNow-29*60000}]}).active,true);
+ assert.equal(current({}).active,true);
 });

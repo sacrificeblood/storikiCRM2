@@ -57,3 +57,16 @@ test('Only absent events get a spend marker, missing unique clicks alone stay un
   assert.equal(metric('td',r,'cpi').textContent,'—');
   assert.equal(metric('td',r,'installs').textContent,'1');
 });
+test('Stats search combines buyer, creative, GEO, sub1 and scoped account identifiers',()=>{
+  const {searchIndex,searchTerms,matchesSearch}=display();
+  const shared={buyer:'minon',assistant:'lance',geo:'INML',creative:'camry'};
+  const personal={...shared,sub1:'INML_CBO5323_camry_inml_minon_lance_2026-12-28',
+    accounts:[{name:'Demo Account',id:'act_301',campaignIds:['9898']}]};
+  const matches=(r,q)=>matchesSearch({search:searchIndex(r)},searchTerms(q));
+  for(const q of ['camry minon','MINON  camry INML','lance,camry','CBO5323','sub1='+personal.sub1,'demo 301','9898','']){
+    assert.equal(matches(personal,q),true,q);
+  }
+  assert.equal(matches(personal,'camry deo'),false);
+  assert.equal(matches(shared,'camry minon INML'),true);
+  assert.equal(matches(shared,'9898'),false);
+});

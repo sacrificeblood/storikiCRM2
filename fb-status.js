@@ -25,4 +25,10 @@ function effectiveKind(account,now){
   const last=lastActivity(account,now);
   return !account.missing&&last&&now-last<staleAfter?'active':'stale';
 }
-module.exports={normalized,issue,state,effectiveKind,lastActivity};
+const stallAfter=30*60*1000;
+function delivery(c,at){
+  if(c.status!=='ACTIVE')return 'off';
+  if(c.spend===0||at-c.since>=stallAfter)return 'idle';
+  return c.growth?'growing':'observing';
+}
+module.exports={delivery,normalized,issue,state,effectiveKind,lastActivity};

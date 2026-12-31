@@ -1,7 +1,7 @@
 const stats=require('./campaign-stats');
 const tb=require('./traffbraza');
-const minute=60000,interval=5*minute,archiveAfter=72*60*minute,stallAfter=30*minute;
-const {normalized,issue,state,effectiveKind,lastActivity}=require('./fb-status');
+const minute=60000,interval=5*minute,archiveAfter=72*60*minute;
+const {normalized,issue,state,effectiveKind,lastActivity,delivery}=require('./fb-status');
 const accountId=v=>String(v||'').replace(/^act_/i,'');
 const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
 function observe(c,prev,day,now){
@@ -15,11 +15,6 @@ function observe(c,prev,day,now){
   return {id:String(c.campaignId),name:c.name||String(c.campaignId),
     buyer:parsed?.buyer||'',assistant:parsed?.assistant||'',day,status,spend,since,
     growth:growth?now:same?prev.growth:null,issue:issue(status)||issue(c.status)};
-}
-function delivery(c,at){
-  if(c.status!=='ACTIVE')return 'off';
-  if(c.spend===0||at-c.since>=stallAfter)return 'idle';
-  return c.growth?'growing':'observing';
 }
 // changedAt is the provider's last change, not a confirmed time of suspension.
 // Use it only as a labelled estimate for accounts already disabled at import.
