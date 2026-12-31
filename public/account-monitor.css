@@ -50,3 +50,18 @@
 #fbMonitor .fmCampaign{padding-left:74px;color:var(--ui-text)}
 #fbMonitor .fmCampaign>div:first-child{position:relative}
 #fbMonitor .fmCampaign>div:first-child:before{left:-15px}
+@media (min-width:1024px){
+  #fbMonitor{padding-block:12px 32px}
+  #fbMonitor .fmFilters{margin:10px 0 0}
+  #fbMonitor .fmBar{gap:8px}
+  #fbMonitor :is(input:not([type=checkbox]),select,.fmBar button){min-height:32px;font-size:12px;padding:5px 10px}
+  #fbMonitor .fmTabs button{min-height:26px}
+  #fbMonitor #fmSummary{margin-block:9px}
+  #fbMonitor .fmScroll{max-height:max(280px,calc(100dvh - 224px))}
+  #fbMonitor .fmGrid{padding:9px 13px;gap:10px}
+  #app #fbMonitor .fmAccountHead{font-size:12px}
+  #app #fbMonitor .fmBranchHead{padding:8px 13px}
+  #fbMonitor .fmBranchHead .fmName{font-size:12px}
+  #fbMonitor .fmBadge{font-size:11px;padding:3px 7px}
+  #fbMonitor .fmCampaign{padding-block:9px}
+}
