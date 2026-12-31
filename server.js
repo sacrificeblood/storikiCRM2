@@ -1193,6 +1193,7 @@ initSchema()
     app.listen(PORT, () => console.log('Server running on port ' + PORT));
     if(process.env.TRAFFBRAZA_API_KEY){
       traffbraza.connection().then(async check=>{
+        require('./campaign-stats').verify(check);
         if(process.env.TRAFFBRAZA_SHORTLINK_TOKEN)console.log('MM Team short links HTTP '+await traffbraza.checkShortAccess(check));
         console.log(`TraffBraza check connected=${check.connected} stage=${check.stage} mmDomains=${traffbraza.storyDomains(check).domains.length} preferred=${traffbraza.storyDomains(check).domains[0]==='coinstrike-app.online'} code=${check.code||0} teams=${check.teams.length} domains=${check.domains.length}`);
       }).catch(()=>console.warn('TraffBraza check unavailable'));
