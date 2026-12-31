@@ -672,3 +672,8 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #statsView .periods{width:100%;justify-content:space-between}
 }
 #statsView #statCards .cpi span,#statRows td[title]{cursor:help;text-decoration:underline dotted var(--ui-muted);text-underline-offset:4px}
+#statAudit{margin-top:14px;border:1px solid var(--ui-border);border-radius:8px;color:var(--ui-muted);font-size:12px;background:var(--ui-panel);overflow-wrap:anywhere}
+#statAudit summary{padding:10px 14px;line-height:1.5;font-weight:500}
+#statAudit summary:hover{color:var(--ui-text)}
+#statAudit>div{padding:0 14px 10px;border-top:1px solid var(--ui-border)}
+#statsView #statAudit p{margin:8px 0 0}

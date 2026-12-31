@@ -1119,7 +1119,7 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=23">
+<link rel="stylesheet" href="/workspace.css?v=24">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1623,9 +1623,9 @@
       <div id="statData" hidden>
         <div class="statFilters"><label>Баер<select id="buyer"></select></label><label>Ассист<select id="assistant"></select></label><label>GEO<select id="geo"></select></label><label>Поиск<input id="query" type="search" placeholder="Крео, CBO или sub1"></label></div>
         <div id="statCards"></div>
-        <details id="statAudit" hidden><summary></summary><div></div></details>
         <div class="statTable"><table><thead><tr id="statHead"><th>Sub1</th></tr></thead><tbody id="statRows"></tbody></table></div>
         <p id="statEmpty">Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.</p>
+        <details id="statAudit" hidden><summary></summary><div></div></details>
         <p>Facebook · расход всех кампаний с этим sub1. Трекер · 51582 и 62277, группировка Sub ID 3. Инсталлы — leads, депозиты — sales. CPD = расход FB / продажи трекера. CPI = расход FB / уникальные клики трекера. CTR и CPC рассчитаны по кликам и показам Facebook. EPC = доход / клики трекера. Учитываются только кампании с расходом выше нуля.</p>
       </div>
       <details id="statAdmin" hidden><summary>Теги пользователей</summary><p>Укажи теги из sub1 через запятую. Они определяют доступ к статистике. Пустое поле отключает доступ.</p><div id="statUsers"></div></details>
@@ -1668,7 +1668,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="campaign-stats.js?v=10"></script>
+<script src="campaign-stats.js?v=11"></script>
 <script src="app.js?v=79"></script>
 <script src="storage-shim.js?v=28"></script>
 </body>

@@ -6,8 +6,11 @@ const sign=v=>v>0?'positive':v<0?'negative':'';
 const roi=r=>r.spend?((r.revenue-r.spend)*100/r.spend).toFixed(1)+'%':'—';
 const keys=['spend','revenue','profit','roi','cpd','cpi','epc','ctr','cpc','installs','regs','deposits'];
 const labels=['Расход FB','Доход','Профит','ROI','CPD','CPI','EPC','CTR FB','CPC FB','Инсталлы','Регистрации','Депозиты'];
+// Match the two amounts shown in each row. Source values remain unrounded for rollups.
+const decimal=new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:2});
+const shownCents=v=>Math.round(Number(decimal.format(v))*100);
 function rates(r){
-  r.profit=r.revenue-r.spend;
+  r.profit=(shownCents(r.revenue)-shownCents(r.spend))/100;
   r.roi=r.spend?r.profit/r.spend:null;
   r.cpd=r.deposits>0?r.spend/r.deposits:null;
   r.cpi=r.uniqueClicks>0?r.spend/r.uniqueClicks:null;
@@ -123,7 +126,7 @@ function showAudit(data){
   const lines=panel.querySelector('div');
   lines.replaceChildren(el('p','По строкам CRM '+money(audit.included)+'. Кампании без привязки включены в общий расход.'));
   if(!team)for(const r of data.rows.filter(r=>r.buyer==='Без привязки'))lines.append(el('p',money(r.spend)+' · '+r.sub1));
-  panel.open=!!gap;
+  panel.open=false;
 }
 async function load(refresh=false){
   const seq=++request,from=$('from').value,to=$('to').value;
