@@ -108,7 +108,9 @@
       if(!res.ok) return location.replace('/login'+(location.hash.startsWith('#text=')?location.hash:''));
       const {user}=await res.json();
       window.currentUser=user;
-      document.getElementById("profileLabel").textContent=user.name||user.email;
+      const displayName=user.name||user.email||'';
+      document.getElementById('profileLabel').textContent=displayName;
+      document.getElementById('profileInitial').textContent=displayName.trim().slice(0,1).toUpperCase();
       const canvases=await (await fetch('/api/canvases',{credentials:'include'})).json();
       const available=canvases.canvases||[];
 

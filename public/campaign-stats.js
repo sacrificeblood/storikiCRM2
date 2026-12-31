@@ -64,7 +64,7 @@ function filters(){
   for(const key of ['buyer','assistant','geo']){
     const field=$(key),old=field.value;
     const options=[...new Set(rows.filter(r=>key!=='assistant'||!$('buyer').value||r.buyer===$('buyer').value).map(r=>r[key]))].sort();
-    field.replaceChildren(new Option('Все',''),...options.map(v=>new Option(v||'Без ассиста',v||'-')));
+    field.replaceChildren(new Option({buyer:'Все баеры',assistant:'Все ассисты',geo:'Все GEO'}[key],''),...options.map(v=>new Option(v||'Без ассиста',v||'-')));
     if([...field.options].some(o=>o.value===old))field.value=old;
   }
 }
@@ -139,6 +139,12 @@ function sub1Cell(first,r){
   dot.type='button';
   dot.setAttribute('aria-label','Кампании Facebook · '+caption);
   const name=el('span',r.sub1,'subName');
+  name.title=r.sub1;
+  const part=r.creative&&r.sub1.toLowerCase().indexOf('_'+r.creative.toLowerCase()+'_');
+  if(part>0){
+    const start=part+1,end=start+r.creative.length;
+    name.replaceChildren(r.sub1.slice(0,start),el('b',r.sub1.slice(start,end)),r.sub1.slice(end));
+  }
   function display(){
     clearTimeout(hideTimer);
     if(anchor===dot)return;
@@ -178,13 +184,16 @@ function draw(){
   const list=rows.filter(r=>(!onlyActive||r.active)
     &&['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)
     &&matchesSearch(r,terms));
+  $('statClear').hidden=!terms.length&&!['buyer','assistant','geo'].some(id=>$(id).value);
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
+  const finance=el('div','','finance'),delivery=el('div','','delivery');
+  cards.append(finance,delivery);
   for(const k of keys){
     const box=el('div','',k),amount=metric('strong',total,k);
     box.append(el('span',labels[keys.indexOf(k)]),amount);
     amount.style.setProperty('--digits',Math.max(10,amount.textContent.length));
-    cards.append(box);
+    (keys.indexOf(k)<4?finance:delivery).append(box);
   }
   const body=$('statRows');body.replaceChildren();
   const visible=team?teamRows(list):list.sort(compare);
@@ -257,7 +266,12 @@ function renderReport(data,from,to,requestedRevision){
   $('statConfigure').disabled=false;
   rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,search:searchIndex(r)}));
   showAudit(data);filters();draw();$('statData').hidden=false;
-  $('statStatus').textContent='Данные за '+from+' — '+to+' · UTC+3'+(data.loadedAt?' · Загружено '+new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'')+(data.unmatchedFB||data.unmatchedTracker?' · Вне формата sub1 — FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'');
+  const status=$('statStatus');
+  const time=data.loadedAt?new Date(data.loadedAt).toLocaleTimeString('ru-RU',{timeZone:'Africa/Dar_es_Salaam'}):'';
+  status.textContent=(time?'Обновлено в '+time+' · ':'')+'UTC+3';
+  const extra=data.unmatchedFB||data.unmatchedTracker?'Вне формата sub1 · FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'';
+  status.title=from+' — '+to+(extra?' · '+extra:'');
+  if(extra)status.append(el('span',extra,'statExceptions'));
 }
 async function load(refresh=false){
   cancelLoad();
@@ -281,8 +295,8 @@ async function load(refresh=false){
       }
       renderReport(data,from,to,requestedRevision);
       if(!data.stale)return;
-      previous=$('statStatus').textContent;
-      $('statStatus').textContent=previous+' · Обновляю…';
+      previous=$('statStatus').firstChild.textContent;
+      $('statStatus').firstChild.textContent=previous+' · Обновляю…';
       params.set('preview','0');
     }
   }catch(e){
@@ -325,6 +339,12 @@ for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{
   draw();
   const table=view.querySelector('.statTable');
   table.scrollTop=table.scrollLeft=0;
+};
+$('statClear').onclick=()=>{
+  for(const id of ['buyer','assistant','geo','query'])$(id).value='';
+  filters();
+  $('query').dispatchEvent(new Event('input'));
+  $('query').focus();
 };
 let columns=keys.slice(),draft,dragged,revision=0,savedRevision=0;
 let writing=Promise.resolve();

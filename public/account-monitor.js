@@ -223,7 +223,14 @@ function draw(preserve=false){
   const all=items.flatMap(x=>x.rows);
   const noSpend=items.reduce((n,{a,rows})=>n+rows.filter(c=>idle(a,c)).length,0);
   const errors=items.reduce((n,{a,rows})=>n+rows.filter(c=>priority(a,c)===3).length,0);
-  $('fmSummary').textContent='Кабинетов '+items.length+'   ·   Кампаний '+all.length+'   ·   С ошибкой '+errors+'   ·   Проверить расход '+noSpend+'   ·   Сегодня '+money(items.reduce((n,x)=>n+x.spend,0));
+  const summary=$('fmSummary');
+  summary.replaceChildren();
+  for(const [label,value,tone] of [['Кабинеты',items.length],['Кампании',all.length],['С ошибкой',errors,'fmDanger'],
+    ['Проверить расход',noSpend,'fmWarn'],['Расход сегодня',money(items.reduce((n,x)=>n+x.spend,0))]]){
+    const item=el('span',label+' ');
+    item.append(el('strong',String(value),value&&tone||''));
+    summary.append(item);
+  }
   const sections=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]));
   for(const item of items)sections[groupOf(item.a)].push(item);
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);

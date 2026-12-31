@@ -45,6 +45,11 @@
 // Shared 24px outline icons. Buttons retain their text labels when the rail collapses.
 (function(){
   const paths={
+    refresh:'M20 10a8 8 0 1 0-1.7 7M20 4v6h-6',
+    columns:'M3 5h18v14H3zM9 5v14m6-14v14',
+    sun:'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+    moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z',
+    download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
     file:'M14 3H5v18h14V8l-5-5v5h5M9 12h6m-6 4h4',
     stack:'m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
     link:'m10 14 4-4M8 10l-3 3a4.25 4.25 0 0 0 6 6l3-3M16 14l3-3a4.25 4.25 0 0 0-6-6l-3 3',
@@ -73,9 +78,17 @@
     const main=document.querySelector('.crm-content');
     const collapsed=()=>document.body.classList.contains('sidebar-collapsed');
     const buttons={tabCreativeTextsBtn:'file',tabDatabaseBtn:'stack',tabLinkBuilderBtn:'link',tabNotesBtn:'note',activityBtn:'activity',peopleBtn:'people',trashBtn:'history',backupsBtn:'backup',logoutBtn:'exit',newFile:'plus',commandOpen:'search',mobileNav:'menu',themeToggle:'theme',backToCreativeTextLibraryBtn:'back',copyStory:'copy',shareText:'link'};
+    Object.assign(buttons,{statRefresh:'refresh',fmRefresh:'refresh',statConfigure:'columns',refreshDatabase:'refresh',
+      notesAddBtn:'plus',openStoryLinks:'link',pullStoryLink:'download',openCreativeTextArchiveBtn:'backup',
+      addCreativeTextVariationBtn:'plus',refreshDubList:'refresh'});
+    for(const field of document.querySelectorAll('.search-field'))field.insertAdjacentHTML('afterbegin',window.crmIcon('search'));
     for(const [id,icon] of Object.entries(buttons)){
       const button=get(id);
-      if(id==='themeToggle')button.textContent='';
+      if(!button)continue;
+      if(id==='themeToggle'){
+        button.innerHTML=window.crmIcon('sun')+window.crmIcon('moon');
+        continue;
+      }
       if(drawer.contains(button))button.title=button.textContent.trim();
       button.insertAdjacentHTML('afterbegin',window.crmIcon(icon));
     }

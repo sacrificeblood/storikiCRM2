@@ -41,6 +41,16 @@ http.createServer(async(req,res)=>{
     if(pathname==='/api/time')return json(res,200,{now:new Date().toISOString()});
     if(pathname==='/api/telegram-recipients')return json(res,200,{recipients:[]});
     if(/^\/api\/tasks\/.+\/start-reminder-timer$/.test(pathname))return json(res,200,{ok:true,startedAt:new Date().toISOString(),reactivated:false});
+    if(pathname==='/api/campaign-stats'){
+      const rows=Array.from({length:70},(_,i)=>{
+        const geo=['INTL','NL','FR','ES','CO'][i%5],creative=['new_story','car','london'][i%3];
+        const active=i%5===1;
+        return {creative,geo,buyer:'demo',assistant:'alex',active,tracked:true,sub1:geo+'_CBO'+(4150+i)+'_'+creative+'_'+geo.toLowerCase()+'_demo_alex_2026-12-28',
+          spend:2351+i,revenue:i%3?2750:0,clicks:3041,fbClicks:400,impressions:3000,uniqueClicks:1633,installs:92,deposits:i%3?18:0,regs:57,count:1,
+          accounts:[{id:'301',name:'Example',count:1,active:Number(active),unknown:0,campaignIds:[String(i)]}]};
+      });
+      return json(res,200,{rows,loadedAt:Date.now()});
+    }
     if(pathname.startsWith('/api/'))return json(res,404,{error:'Smoke API route not implemented'});
     const requested=pathname==='/'?'index.html':pathname.replace(/^\//,'');
     const file=path.resolve(publicRoot,requested);

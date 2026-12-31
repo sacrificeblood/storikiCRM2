@@ -4,15 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Деоланос — вход</title>
-<link rel="icon" type="image/svg+xml" href="/deolanos.svg?v=1">
-<link rel="apple-touch-icon" href="/deolanos.svg?v=1">
-<meta name="application-name" content="Деоланос">
-  <script src="/appearance.js?v=3"></script>
-<link rel="stylesheet" href="/workspace.css?v=8">
+  <meta name="application-name" content="Деоланос">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%235589f5' d='M2 23 12 3h7L9 23zM10 29 23 3h7L20 23h10l-3 6z'/%3E%3C/svg%3E">
+  <!-- App stylesheets require an authenticated session. -->
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('storiki-theme')||'dark'}catch{}</script>
+  <style>
+    :root{color-scheme:dark;--bg:#111214;--fg:#f1f2f4;--surface:#191b1e;--rule:#393d44;--muted:#a5aab4;--action:#a9c9ff;--on:#10213d;--error:#ff949e}
+    :root[data-theme=light]{color-scheme:light;--bg:#fff;--fg:#1d2330;--surface:#fff;--rule:#cdd3dc;--muted:#596373;--action:#295cc1;--on:#fff;--error:#b83042}
+    *{box-sizing:border-box}
+    body{margin:0;padding:24px;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif}
+    main{width:min(350px,100%)}
+    .login-brand{display:flex;gap:12px;align-items:center;font-size:24px;font-weight:680;letter-spacing:-.04em}
+    p,.foot{color:var(--muted);margin:12px 0 24px}
+    form,label{display:grid;gap:7px;font-weight:520;min-width:0}
+    form{gap:18px}
+    input,button{background:var(--surface);color:var(--fg);font:inherit;width:100%;min-width:0;border:1px solid var(--rule);border-radius:7px;padding:10px 12px;min-height:44px}
+    button{background:var(--action);color:var(--on);border:none;font-weight:630;cursor:pointer;margin-top:5px}
+    :focus-visible{outline:2px solid var(--action);outline-offset:2px}
+    button:disabled{opacity:.6}
+    .error{color:var(--error)}
+    .error:empty{display:none}
+    .foot{font-size:13px}
+  </style>
 </head>
 <body class="sign-in">
   <main>
-    <div class="login-brand"><span class="crm-brand-mark" aria-hidden="true">LC</span><span>Lanos Club</span></div>
+    <div class="login-brand"><svg width="30" height="30" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <path fill="#5589f5" d="M2 23 12 3h7L9 23z"/>
+  <path fill="#80b2ff" d="M10 29 23 3h7L20 23h10l-3 6z"/>
+</svg><span>Lanos Club</span></div>
     <p>Вход в закрытое рабочее пространство.</p>
     <form id="loginForm" novalidate>
       <label>Email<input id="email" type="email" autocomplete="username" required></label>
