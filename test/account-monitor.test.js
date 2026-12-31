@@ -244,4 +244,12 @@ test('Diagnostics preserve visible campaign position and horizontal scroll when 
  restore();
  assert.equal(scroller.scrollTop,610);
  assert.equal(scroller.scrollLeft,55);
+ // The previous cabinet's last campaign can still be visible above the open header.
+ const header=y=>({...row('account:2',y),dataset:{row:'account:2',account:'2'},
+   getAttribute:()=>'true',closest:s=>s==='.fmBranch'?{dataset:{group:'error'}}:null});
+ list.querySelectorAll=()=>[row('campaign:1:2',130),header(210)];
+ const keepHeader=ctx.rememberTree({},new Map());
+ list.querySelectorAll=()=>[row('campaign:1:2',130),header(250)];
+ keepHeader();
+ assert.equal(scroller.scrollTop,650);
 });

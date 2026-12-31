@@ -192,7 +192,7 @@ function rememberTree(sections,state){
     const rect=row.getBoundingClientRect();
     if(rect.bottom<=top||rect.top>=bottom)continue;
     // Keep the clicked account in place, or the campaign being read deep in the list.
-    const rank=row===focus?0:open||row.classList.contains('fmCampaign')?1:2;
+    const rank=open?(row===focus?0:1):row.classList.contains('fmCampaign')?2:3;
     anchors.push({key:row.dataset.row,y:rect.top,rank});
   }
   followAccounts(sections,previous,state);
@@ -254,16 +254,25 @@ async function load(force=false){
     const nextStamp=JSON.stringify([data.at,data.accounts.map(a=>[a.id,a.kind,a.archived,a.campaigns.map(c=>c.id)])]);
     const changed=stamp!==nextStamp;
     stamp=nextStamp;
-    if(changed||force||!accounts.length)accounts=data.accounts;
+    if(changed||!accounts.length)accounts=data.accounts;
     $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':'Проверено ')+date(data.at);
     if(data.updating)delay=10000;
-    if(changed||force||!list.childElementCount)draw(true);
+    if(changed||!list.childElementCount)draw(true);
   }catch(e){if(current===seq)$('fmTime').textContent=e.message+' · данные могут устареть';}
   finally{
     if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
   }
 }
-for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=()=>draw();
+for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=()=>{
+  const cleared=!$('fmSearch').value.trim()&&!$('fmStatus').value&&!$('fmIdle').checked;
+  if(cleared){
+    for(const header of list.querySelectorAll('[data-account][aria-expanded=true]')){
+      if(!header.closest('[hidden]'))expanded.set(header.closest('.fmBranch').dataset.group,true);
+    }
+  }
+  searchExpanded.clear();
+  draw(cleared);
+};
 $('fmRefresh').onclick=()=>load(true);
 $('fmCurrent').onclick=()=>{archive=false;draw();};
 $('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
