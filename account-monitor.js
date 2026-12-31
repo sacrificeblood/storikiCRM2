@@ -1,7 +1,7 @@
 const stats=require('./campaign-stats');
 const tb=require('./traffbraza');
 const minute=60000,interval=5*minute,archiveAfter=72*60*minute,stallAfter=30*minute;
-const {normalized,issue,state,effectiveKind}=require('./fb-status');
+const {normalized,issue,state,effectiveKind,lastActivity}=require('./fb-status');
 const accountId=v=>String(v||'').replace(/^act_/i,'');
 const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
 function observe(c,prev,day,now){
@@ -9,7 +9,7 @@ function observe(c,prev,day,now){
   const spend=Number.isFinite(value)?value:0;
   const status=normalized(c.effectiveStatus)||normalized(c.status)||'UNKNOWN';
   const same=prev&&prev.day===day&&prev.status===status&&spend>=prev.spend;
-  const growth=same&&spend>prev.spend;
+  const growth=prev&&spend>prev.spend;
   const since=same&&!growth?prev.since:now;
   const parsed=stats.parse(c.name);
   return {id:String(c.campaignId),name:c.name||String(c.campaignId),
@@ -50,8 +50,12 @@ function merge(previous,accounts,campaigns,day,now){
   for(const id of new Set([...former.keys(),...grouped.keys()])){
     const old=former.get(id),a=byId.get(id);
     const group=grouped.get(id),sample=group?.values().next().value;
+    // If FB gives no timestamp, count from the first observation, not the
+    // account creation date. Repeated polls must not restart the clock.
+    const monitoredSince=old?.monitoredSince||now;
+    const missingSince=group?null:old?.missingSince||now;
     if(!a&&!sample){
-      if(old)result.push({...old,missing:true});
+      if(old)result.push({...old,monitoredSince,missingSince,missing:true});
       continue;
     }
     const raw=a?.status||sample?.accountStatus||'';
@@ -60,11 +64,12 @@ function merge(previous,accounts,campaigns,day,now){
     const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):old.campaigns;
     // Keep the last measured increase across midnight. An unchanged positive
     // total from an old snapshot must not renew the activity window.
-    const lastSpendAt=rows.reduce((last,c)=>Math.max(last,c.growth||0),old?.lastSpendAt||0)||null;
+    const newDelivery=old&&group&&rows.some(c=>!prior.has(c.id)&&c.status==='ACTIVE'&&c.spend>0);
+    const lastSpendAt=newDelivery?now:rows.reduce((last,c)=>Math.max(last,c.growth||0),old?.lastSpendAt||0)||null;
     result.push({id,name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
       status:String(raw),kind,...banHistory(old,a,kind,now),
       added:timestamp(a?.firstSeenAt)||old?.added||now,observed:!timestamp(a?.firstSeenAt)&&(old?.observed??true),
-      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,missing:!group,campaigns:rows});
+      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:!group,campaigns:rows});
   }
   return result;
 }
@@ -75,8 +80,16 @@ function visible(accounts,user,users,at,now){
     if(!allowed.length)continue;
     const kind=effectiveKind(a,now);
     const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
-    const {lastSpendAt,...account}=a;
-    result.push({...account,kind,campaigns,archived:kind==='banned'&&!!a.bannedAt&&now-a.bannedAt>=archiveAfter});
+    const {lastSpendAt,monitoredSince,missingSince,...account}=a;
+    let since=null;
+    if(kind==='banned')since=a.bannedAt;
+    if(kind==='stale'){
+      since=lastActivity(a,now)||monitoredSince||at;
+      if(missingSince)since=Math.min(since,missingSince);
+    }
+    // Archive is a view, not a sticky flag. A live account immediately returns
+    // to normal grouping on the next successful sync.
+    result.push({...account,kind,campaigns,archived:!!since&&now-since>=archiveAfter});
   }
   return result;
 }

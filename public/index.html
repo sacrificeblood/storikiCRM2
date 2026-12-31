@@ -1634,7 +1634,7 @@
         <div class="fmGrid fmHeader"><span>Кабинет / баер</span><span>Статус</span><span>Добавлен</span><span>Блокировка</span><span>Кампании</span><span>Расход сегодня</span></div>
         <div id="fmRows"></div>
       </div>
-      <p class="fmHelp">Время UTC+3. Если за 24 часа нет синхронизации FB и роста расхода, активность кабинета не подтверждена. Через 72 ч блокировки кабинет переходит в архив. «≈» — оценка по последнему изменению в TraffBraza при импорте. Остальные даты — время обнаружения бана. Без расхода — активные кампании с нулём за сегодня или без роста от 30 минут.</p>
+      <p class="fmHelp">Время UTC+3. Если за 24 часа нет синхронизации FB и роста расхода, активность кабинета не подтверждена. После 72 ч без свежих данных или в бане кабинет переходит в архив. При восстановлении активности он вернётся автоматически. «≈» — оценка по последнему изменению в TraffBraza при импорте. Остальные даты — время обнаружения бана. Без расхода — активные кампании с нулём за сегодня или без роста от 30 минут.</p>
     </section>
     <section id="statsView" hidden>
       <form id="statForm"><label>Начало периода<input type="date" id="from" required></label><label>Конец периода<input type="date" id="to" required></label>
@@ -1698,7 +1698,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=8"></script>
+<script src="account-monitor.js?v=9"></script>
 <script src="campaign-stats.js?v=17"></script>
 <script src="app.js?v=81"></script>
 <script src="storage-shim.js?v=29"></script>

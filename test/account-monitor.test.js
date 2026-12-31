@@ -125,6 +125,8 @@ test('One spending campaign keeps a mixed cabinet live, even with diagnostics or
  assert.equal(group([error]),'error');
  assert.equal(group([paid],{kind:'banned'}),'ban');
  assert.equal(group([paid],{archived:true,kind:'banned'}),'archive');
+ assert.equal(group([paid],{archived:true,kind:'stale'}),'staleArchive');
+ assert.equal(group([paid],{kind:'stale'}),'stale');
  assert.equal(group([paid],{missing:true}),'other');
  assert.ok(ctx.priority({kind:'active'},zero)>ctx.priority({kind:'active'},paid));
 });
@@ -157,4 +159,35 @@ test('Polling a frozen total does not renew freshness, observed spend does, incl
  rows=merge(rows,[old],[campaign],'2027-01-01',start+23*hour);
  assert.equal(read(start+23*hour).kind,'active');
  assert.equal(read(start+26*hour).kind,'stale');
+});
+test('Stale archive counts 72h from last FB sync, then returns on sync or renewed spend',()=>{
+ const old={...account,lastSyncedAt:new Date(start).toISOString()};
+ const rows=merge([],[old],[campaign],day,start);
+ const read=(data,h)=>visible(data,admin,[],start+h*hour,start+h*hour)[0];
+ assert.equal(read(rows,71).archived,false);
+ const archived=read(rows,72);
+ assert.equal(archived.archived,true);
+ assert.equal(archived.kind,'stale');
+ assert.equal(archived.bannedAt,null);
+ const later=start+73*hour;
+ const restored=read(merge(rows,[{...old,lastSyncedAt:new Date(later).toISOString()}],[campaign],day,later),73);
+ assert.equal(restored.archived,false);
+ assert.equal(restored.campaigns[0].delivery,'idle');
+ for(const campaignId of ['1','2']){
+   const paid=merge(rows,[old],[{...campaign,campaignId,spend:3}],'2027-01-03',later);
+   assert.equal(read(paid,73).kind,'active');
+   assert.equal(read(paid,73).archived,false);
+   assert.ok(['observing','growing'].includes(read(paid,73).campaigns[0].delivery));
+   assert.equal(read(paid,144).archived,false);
+   assert.equal(read(paid,145).archived,true);
+ }
+});
+test('No sync date uses first observation, repeated snapshots do not postpone the archive',()=>{
+ let rows=merge([],[account],[campaign],day,start);
+ rows=merge(rows,[account],[campaign],day,start+70*hour);
+ const check=h=>visible(rows,admin,[],start,start+h*hour)[0];
+ assert.equal(check(71).archived,false);
+ assert.equal(check(72).archived,true);
+ rows=merge(rows,[],[],day,start+73*hour);
+ assert.equal(check(73).archived,true);
 });

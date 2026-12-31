@@ -17,10 +17,12 @@ function state(value){
 }
 // Polling the CRM is not evidence that Facebook has refreshed an account.
 const staleAfter=24*60*60*1000;
-function effectiveKind({kind,missing,synced,lastSpendAt},now){
-  if(kind!=='active')return kind;
-  if(missing)return 'stale';
-  const fresh=[synced,lastSpendAt].some(t=>t>0&&t<=now+300000&&now-t<staleAfter);
-  return fresh?'active':'stale';
+function lastActivity({synced,lastSpendAt},now){
+  return Math.max(0,...[synced,lastSpendAt].filter(t=>t>0&&t<=now+300000));
 }
-module.exports={normalized,issue,state,effectiveKind};
+function effectiveKind(account,now){
+  if(account.kind!=='active')return account.kind;
+  const last=lastActivity(account,now);
+  return !account.missing&&last&&now-last<staleAfter?'active':'stale';
+}
+module.exports={normalized,issue,state,effectiveKind,lastActivity};

@@ -21,7 +21,7 @@ function priority(a,c){
 function groupOf(a){
   // Use the entire authorized canvas even if search or the idle filter hides spend.
   const rows=a.campaigns;
-  if(a.archived)return 'archive';
+  if(a.archived)return a.kind==='stale'?'staleArchive':'archive';
   if(a.kind==='stale')return 'stale';
   if(a.kind==='banned')return 'ban';
   if(!a.missing&&a.kind==='active'&&rows.some(c=>c.spend>0&&
@@ -32,7 +32,8 @@ function groupOf(a){
 }
 const groups={
   live:'Активные',idle:'Проверить расход',ban:'Недавние блокировки',
-  error:'Требуют вмешательства',other:'Остальные кабинеты',stale:'Нет свежих данных FB',archive:'Блокировка от 72 часов'
+  error:'Требуют вмешательства',other:'Остальные кабинеты',stale:'Нет свежих данных FB',archive:'Блокировка от 72 часов',
+  staleArchive:'Нет свежих данных FB от 72 часов'
 };
 const expanded=new Map();
 function branch(key,items,filtered){
@@ -49,7 +50,7 @@ function branch(key,items,filtered){
     if(on&&!panel.childElementCount)panel.append(...items.map(({a,rows})=>createAccount(a,rows)));
   }
   wrap.append(head,panel);
-  toggle(filtered||(expanded.get(key)??(key!=='other'&&key!=='ban'&&key!=='stale')),false);
+  toggle(filtered||(expanded.get(key)??(key==='live'||key==='idle')),false);
   return wrap;
 }
 function campaignRow(a,c){
@@ -174,7 +175,7 @@ function draw(){
   const sections=Object.fromEntries(Object.keys(groups).map(k=>[k,[]]));
   for(const item of items)sections[groupOf(item.a)].push(item);
   for(const key of ['ban','archive'])sections[key].sort((x,y)=>y.a.bannedAt-x.a.bannedAt);
-  sections.stale.sort((x,y)=>(y.a.synced||0)-(x.a.synced||0));
+  for(const key of ['stale','staleArchive'])sections[key].sort((x,y)=>(y.a.synced||0)-(x.a.synced||0));
   const filtered=!!(q||status||$('fmIdle').checked);
   list.replaceChildren(...Object.entries(sections).filter(([,entries])=>entries.length).map(([key,entries])=>branch(key,entries,filtered)));
   if(!items.length)list.append(el('p',archive?'В архиве нет подходящих кабинетов':'Нет кабинетов по этим фильтрам','fmEmpty'));
