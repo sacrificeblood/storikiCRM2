@@ -12,6 +12,7 @@ function issue(value){
 }
 function state(value){
   const code=normalized(value).replace(/^(?:AD_)?ACCOUNT_STATUS_/,'');
+  if(code==='GONE')return 'gone';
   if(['1','ACTIVE'].includes(code))return 'active';
   if(['2','DISABLED','BLOCKED','BANNED'].includes(code))return 'banned';
   if(['3','8','PENDING_SETTLEMENT'].includes(code)||issue(code)==='payment')return 'payment';
@@ -129,6 +130,28 @@ async function teamId(){
   if(!info.teamId||info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team unavailable');
   return String(info.teamId);
 }
+// An ad can be rejected under an otherwise active campaign. Only attribute
+// a Page restriction to a Page when the provider gives an explicit reason.
+function adDiagnostics(ads,account){
+  const allowed=new Set(account.campaigns.map(c=>c.id)),groups=new Map(),seen=new Set();
+  for(const ad of ads){
+    const id=String(ad.campaignId);
+    if(!allowed.has(id)||accountId(ad.adAccountId)!==account.id)continue;
+    if(ad.adId&&seen.has(ad.adId))continue;
+    if(ad.adId)seen.add(ad.adId);
+    const status=normalized(ad.effectiveStatus)||normalized(ad.status);
+    const reason=issue(status)||issue(ad.status)||issue(ad.accountStatus);
+    const error=reason||({DISAPPROVED:'rejected',WITH_ISSUES:'error',PENDING_REVIEW:'review'})[status];
+    if(!groups.has(id))groups.set(id,{id,count:0,active:0,issues:[]});
+    const entry=groups.get(id);
+    entry.count++;
+    if(status==='ACTIVE')entry.active++;
+    if(error&&!entry.issues.some(i=>i.code===error&&i.page===ad.pageName)){
+      entry.issues.push({code:error,page:ad.pageName||''});
+    }
+  }
+  return [...groups.values()];
+}
 function register(app,pool){
   let running=null,failed=false;
   function refresh(team,force){
@@ -144,6 +167,27 @@ function register(app,pool){
     const users=user.role==='admin'?[]:(await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin'")).rows;
     return visible(data.accounts,user,users,data.at,Date.now());
   }
+  const diagnostics=new Map();
+  app.get('/api/account-monitor/:id/ads',permit,async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    try{
+      const team=await teamId();
+      const {rows}=await pool.query('SELECT data FROM fb_account_monitor WHERE team_id=$1 AND account_id=$2 AND account_id<>$3',[team,req.params.id,'@sync']);
+      if(!rows.length)return res.sendStatus(404);
+      const [account]=await scoped({accounts:[rows[0].data],at:Date.now()},req.user);
+      if(!account)return res.sendStatus(404);
+      const ids=account.campaigns.map(c=>c.id).sort();
+      const key=JSON.stringify([team,account.id,ids]);
+      for(const [k,v] of diagnostics)if(v.until<Date.now())diagnostics.delete(k);
+      if(!diagnostics.has(key)){
+        if(diagnostics.size>=100)return res.sendStatus(429);
+        const job=list(team,'ads','ads',stats.today(),{campaignIds:ids}).then(ads=>adDiagnostics(ads,account));
+        diagnostics.set(key,{job,until:Date.now()+interval});
+        job.catch(()=>diagnostics.delete(key));
+      }
+      res.json(await diagnostics.get(key).job);
+    }catch{res.sendStatus(502);}
+  });
   app.get('/api/account-monitor',permit,async(req,res)=>{
     res.set('Cache-Control','no-store');
     try{
@@ -161,4 +205,4 @@ function register(app,pool){
     setInterval(()=>trigger(),interval).unref();
   }};
 }
-module.exports={register,state,merge,visible,delivery,issue};
+module.exports={adDiagnostics,register,state,merge,visible,delivery,issue};

@@ -32,3 +32,4 @@
 #fbMonitor :is(.fmGrid,.fmCampaign)>:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #fbMonitor .fmEmpty{text-align:center;color:var(--ui-muted);padding:28px}
 @media(max-width:720px){#fmTime{margin-left:0}#fbMonitor .fmFilters select{flex:1}#fbMonitor .fmTabs{width:100%}}
+#fbMonitor small.fmCheck{padding:10px 16px 10px 40px}

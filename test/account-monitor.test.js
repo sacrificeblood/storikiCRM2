@@ -50,3 +50,11 @@ test('Generic errors are not payment or page bans',()=>{
  assert.equal(issue('WITH_ISSUES'),'');
  assert.equal(state('CLOSED'),'closed');
 });
+test('Ad errors stay scoped to a matching account and campaign, no guesses about page bans',()=>{
+ const {adDiagnostics}=require('../account-monitor');
+ const a={id:'1',campaigns:[{id:'a'}]};
+ const ad={campaignId:'a',adAccountId:'act_1',effectiveStatus:'WITH_ISSUES',pageName:'A'};
+ const result=adDiagnostics([ad,{...ad,adAccountId:'2'},{...ad,campaignId:'b'},{...ad,effectiveStatus:'PAGE_DISABLED'}],a);
+ assert.deepEqual(result,[{id:'a',count:2,active:0,issues:[{code:'error',page:'A'},{code:'page',page:'A'}]}]);
+ assert.equal(state('GONE'),'gone');
+});

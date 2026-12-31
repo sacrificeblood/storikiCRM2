@@ -6,18 +6,18 @@ const dollars=new Intl.NumberFormat('en-US',{currency:'USD',style:'currency'});
 const date=v=>v?dates.format(v):'—';
 const money=n=>dollars.format(n);
 const el=(tag,text,cls='')=>{const node=document.createElement(tag);node.textContent=text;node.className=cls;return node;};
-const labels={active:'Активен',banned:'Забанен',payment:'Ошибка оплаты',closed:'Закрыт',review:'Проверка',unknown:'Нет статуса',page:'Бан фанпейджа'};
+const labels={gone:'Недоступен',error:'Ошибка объявления',rejected:'Отклонено',active:'Активен',banned:'Забанен',payment:'Ошибка оплаты',closed:'Закрыт',review:'Проверка',unknown:'Нет статуса',page:'Бан фанпейджа'};
 const badge=(text,kind)=>el('span',text,'fmBadge '+kind);
 const total=rows=>rows.reduce((n,c)=>n+c.spend,0);
-const idle=(a,c)=>!a.missing&&a.kind==='active'&&c.delivery==='idle';
-let accounts=[],archive=false,timer,busy=false,seq=0;
+const idle=(a,c)=>!a.missing&&!c.issue&&a.kind==='active'&&c.delivery==='idle';
+let accounts=[],archive=false,timer,busy=false,seq=0,stamp=0;
 function campaignRow(a,c){
   const row=el('div','','fmCampaign');
   const name=el('div',c.name);
   name.append(el('small',[c.buyer||'Без привязки',c.assistant,c.id].filter(Boolean).join(' · ')));
   const status=el('span','');
   const active=c.status==='ACTIVE';
-  const reason=c.issue||(['banned','payment','closed'].includes(a.kind)?a.kind:'');
+  const reason=c.issue||(['banned','payment','closed','gone'].includes(a.kind)?a.kind:'');
   const issue=reason==='banned'?'Бан кабинета':labels[reason];
   const activity=el('div','');
   if(a.missing){status.append(badge('Нет свежих данных','unknown'));}
@@ -34,8 +34,13 @@ function campaignRow(a,c){
     status.append(badge('Активна','unknown'));activity.textContent='Наблюдаем с '+date(c.since);
   }
   if(issue&&!a.missing)activity.textContent=active?'Активна в FB':c.status;
-  if(c.adIssue){
-    status.append(badge(c.adIssue,'banned'));
+  if(c.ads){
+    const info=c.ads;
+    name.append(el('small','Объявления · активны '+info.active+' из '+info.count));
+    for(const item of info.issues){
+      name.append(el('small',labels[item.code]+(item.page?' · '+item.page:''),'fmWarn'));
+    }
+    if(active&&!issue&&!info.active)status.append(el('small','Нет активных объявлений','fmWarn'));
   }
   row.append(name,status,activity,el('span',a.missing?'—':money(c.spend)));
   return row;
@@ -59,6 +64,24 @@ function createAccount(a,rows){
   if(stopped)count.append(el('small',stopped+' без расхода','fmWarn'));
   header.append(title,kind,added,ban,count,el('strong',a.missing?'—':money(total(rows))));
   const panel=el('div','','fmChildren');
+  async function checkAds(){
+    if(a.missing||a.adsChecked||a.checking)return;
+    a.checking=true;
+    const note=el('small','Проверяю объявления…','fmCheck');
+    panel.prepend(note);
+    try{
+      const response=await fetch('/api/account-monitor/'+encodeURIComponent(a.id)+'/ads');
+      if(!response.ok)throw Error();
+      const ads=new Map((await response.json()).map(entry=>[entry.id,entry]));
+      for(const c of a.campaigns)c.ads=ads.get(c.id);
+      a.adsChecked=true;
+      if(panel.isConnected&&!panel.hidden){
+        if(ads.size)toggle(true);
+        else note.textContent='По этим кампаниям нет данных объявлений.';
+      }
+    }catch{note.textContent='Статусы объявлений недоступны. Показаны данные кампаний.';}
+    finally{a.checking=false;}
+  }
   function toggle(on){
     header.setAttribute('aria-expanded',String(on));panel.hidden=!on;
     if(on){
@@ -67,7 +90,12 @@ function createAccount(a,rows){
       panel.replaceChildren(...sorted.map(c=>campaignRow(a,c)));
     }else opened.delete(a.id);
   }
-  toggle(opened.has(a.id));header.onclick=()=>toggle(panel.hidden);
+  toggle(opened.has(a.id));
+  if(!panel.hidden)checkAds();
+  header.onclick=()=>{
+    toggle(panel.hidden);
+    if(!panel.hidden)checkAds();
+  };
   wrap.append(header,panel);
   return wrap;
 }
@@ -103,19 +131,22 @@ async function load(force=false){
     const res=await fetch('/api/account-monitor'+(force?'?refresh=1':''));
     if(current!==seq)return;
     if(!res.ok){
-      if([401,403].includes(res.status)){accounts=[];draw();}
+      if([401,403].includes(res.status)){accounts=[];stamp=0;opened.clear();draw();}
       throw Error(res.status===403?'Нет доступа к аккаунтам':'Не удалось обновить кабинеты');
     }
     const data=await res.json();
     if(current!==seq)return;
     const old=$('fmBuyer').value;
-    accounts=data.accounts;
+    const nextStamp=JSON.stringify([data.at,data.accounts.map(a=>[a.id,a.archived,a.campaigns.map(c=>c.id)])]);
+    const changed=stamp!==nextStamp;
+    stamp=nextStamp;
+    if(changed||force||!accounts.length)accounts=data.accounts;
     const tags=[...new Set(accounts.flatMap(a=>a.campaigns.map(c=>c.buyer)).filter(Boolean))].sort();
     $('fmBuyer').replaceChildren(new Option('Все баеры',''),...tags.map(v=>new Option(v,v)));
     if(tags.includes(old))$('fmBuyer').value=old;
     $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':'Проверено ')+date(data.at);
     if(data.updating)delay=10000;
-    draw();
+    if(changed||force||!list.childElementCount)draw();
   }catch(e){if(current===seq)$('fmTime').textContent=e.message+' · данные могут устареть';}
   finally{
     if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
