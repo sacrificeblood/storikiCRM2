@@ -297,4 +297,4 @@ function register(app,pool,monitor){
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={applyAccountStatus,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};
+module.exports={aliases,applyAccountStatus,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};

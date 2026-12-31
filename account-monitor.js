@@ -1,7 +1,8 @@
 const stats=require('./campaign-stats');
+const {inventory,spendHistory,resolveOwner,accountActivity}=require('./account-inventory');
 const tb=require('./traffbraza');
 const minute=60000,interval=5*minute,archiveAfter=72*60*minute;
-const {normalized,issue,state,effectiveKind,lastActivity,delivery}=require('./fb-status');
+const {normalized,issue,state,effectiveKind,delivery}=require('./fb-status');
 const accountId=v=>String(v||'').replace(/^act_/i,'');
 const timestamp=v=>Date.parse(v)>0?Date.parse(v):null;
 function observe(c,prev,day,now){
@@ -32,7 +33,7 @@ function banHistory(old,a,kind,now){
   }
   return {bannedAt:detection,lastBan:detection,banSource:'observed'};
 }
-function merge(previous,accounts,campaigns,day,now){
+function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
   const former=new Map(previous.map(a=>[a.id,a])),grouped=new Map();
   for(const c of campaigns){
     const key=accountId(c.adAccountId);
@@ -42,51 +43,64 @@ function merge(previous,accounts,campaigns,day,now){
   }
   const byId=new Map(accounts.map(a=>[accountId(a.accountId),a]));
   const result=[];
-  for(const id of new Set([...former.keys(),...grouped.keys()])){
-    const old=former.get(id),a=byId.get(id);
+  for(const id of new Set([...former.keys(),...byId.keys(),...grouped.keys()])){
+    if(!id)continue;
+    const a=byId.get(id),binding=directory?.byId.get(id);
+    const priorOwner=former.get(id)?.ownerId;
+    const incoming=binding?.ownerId||String(a?.ownerUserId||'');
+    const reassigned=!!(incoming&&priorOwner&&incoming!==priorOwner);
+    const old=reassigned?null:former.get(id);
     const group=grouped.get(id),sample=group?.values().next().value;
     // If FB gives no timestamp, count from the first observation, not the
     // account creation date. Repeated polls must not restart the clock.
     const monitoredSince=old?.monitoredSince||now;
-    const missingSince=group?null:old?.missingSince||now;
+    const missingSince=a||group?null:old?.missingSince||now;
     if(!a&&!sample){
       if(old)result.push({...old,monitoredSince,missingSince,missing:true});
       continue;
     }
-    const raw=a?.status||sample?.accountStatus||'';
+    const raw=a?.status||sample?.accountStatus||old?.status||'';
     const kind=state(raw);
     const prior=new Map(old?.campaigns.map(c=>[c.id,c])||[]);
-    const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):old.campaigns;
+    const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):[];
     // Keep the last measured increase across midnight. An unchanged positive
     // total from an old snapshot must not renew the activity window.
     const newDelivery=old&&group&&rows.some(c=>!prior.has(c.id)&&c.status==='ACTIVE'&&c.spend>0);
     const lastSpendAt=newDelivery?now:rows.reduce((last,c)=>Math.max(last,c.growth||0),old?.lastSpendAt||0)||null;
-    result.push({id,name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
+    const reported=Math.max(Number(a?.totalSpend)||0,rows.reduce((sum,c)=>sum+c.spend,0));
+    const seenSpend=reported>0&&(old?.spendDay!==day||reported>old?.reportedSpend);
+    const recentSpend=Math.max(old?.recentSpend||0,reassigned?0:history.get(id)||0,seenSpend?now:0)||null;
+    const profile=binding?binding.profile:old?.profile;
+    const first=timestamp(a?.firstSeenAt);
+    const added=Math.max(first||old?.added||profile?.issuedAt||now,profile?.issuedAt||0,reassigned?now:0,old?.reassignedAt||0);
+    result.push({id,ownerId:binding?.ownerId||String(a?.ownerUserId||sample?.ownerUserId||old?.ownerId||''),
+      ownerName:binding?.ownerName||old?.ownerName||'',profile,
+      spendDay:day,reportedSpend:reported,recentSpend,
+      name:a?.account||sample?.parents?.accountName||old?.name||'Без названия',
       status:String(raw),kind,...banHistory(old,a,kind,now),
-      added:timestamp(a?.firstSeenAt)||old?.added||now,observed:!timestamp(a?.firstSeenAt)&&(old?.observed??true),
-      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:!group,campaigns:rows});
+      added,
+      reassignedAt:reassigned?now:old?.reassignedAt,observed:added!==first&&(added!==profile?.issuedAt),estimated:added===profile?.issuedAt&&added!==first,
+      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:false,campaigns:rows});
   }
   return result;
 }
+// The inventory window is independent from current FB delivery and bans.
+function present(a,allowed,at,now){
+  const {inactive,activityAt}=accountActivity(a,now);
+  const kind=effectiveKind(a,now);
+  const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
+  const banned=kind==='banned';
+  const archived=banned?!!a.bannedAt&&now-a.bannedAt>=archiveAfter:inactive;
+  const active=!inactive&&!a.missing&&!a.profile?.expired&&['active','unknown'].includes(a.kind);
+  return {id:a.id,name:a.name,kind,status:a.status,added:a.added,observed:a.observed,estimated:a.estimated,
+    lastBan:a.lastBan,banSource:a.banSource,bannedAt:a.bannedAt,synced:a.synced,missing:a.missing,
+    campaigns,active,archived,inactive,activityAt,profile:a.profile?{id:a.profile.id,name:a.profile.name,expired:a.profile.expired}:null};
+}
 function visible(accounts,user,users,at,now){
-  const result=[];
-  for(const a of accounts){
+  return accounts.flatMap(a=>{
     const allowed=stats.scope({rows:a.campaigns},user,users).rows;
-    if(!allowed.length)continue;
-    const kind=effectiveKind(a,now);
-    const campaigns=allowed.map(c=>({...c,delivery:kind==='banned'?'off':kind==='stale'||a.missing?'unknown':delivery(c,at)}));
-    const {lastSpendAt,monitoredSince,missingSince,...account}=a;
-    let since=null;
-    if(kind==='banned')since=a.bannedAt;
-    if(kind==='stale'){
-      since=lastActivity(a,now)||monitoredSince||at;
-      if(missingSince)since=Math.min(since,missingSince);
-    }
-    // Archive is a view, not a sticky flag. A live account immediately returns
-    // to normal grouping on the next successful sync.
-    result.push({...account,kind,campaigns,archived:!!since&&now-since>=archiveAfter});
-  }
-  return result;
+    return allowed.length||user.role==='admin'?[present(a,allowed,at,now)]:[];
+  });
 }
 async function list(team,resource,field,day,filters={}){
   async function fetchPage(pageNumber){
@@ -110,7 +124,7 @@ async function list(team,resource,field,day,filters={}){
 async function read(db,team){
   const {rows}=await db.query('SELECT account_id,data FROM fb_account_monitor WHERE team_id=$1',[team]);
   const meta=rows.find(r=>r.account_id==='@sync')?.data;
-  return {at:meta?.at||0,accounts:rows.filter(r=>r.account_id!=='@sync').map(r=>r.data)};
+  return {at:meta?.at||0,historyDay:meta?.historyDay,profiles:meta?.profiles||[],partial:meta?.partial,accounts:rows.filter(r=>r.account_id!=='@sync').map(r=>r.data)};
 }
 async function sync(pool,team,force){
   const db=await pool.connect();
@@ -123,17 +137,32 @@ async function sync(pool,team,force){
     const [accounts,campaigns]=await Promise.all([
       list(team,'ad-accounts','accounts',day),list(team,'campaigns','campaigns',day)
     ]);
-    if(day!==stats.today()||!accounts.length||!campaigns.length)throw Error('No complete account snapshot');
-    const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at);
+    if(day!==stats.today()||!accounts.length&&last.accounts.length)throw Error('No complete account snapshot');
+    let directory,partial=false,historyDay=last.historyDay,history;
+    try{
+      directory=await inventory(team,day,accounts,campaigns,last,list);
+    }catch{
+      partial=true;
+      console.warn('Account monitor: profile inventory unavailable');
+    }
+    try{
+      history=await spendHistory(team,day,last,list);
+      historyDay=day;
+    }catch{
+      partial=true;
+      console.warn('Account monitor: spend history unavailable');
+    }
+    const profiles=directory?.profiles||last.profiles;
+    const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at,directory,history);
     await loadActiveAds(next,team,day,at);
     if(day!==stats.today())throw Error('Account snapshot crossed midnight');
     const values=next.map(data=>({id:data.id,data}));
-    values.push({id:'@sync',data:{at}});
+    values.push({id:'@sync',data:{at,profiles,historyDay,partial}});
     await db.query(`INSERT INTO fb_account_monitor(team_id,account_id,data)
       SELECT $1,id,data FROM jsonb_to_recordset($2::jsonb) AS v(id text,data jsonb)
       ON CONFLICT(team_id,account_id) DO UPDATE SET data=EXCLUDED.data
       WHERE fb_account_monitor.data IS DISTINCT FROM EXCLUDED.data`,[team,JSON.stringify(values)]);
-    return {at,accounts:next};
+    return {at,accounts:next,profiles,historyDay,partial};
   }finally{
     try{if(locked)await db.query('SELECT pg_advisory_unlock(810724,hashtext($1))',[String(team)]);}
     finally{db.release();}
@@ -205,14 +234,40 @@ function canvasRows(data,actor,users,canvas,now){
       return {...u,stats_tags:['seva','jamie','jimmy']};
     return u;
   });
-  const accounts=visible(data.accounts,owner,roster,data.at,now);
-  if(!canvas.dedicated&&actor.role!=='assistant')return accounts;
-  const assistants=linked.filter(u=>actor.role!=='assistant'||u.id===actor.id);
-  return accounts.flatMap(a=>{
-    const matched=new Set(assistants.flatMap(u=>stats.scope({rows:a.campaigns},u,roster).rows));
-    const campaigns=a.campaigns.filter(c=>matched.has(c));
-    return campaigns.length?[{...a,campaigns}]:[];
-  });
+  const restricted=canvas.dedicated||actor.role==='assistant';
+  const allowed=restricted?linked.filter(u=>actor.role!=='assistant'||u.id===actor.id):
+    roster.filter(u=>u.id===owner.id||u.role==='assistant'&&u.workspace_id===owner.id);
+  if(!allowed.length||owner.stats_tags?.length===0)return [];
+  const result=[];
+  const permitted=new Set(allowed.map(u=>u.id));
+  const local=u=>u?.id===owner.id||u?.role==='assistant'&&u.workspace_id===owner.id;
+  function append(a,member,campaigns){
+    result.push({...present(a,campaigns,data.at,now),user:{id:member.id,name:member.display_name,role:member.role}});
+  }
+  for(const a of data.accounts){
+    const member=resolveOwner(a.ownerId,a.ownerName,roster);
+    if(member&&!local(member))continue;
+    const direct=member&&permitted.has(member.id);
+    // On a buyer-owned cabinet a dedicated assistant only sees their own
+    // tagged campaigns. A different assistant's cabinet is never shared.
+    if(!direct&&member?.role==='assistant')continue;
+    const tagged=new Set((restricted?allowed:[owner]).flatMap(u=>stats.scope({rows:a.campaigns},u,roster).rows));
+    const campaigns=a.campaigns.filter(c=>tagged.has(c)||direct&&!c.buyer);
+    if(!direct&&!campaigns.length)continue;
+    append(a,direct?member:allowed.find(u=>stats.scope({rows:campaigns},u,roster).rows.length)||owner,campaigns);
+  }
+  for(const profile of data.profiles||[]){
+    if(profile.count||data.accounts.some(a=>!a.missing&&a.profile?.id===profile.id))continue;
+    const member=resolveOwner(profile.ownerId,profile.ownerName,roster);
+    if(!member||!permitted.has(member.id))continue;
+    const added=profile.issuedAt||profile.firstObserved;
+    result.push({id:'profile:'+profile.id,profileOnly:true,name:profile.name,
+      user:{id:member.id,name:member.display_name,role:member.role},
+      profile:{id:profile.id,name:profile.name,expired:profile.expired},added,observed:!profile.issuedAt,
+      active:!profile.expired&&now-added<=5*86400000,archived:now-added>5*86400000,
+      kind:profile.expired?'gone':'active',campaigns:[]});
+  }
+  return result;
 }
 function register(app,pool){
   let running=null,failed=false;
@@ -248,6 +303,7 @@ function register(app,pool){
       const [account]=await scoped({accounts:[rows[0].data],at:Date.now()},req);
       if(!account)return res.sendStatus(404);
       const ids=account.campaigns.map(c=>c.id).sort();
+      if(!ids.length)return res.json([]);
       const key=JSON.stringify([team,account.id,ids]);
       for(const [k,v] of diagnostics)if(v.until<Date.now())diagnostics.delete(k);
       if(!diagnostics.has(key)){
@@ -267,7 +323,7 @@ function register(app,pool){
       if(req.query.refresh==='1'||!data.at){
         try{data=await refresh(team,true);}catch(e){if(!data.at)throw e;}
       }else if(Date.now()-data.at>=interval&&!running)trigger();
-      res.json({at:data.at,failed,updating:!!running,accounts:await scoped(data,req)});
+      res.json({at:data.at,failed,partial:!!data.partial,updating:!!running,accounts:await scoped(data,req)});
     }catch{res.status(502).json({error:'Не удалось загрузить кабинеты TraffBraza.'});}
   });
   return {trigger:()=>trigger(true),start(){

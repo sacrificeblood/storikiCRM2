@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {merge,visible,state,delivery,issue}=require('../account-monitor');
 const start=Date.parse('2026-12-31T01:00:00Z'),hour=3600000;
 const day='2026-12-31';
-const account={accountId:'1',account:'test',status:'ACTIVE',firstSeenAt:'2026-12-01T10:00:00Z'};
+const account={accountId:'1',account:'test',status:'ACTIVE',firstSeenAt:'2026-12-30T10:00:00Z'};
 const campaign={campaignId:'1',adAccountId:'act_1',name:'BR_CBO2938_car_br_deo_2026-12-27',spend:0,effectiveStatus:'ACTIVE'};
 const admin={role:'admin'};
 test('Ban timestamp survives sync, auto archives at 72h, unarchives and restarts on a new ban',()=>{
@@ -80,7 +80,7 @@ test('Selected canvas restricts even admins, archives and ad diagnostics to the 
  assert.deepEqual(read(jimmy,dedicated),[]);
 });
 test('Old imports use labelled account change estimate once, including pre-upgrade snapshots',()=>{
- const disabled={...account,status:'DISABLED',changedAt:'2026-12-23T03:00:00Z'};
+ const disabled={...account,firstSeenAt:'2026-12-01T10:00:00Z',status:'DISABLED',changedAt:'2026-12-23T03:00:00Z'};
  const legacy=merge([],[{...disabled,changedAt:null}],[campaign],day,start);
  delete legacy[0].banSource;
  for(const initial of [[],legacy]){
@@ -160,36 +160,34 @@ test('Polling a frozen total does not renew freshness, observed spend does, incl
  assert.equal(read(start+23*hour).kind,'active');
  assert.equal(read(start+26*hour).kind,'stale');
 });
-test('Stale archive counts 72h from last FB sync, then returns on sync or renewed spend',()=>{
- const old={...account,lastSyncedAt:new Date(start).toISOString()};
- const rows=merge([],[old],[campaign],day,start);
- const read=(data,h)=>visible(data,admin,[],start+h*hour,start+h*hour)[0];
- assert.equal(read(rows,71).archived,false);
- const archived=read(rows,72);
- assert.equal(archived.archived,true);
- assert.equal(archived.kind,'stale');
- assert.equal(archived.bannedAt,null);
- const later=start+73*hour;
- const restored=read(merge(rows,[{...old,lastSyncedAt:new Date(later).toISOString()}],[campaign],day,later),73);
- assert.equal(restored.archived,false);
- assert.equal(restored.campaigns[0].delivery,'idle');
- for(const campaignId of ['1','2']){
-   const paid=merge(rows,[old],[{...campaign,campaignId,spend:3}],'2027-01-03',later);
-   assert.equal(read(paid,73).kind,'active');
-   assert.equal(read(paid,73).archived,false);
-   assert.ok(['observing','growing'].includes(read(paid,73).campaigns[0].delivery));
-   assert.equal(read(paid,144).archived,false);
-   assert.equal(read(paid,145).archived,true);
- }
+test('A new cabinet needs no campaign for five days. Sync alone never extends that period',()=>{
+ const fresh={...account,firstSeenAt:new Date(start).toISOString(),lastSyncedAt:new Date(start).toISOString()};
+ const read=(rows,t)=>visible(rows,admin,[],t,t)[0];
+ let rows=merge([],[fresh],[],day,start);
+ assert.equal(read(rows,start).active,true);
+ assert.deepEqual(read(rows,start).campaigns,[]);
+ const boundary=start+120*hour;
+ rows=merge(rows,[{...fresh,lastSyncedAt:new Date(boundary).toISOString()}],[],'2027-01-05',boundary);
+ assert.equal(read(rows,boundary).active,true);
+ assert.equal(read(rows,boundary).archived,false);
+ assert.equal(read(rows,boundary+1).archived,true);
+ assert.equal(read(rows,boundary+1).active,false);
+ const later=boundary+hour;
+ rows=merge(rows,[fresh],[{...campaign,spend:2}],'2027-01-05',later);
+ assert.equal(read(rows,later).active,true);
+ assert.equal(read(rows,later).archived,false);
+ rows=merge(rows,[fresh],[{...campaign,spend:2}],'2027-01-05',later+hour);
+ assert.equal(read(rows,later+120*hour+1).archived,true);
 });
-test('No sync date uses first observation, repeated snapshots do not postpone the archive',()=>{
- let rows=merge([],[account],[campaign],day,start);
- rows=merge(rows,[account],[campaign],day,start+70*hour);
+test('Missing issue date uses first observation and repeated snapshots do not postpone archiving',()=>{
+ const unknown={...account,firstSeenAt:undefined};
+ let rows=merge([],[unknown],[campaign],day,start);
+ rows=merge(rows,[unknown],[campaign],day,start+70*hour);
  const check=h=>visible(rows,admin,[],start,start+h*hour)[0];
- assert.equal(check(71).archived,false);
- assert.equal(check(72).archived,true);
- rows=merge(rows,[],[],day,start+73*hour);
- assert.equal(check(73).archived,true);
+ assert.equal(check(120).archived,false);
+ assert.equal(check(121).archived,true);
+ rows=merge(rows,[],[],day,start+123*hour);
+ assert.equal(check(123).archived,true);
 });
 test('Ad rejection and WITH_ISSUES take precedence over zero spend before opening the cabinet',async()=>{
  const {loadActiveAds}=require('../account-monitor');
@@ -255,4 +253,55 @@ test('Diagnostics preserve visible campaign position and horizontal scroll when 
  list.querySelectorAll=()=>[row('campaign:1:2',130),header(250)];
  keepHeader();
  assert.equal(scroller.scrollTop,650);
+});
+test('Users, social profiles and advertisers match by ID with zero-spend campaigns and empty profiles',async()=>{
+ const {inventory}=require('../account-inventory');
+ const {canvasRows}=require('../account-monitor');
+ const users=[{id:'buyer',display_name:'minon',role:'buyer'},{id:'other',display_name:'deo.lanos',role:'buyer'},
+  {id:'assist',display_name:'seva',role:'assistant',workspace_id:'buyer'}];
+ const accounts=[{...account,ownerUserId:'3816'},{...account,accountId:'2',ownerUserId:'3816'},
+   {...account,accountId:'3',ownerUserId:'3892'},{...account,accountId:'4',ownerUserId:'4581'}];
+ const profiles=[{profileId:'41',ownerUserId:'3816',name:'demo',adAccountCount:'2'},
+   {profileId:'42',ownerUserId:'4581',name:'assistant',adAccountCount:'1'},
+   {profileId:'43',ownerUserId:'3816',name:'empty',adAccountCount:'0'}];
+ const campaigns=[{...campaign,name:'untagged',parents:{profileId:'41'}},
+   {...campaign,campaignId:'2',name:campaign.name.replace('deo','minon_jamie'),parents:{profileId:'41'}}];
+ const directory=await inventory('746',day,accounts,campaigns,{},async(team,path,field,date,filters)=>{
+   if(path==='users')return [{userId:'3816'}];
+   if(path==='accounts')return profiles;
+   assert.equal(path,'ad-accounts');
+   return filters.profileIds[0]==='41'?accounts.slice(0,2):accounts.slice(3);
+ },async(team,path)=>path==='urm/get-public-users'?{list:[{id:4581,name:'seva'}]}:
+  {links:[{userId:'3816',connectedProfileId:'41',createdAt:'2025-12-30T22:00:00Z',token:'not-for-storage'}]});
+ assert.equal(JSON.stringify(directory.profiles).includes('not-for-storage'),false);
+ const data={accounts:merge([],accounts,campaigns,day,start,directory),at:start,profiles:directory.profiles};
+ const canvas={owner:'buyer',members:['assist'],dedicated:false};
+ const main=canvasRows(data,users[0],users,canvas,start);
+ assert.deepEqual(main.map(a=>a.id),['1','2','4','profile:43']);
+ assert.equal(main[1].profile.id,'41');
+ assert.equal(main[1].active,true);
+ assert.equal(main[2].user.name,'seva');
+ const mine=canvasRows(data,users[2],users,{...canvas,dedicated:true},start);
+ assert.deepEqual(mine.map(a=>a.id),['1','4']);
+ assert.deepEqual(mine[0].campaigns.map(c=>c.id),['2']);
+ assert.equal(mine[1].campaigns.length,0);
+ assert.deepEqual(canvasRows(data,users[1],users,canvas,start),[]);
+});
+test('Spend history backfills existing accounts and a new day reads only the missing date',async()=>{
+ const {spendHistory}=require('../account-inventory');
+ const days=[];
+ const list=async(team,resource,field,date,filter)=>{
+   days.push(date);assert.equal(filter.onlyWithSpend,true);
+   return date==='2026-12-29'?[{accountId:'act_1',totalSpend:5}]:[];
+ };
+ const history=await spendHistory('746',day,{},list);
+ assert.equal(days.length,5);
+ assert.equal(history.get('1'),Date.parse('2026-12-29T23:59:59.999+03:00'));
+ const old={...account,firstSeenAt:'2026-11-01T00:00:00Z'};
+ const rows=merge([],[old],[],day,start,null,history);
+ assert.equal(visible(rows,admin,[],start,start)[0].active,true);
+ days.length=0;
+ await spendHistory('746',day,{historyDay:day},list);
+ await spendHistory('746','2027-01-01',{historyDay:day},list);
+ assert.deepEqual(days,[day]);
 });

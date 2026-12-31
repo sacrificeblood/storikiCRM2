@@ -75,3 +75,9 @@
   #fbMonitor .fmBadge{font-size:11px;padding:3px 7px}
   #fbMonitor .fmCampaign{padding-block:9px}
 }
+#app #fbMonitor .fmProfileHead{border-top:1px solid var(--ui-border);background:var(--ui-raised)}
+#fbMonitor .fmProfileHead .fmBadge{justify-self:start}
+#fbMonitor .fmProfile .fmAccount .fmName{margin-left:42px}
+#fbMonitor .fmProfile .fmCampaign{padding-left:96px}
+#fbMonitor .fmProfile .fmCheck{padding-left:78px}
+#fbMonitor .fmProfile .fmAccountHead>span{min-width:0;overflow-wrap:anywhere}
