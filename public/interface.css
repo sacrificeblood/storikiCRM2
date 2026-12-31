@@ -121,7 +121,8 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
   #app :is(#statForm .btn,#statConfigure,#fmRefresh):hover{background:var(--ui-hover)!important;border-color:var(--ui-muted)!important}
   #app #statsView .statTools :is(button,input,select),#app #fbMonitor .fmFilters :is(input:not([type=checkbox]),select),#app #statRefresh,#app #fmRefresh{font:510 12px var(--font)!important;min-height:34px!important;height:34px!important;padding:5px 10px!important;border-radius:6px!important;box-sizing:border-box!important}
   #app #statsView .statFilters :is(input,select),#app #fbMonitor .fmFilters :is(input:not([type=checkbox]),select){background-color:var(--field)!important}
-  #app .search-field input:is(#query,#fmSearch,#databaseSearch){padding-left:35px!important}
+  #app :is(#statsView,#fbMonitor,#databaseView) .search-field input:is(#query,#fmSearch,#databaseSearch){padding-left:35px!important}
+  #app #statsView #statHead th:first-child{padding-left:12px!important}
   #app #statsView #statHead th{background:var(--ui-raised)!important;font-size:12px!important;color:var(--ui-muted)!important;padding:6px 5px!important}
   #app #statsView #statRows td{padding:7px 6px!important;font-variant-numeric:tabular-nums!important;line-height:1.35!important;font-size:12px!important;border-bottom:1px solid var(--line)!important}
   #app #statsView table tr>:first-child{padding-inline:12px!important}
@@ -170,7 +171,7 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
 @layer results {
   #statsView .statTable{position:relative!important;isolation:isolate;overflow:auto!important;scroll-padding-top:40px;scrollbar-gutter:stable}
   #statsView .statTable table{overflow:visible!important;border-collapse:separate!important;border-spacing:0!important;box-shadow:none!important;border:none!important;border-radius:0!important}
-  #statsView #statHead th,#app .record-scroll table.record-table th{position:sticky!important;top:0!important;z-index:3!important;box-shadow:0 1px 0 var(--ui-border)}
+  #statsView #statHead th,#app .record-scroll table.record-table th{position:sticky!important;top:0!important;z-index:3!important;box-shadow:0 -1px 0 var(--ui-raised),0 1px 0 var(--ui-border)}
   #statsView .statTable tr>:first-child{position:sticky!important;left:0!important;z-index:2!important}
   #statsView #statHead th:first-child{z-index:4!important}
   #statsView .statTable tr>:first-child{border-right:1px solid var(--ui-border)!important}
@@ -219,10 +220,12 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
 #app .record-table .record-link:hover{color:var(--ink-accent)!important}
 #app .record-table .record-link svg{color:var(--ink-accent)}
 #app .document-header{display:flex;align-items:center;border-bottom:1px solid var(--ui-border);padding-inline:var(--gutter)}
+#app .document-header #deleteCreativeTextDocBtn{margin-left:auto}
 #app .document-nav{background:var(--rail)}
-#app .document-paper>.story-toolbar{align-items:center;flex-wrap:wrap}
+#app .document-paper>.story-toolbar{align-items:center;flex-wrap:wrap;width:100%;max-width:none}
 #app .document-paper>.story-toolbar #archiveStoryVariation{margin-left:auto}
 #app .document-editor{width:100%;border-radius:8px}
+#app .document-paper>:is(.document-editor,.story-toolbar){max-width:1100px}
 #app .document-editor .creative-text-status{font-variant-numeric:tabular-nums}
 #databaseDocument .geo-panel{background:var(--rail)}
 #databaseDocument .geo-choice[aria-pressed=true]{color:var(--ink-accent);background:var(--chosen);border-color:var(--ink-accent)}
