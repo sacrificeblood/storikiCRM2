@@ -86,10 +86,9 @@ function draw(){
   cards.hidden=!list.length;
   view.querySelector('.statTable').hidden=!list.length;
   keys.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
-  for(const r of [total,...visible]){
+  for(const r of visible){
     const tr=el('tr','',r.level||''),first=el('td','');
-    if(r===total)first.textContent=team?'Итого по выборке':'Итого · '+list.length+' строк';
-    else if(!team){
+    if(!team){
       first.textContent=r.sub1;
       first.append(el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · ')));
     }else if(r.branch){
@@ -110,6 +109,8 @@ function draw(){
     tr.append(first);
     for(const k of keys){
       const cell=el('td',value(r,k),['profit','roi'].includes(k)?sign(r.profit):'');
+      cell.dataset.metric=k;
+      if(r[k]===null)cell.classList.add('missing');
       if(k==='cpi')cell.title=cpiHint(r);
       if(k==='cpr')cell.title='Расход FB / регистрации трекера';
       tr.append(cell);
@@ -206,7 +207,10 @@ for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
 };
 for(const id of ['buyer','assistant','geo','query'])$(id).oninput=()=>{if(id==='buyer')filters();draw();};
 keys.forEach((k,i)=>{
-  const th=el('th',''),b=el('button',labels[i]);b.onclick=()=>{dir=sort===k?-dir:-1;sort=k;draw();};th.append(b);$('statHead').append(th);
+  const th=el('th',''),b=el('button',k==='regs'?'Регистр.':labels[i]);
+  th.scope='col';
+  b.setAttribute('aria-label',labels[i]);
+  b.onclick=()=>{dir=sort===k?-dir:-1;sort=k;draw();};th.append(b);$('statHead').append(th);
 });
 $('statAdmin').ontoggle=async()=>{
   if(!$('statAdmin').open)return;

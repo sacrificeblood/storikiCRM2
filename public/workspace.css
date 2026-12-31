@@ -582,13 +582,51 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statAdmin{padding:16px}
 #statCards span{font-size:13px;color:var(--ui-muted)}
 #statsView .statTable{overflow:auto;max-height:57vh}
-#statsView table{width:100%;min-width:1050px;table-layout:auto;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
-#statsView :is(td,th){text-align:right;padding:12px 10px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);white-space:nowrap;font:500 13px system-ui}
-#statsView th{position:sticky;top:0;z-index:2}
-#statsView th button{border:none;padding:0;min-height:24px;color:var(--ui-muted)}
-#statsView tr>:first-child{position:sticky;left:0;min-width:180px;width:260px;white-space:normal;overflow-wrap:anywhere;text-align:left;z-index:1}
-#statsView th:first-child{z-index:3}
-#statsView tbody tr:first-child td{font-weight:700;background:var(--ui-bg)}
+#statsView table{width:100%;table-layout:auto;border-collapse:separate;border-spacing:0}
+#app #statsView table :is(td,th){
+  text-align:center!important;vertical-align:middle;white-space:nowrap;
+  font:500 13px/1.4 system-ui;font-variant-numeric:tabular-nums;
+  padding:12px 9px!important;border:0;border-bottom:1px solid color-mix(in srgb,var(--ui-border) 55%,transparent);
+}
+#app #statsView table tr>:first-child{
+  position:sticky;left:0;z-index:1;text-align:left!important;white-space:normal;
+  overflow-wrap:anywhere;min-width:190px;width:20%;max-width:310px;padding-inline:12px!important;
+  border-right:1px solid var(--ui-border)
+}
+#app #statsView #statHead th{
+  position:sticky;top:0;z-index:2;background:color-mix(in srgb,#5365ae 10%,var(--ui-panel))!important;
+  font-size:12px!important;font-weight:600;color:var(--ui-muted);padding-block:10px!important
+}
+#app #statsView #statHead th:first-child{z-index:3}
+#app #statsView #statHead th:not(:last-child,:first-child){
+  --rule:color-mix(in srgb,var(--ui-muted) 32%,transparent);
+  background:linear-gradient(var(--rule),var(--rule)) right center/2px 14px no-repeat,color-mix(in srgb,#5365ae 10%,var(--ui-panel))!important;
+}
+#app #statsView #statHead button{
+  position:relative;display:flex;justify-content:center;align-items:center;
+  border:0!important;background:transparent!important;padding:0 2px!important;
+  font:inherit!important;width:100%;min-height:26px!important;color:inherit;white-space:nowrap;
+}
+#app #statsView #statHead button::after{position:absolute;left:calc(100% - 3px)}
+#app #statsView #statHead :is([aria-sort=ascending],[aria-sort=descending],th:hover) button{color:var(--blue)!important}
+#statRows tr{--row:var(--ui-panel)}
+#statRows tr:nth-child(odd){--row:color-mix(in srgb,var(--ui-bg) 72%,var(--ui-panel))}
+#statRows tr:hover{--row:color-mix(in srgb,var(--blue) 10%,var(--ui-panel))}
+#app #statsView #statRows td{background:var(--row)!important;height:52px}
+#app #statsView #statRows td:not(:first-child){min-width:59px}
+#app #statsView #statRows td:is([data-metric=cpd],[data-metric=cpi],[data-metric=cpr],[data-metric=cpc]):not(.missing){color:var(--amber)!important}
+#app #statsView #statRows td:is([data-metric=ctr],[data-metric=epc]):not(.missing){color:var(--blue)!important}
+#app #statsView #statRows td[data-metric=deposits]{color:var(--gain)!important;font-weight:650}
+#app #statsView #statRows td.missing{color:var(--ui-muted)!important}
+#app #statsView #statRows tr.creative td:first-child{padding-left:30px!important}
+#app #statsView #statRows tr.geo td:first-child{padding-left:52px!important;color:var(--blue)}
+@container (max-width:1260px){
+  #app #statsView table :is(td,th){padding-inline:5px!important}
+  #app #statsView table tr>:first-child{width:17%}
+}
+@container (max-width:600px){
+  #app #statsView table tr>:first-child{min-width:130px;max-width:145px}
+}
 #statsView small{margin:3px 0 0}
 #statsView .positive{color:#16a36b}#statsView .negative{color:#e55762}
 #statUsers>div{margin-top:10px}#statUsers span{flex:1;align-self:center}
@@ -602,18 +640,13 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView .positive{color:var(--gain)}
 #statsView .negative{color:var(--loss)}
 #statsView td:is(.positive,.negative){font-weight:700}
-#statsView td:nth-child(5):is(.positive,.negative){background:color-mix(in srgb,currentColor 10%,var(--ui-panel))}
 #statsView th[aria-sort=ascending] button:after{content:" ↑"}
 #statsView th[aria-sort=descending] button:after{content:" ↓"}
 #statsView th:is([aria-sort=ascending],[aria-sort=descending]) button{color:var(--blue)}
-#statsView tbody tr:hover td{background:var(--ui-hover)}
 #statsView #statEmpty{padding:28px;text-align:center;border:1px dashed var(--ui-border);border-radius:10px}
 @media(max-width:600px){#statsView tr>:first-child{min-width:130px;max-width:145px}#statsView .periods button{padding:6px}}
 #app #statsView table tbody tr td.positive{color:var(--gain)!important}
 #app #statsView table tbody tr td.negative{color:var(--loss)!important}
-#app #statsView table tbody tr td:nth-child(5):is(.positive,.negative){background:color-mix(in srgb,currentColor 11%,var(--ui-panel))!important}
-#app #statsView table th button{border:0!important;background:transparent!important;padding:0!important;min-height:24px!important}
-#app #statsView table tr>:first-child{min-width:220px;width:26%}
 @media(max-width:600px){#app #statsView table tr>:first-child{min-width:125px}}
 
 #statRows tr:is(.buyer,.creative){cursor:pointer}
@@ -622,9 +655,8 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView .buyerToggle[aria-expanded=true]:before{transform:rotate(45deg)}
 #statsView .buyerToggle span,#statsView .geoTag{font-size:11px;color:var(--ui-muted);font-weight:500;margin-left:auto}
 #statsView .geoTag{margin-left:8px;color:var(--blue)}
-#statsView #statRows tr.creative td:first-child{padding-left:30px}
-#statsView #statRows tr.geo td:first-child{padding-left:52px;color:var(--blue)}
-#statsView #statRows tr.geo td{font-size:12px;padding-block:8px}
+#statsView #statRows tr.creative td:first-child{padding-left:30px!important}
+#statsView #statRows tr.geo td:first-child{padding-left:52px!important;color:var(--blue)}
 
 #statsView #statRows tr.creative .buyerToggle{font-weight:500;color:var(--ui-text)}
 
@@ -640,7 +672,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #statsView :is(.statFilters,#statForm) :is(input,select){width:100%;min-width:0;height:38px;box-sizing:border-box}
 #statCards{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));margin:18px 0 16px;border:1px solid var(--ui-border);border-radius:12px;overflow:hidden;background:var(--ui-panel)}
 #statCards>div{grid-column:span 4;container-type:inline-size;min-width:0;padding:12px 10px;text-align:center;border-top:1px solid var(--ui-border);border-inline-start:1px solid var(--ui-border)}
-#statCards>div:nth-child(-n+4){grid-column:span 9;padding:16px 18px;text-align:left;border-top:none;background:linear-gradient(110deg,color-mix(in srgb,var(--tone,var(--blue)) 8%,transparent),transparent)}
+#statCards>div:nth-child(-n+4){grid-column:span 9;padding:16px 18px;text-align:center;border-top:none;background:linear-gradient(110deg,color-mix(in srgb,var(--tone,var(--blue)) 8%,transparent),transparent)}
 #statCards>div:nth-child(1),#statCards>div:nth-child(5){border-inline-start:none}
 #statCards .revenue,#statCards>div:has(.positive){--tone:var(--gain)}
 #statCards>div:has(.negative){--tone:var(--loss)}
@@ -670,7 +702,7 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
   #statsView #statForm .btn{width:100%}
   #statsView .periods{width:100%;justify-content:space-between}
 }
-#statsView #statCards :is(.cpi,.cpr) span,#statRows td[title]{cursor:help;text-decoration:underline dotted var(--ui-muted);text-underline-offset:4px}
+#statsView #statCards :is(.cpi,.cpr) span,#statRows td[title]{cursor:help}
 #statAudit{margin-top:14px;border:1px solid var(--ui-border);border-radius:8px;color:var(--ui-muted);font-size:12px;background:var(--ui-panel);overflow-wrap:anywhere}
 #statAudit summary{padding:10px 14px;line-height:1.5;font-weight:500}
 #statAudit summary:hover{color:var(--ui-text)}
