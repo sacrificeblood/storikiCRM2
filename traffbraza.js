@@ -100,11 +100,15 @@ async function inspectConnection(env=process.env,send=fetch,requestedTeam=''){
     info.teamId=team.id;
     stage='domains';
     const domains=new Map();
+    info.domainIds={};
     for(let page=1;page<=50;page++){
       const result=await read('/tracker/domains/list',{page,pageSize:100,filter:{purposes:['DOMAIN_PURPOSE_SHORT_LINK']}},team.id);
       if(!Array.isArray(result.domains)&&result.pagination?.total!==0)throw Error();
       for(const domain of result.domains||[]){
-        if(!domain.archivedAt&&domain.name&&['DOMAIN_PURPOSE_SHORT_LINK',3].includes(domain.purpose))domains.set(String(domain.name),String(domain.status||'').toLowerCase().trim());
+        if(!domain.archivedAt&&domain.name&&['DOMAIN_PURPOSE_SHORT_LINK',3].includes(domain.purpose)){
+          domains.set(String(domain.name),String(domain.status||'').toLowerCase().trim());
+          if(Number.isSafeInteger(domain.id)&&domain.id>0)info.domainIds[domain.name.toLowerCase()]=domain.id;
+        }
       }
       if(page>=(result.pagination?.totalPages||1))break;
       if(page===50)throw Error();
@@ -156,4 +160,20 @@ function storyDomains(info){
   if(preferred>0)domains.unshift(...domains.splice(preferred,1));
   return unavailable.length?{domains,unavailable}:domains.length?{domains}:{domains:[],error:'В MM Team нет доменов для коротких ссылок.'};
 }
-module.exports={status,shorten,inspectConnection,connection,storyDomains};
+const shortService='https://api.prod.4tm.im/trpc/service.tracker.shortLink.';
+function teamHeaders(teamId,key){
+  return {Authorization:'Bearer '+key.trim(),'X-Team-Id':String(teamId),Accept:'application/json'};
+}
+async function checkShortAccess(info,key=process.env.TRAFFBRAZA_API_KEY,send=fetch){
+  if(!key||!storyDomains(info).domains.some(host=>info.domainIds?.[host]))return 0;
+  const today=new Date().toISOString().slice(0,10);
+  const input={page:1,pageSize:1,from:today,to:today,timezone:'UTC',filter:{}};
+  try{
+    const response=await send(shortService+'rtk.listShortLinks?input='+encodeURIComponent(JSON.stringify(input)),{
+      redirect:'error',signal:AbortSignal.timeout(8000),headers:teamHeaders(info.teamId,key)
+    });
+    if(!response.ok)return response.status;
+    return (await response.json())?.result?.data?200:0;
+  }catch{return 0;}
+}
+module.exports={status,shorten,inspectConnection,connection,storyDomains,checkShortAccess};
