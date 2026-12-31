@@ -25,9 +25,28 @@ function rates(r){
 const value=(r,k)=>r[k]===null?'—':k==='ctr'?r.ctr.toFixed(2)+'%':['cpd','epc','cpc','cpi','cpr'].includes(k)?money(r[k]):(['profit','roi'].includes(k)&&r.profit>0?'+':'')+(k==='roi'?roi(r):['revenue','profit','spend'].includes(k)?money(r[k]):r[k]);
 const el=(tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
 let team=false,rows=[],sort='spend',dir=-1,request=0;
-function cpiHint(r){
-  if(r.uniqueClicks==null)return 'Трекер не передал уникальные клики';
-  return 'Расход FB / уникальные клики трекера по sub1 с расходом: '+money(r.spend)+' / '+r.uniqueClicks+' = '+value(r,'cpi');
+// A negative display amount means spend without that event. Keep raw rates
+// intact so parent rows always use the original counters and total spend.
+const eventFor={cpd:'deposits',cpi:'installs',cpr:'regs'};
+const eventNames={deposits:'депозитов',installs:'инсталлов',regs:'регистраций'};
+function noEvent(r,k){
+  return eventFor[k]&&r[eventFor[k]]===0&&r.spend>0;
+}
+function metric(tag,r,k){
+  if(eventNames[k]&&r[k]===0)return el(tag,'—','missing');
+  if(noEvent(r,k)){
+    const cell=el(tag,'−'+money(r.spend),'negative');
+    cell.title='Расход FB без '+eventNames[eventFor[k]];
+    return cell;
+  }
+  const tone=r[k]===null?'missing':['profit','roi'].includes(k)?sign(r.profit):'';
+  const cell=el(tag,value(r,k),tone);
+  if(k==='cpi')cell.title=r.uniqueClicks==null?'Трекер не передал уникальные клики':
+    r.uniqueClicks>0?'Расход FB / уникальные клики трекера · '+money(r.spend)+' / '+r.uniqueClicks+' = '+cell.textContent:
+    'Нет уникальных кликов трекера';
+  if(k==='cpr')cell.title='Расход FB / регистрации трекера';
+  if(k==='cpd')cell.title='Расход FB / депозиты трекера';
+  return cell;
 }
 function filters(){
   for(const key of ['buyer','assistant','geo']){
@@ -45,8 +64,9 @@ function sum(items){
   return rates(result);
 }
 function compare(a,b){
-  if(a[sort]==null||b[sort]==null)return Number(a[sort]==null)-Number(b[sort]==null);
-  return dir*(a[sort]-b[sort]);
+  const x=noEvent(a,sort)?-a.spend:a[sort],y=noEvent(b,sort)?-b.spend:b[sort];
+  if(x==null||y==null)return Number(x==null)-Number(y==null);
+  return dir*(x-y);
 }
 function groups(items,key){
   const buckets=new Map();
@@ -142,7 +162,8 @@ function draw(){
   const total=sum(list);
   const cards=$('statCards');cards.replaceChildren();
   for(const k of keys){
-    const box=el('div','',k);box.append(el('span',labels[keys.indexOf(k)]),el('strong',value(total,k),k==='profit'||k==='roi'&&total.spend?sign(total.profit):''));const amount=box.lastChild;
+    const box=el('div','',k),amount=metric('strong',total,k);
+    box.append(el('span',labels[keys.indexOf(k)]),amount);
     amount.style.setProperty('--digits',Math.max(10,amount.textContent.length));
     cards.append(box);
   }
@@ -171,14 +192,7 @@ function draw(){
 
     }
     tr.append(first);
-    for(const k of columns){
-      const cell=el('td',value(r,k),['profit','roi'].includes(k)?sign(r.profit):'');
-
-      if(r[k]===null)cell.classList.add('missing');
-      if(k==='cpi')cell.title=cpiHint(r);
-      if(k==='cpr')cell.title='Расход FB / регистрации трекера';
-      tr.append(cell);
-    }
+    for(const k of columns)tr.append(metric('td',r,k));
     body.append(tr);
   }
   $('statEmpty').hidden=!!list.length;
