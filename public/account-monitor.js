@@ -76,10 +76,10 @@ window.addEventListener('resize',()=>{
   if(trigger&&viewport!==innerWidth+'x'+innerHeight)closePreview();
 });
 const liveCampaign=c=>c.live&&c.ads?.active!==0;
-function positionPreview(target){
+function positionPreview(target,alignStart=false){
     preview.hidden=false;
     const box=target.getBoundingClientRect(),gap=6;
-    preview.style.left=Math.max(8,Math.min(innerWidth-preview.offsetWidth-8,box.left-preview.offsetWidth/2))+'px';
+    preview.style.left=Math.max(8,Math.min(innerWidth-preview.offsetWidth-8,alignStart?box.left:box.left-preview.offsetWidth/2))+'px';
     const below=innerHeight-box.bottom,above=box.top;
     preview.style.maxHeight=Math.max(60,Math.min(384,Math.max(above,below)-16))+'px';
     preview.style.top=(below>=preview.offsetHeight+gap||below>=above?box.bottom+gap:box.top-preview.offsetHeight-gap)+'px';
@@ -374,7 +374,7 @@ function draw(preserve=false){
 const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'});
 const dayKey=t=>t?calendar.format(t):'';
 const launchDates=$('launchDates'),launchView=$('launchView'),launchDate=$('launchDate');
-let period='today',activity='all',lastDay='';
+let period='week',activity='all',lastDay='';
 const dayState=new Map();
 function launchList(accounts,from,to,query){
   const result=[];
@@ -407,7 +407,7 @@ function launchRow({a,c,time,live},today){
       const line=el('div','','fmPreviewRow launchDetail');
       line.append(el('span',label),el('span',value||'—'));preview.append(line);
     }
-    positionPreview(name);
+    positionPreview(name,true);
   }
   name.onmouseenter=name.onfocus=name.onclick=show;
   name.onblur=name.onmouseleave=leavePreview;
@@ -521,7 +521,7 @@ window.openAccountMonitor=(showLaunches=false)=>{
   launchDates.hidden=launchView.hidden=!launches;
   if(launches){
     $('launchSearch').value='';
-    period='today';activity='all';
+    period='week';activity='all';
     drawLaunches(false);
     $('launchRows').replaceChildren();
     $('launchSummary').textContent='';
