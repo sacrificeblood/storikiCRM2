@@ -36,7 +36,24 @@ function banHistory(old,a,kind,now){
   }
   return {bannedAt:detection,lastBan:detection,banSource:'observed'};
 }
-function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
+const daysBefore=(day,n)=>new Date(Date.parse(day)-n*86400000).toISOString().slice(0,10);
+// Fetch closed days once. Never turn a failed page into a day with zero spend.
+async function closedSpend(team,day,through,fetchList=list){
+  const dates=new Map();
+  for(let i=1;i<=7;i++){
+    const date=daysBefore(day,i);
+    if(through&&date<=through)break;
+    const rows=await fetchList(team,'campaigns','campaigns',date,{onlyWithSpend:true});
+    const paid=new Map();
+    for(const c of rows){
+      const amount=Number(c.spend);
+      if(c.campaignId&&Number.isFinite(amount)&&amount>0)paid.set(accountId(c.adAccountId)+':'+c.campaignId,amount);
+    }
+    dates.set(date,paid);
+  }
+  return dates;
+}
+function merge(previous,accounts,campaigns,day,now,directory,history=new Map(),closed=new Map()){
   const former=new Map(previous.map(a=>[a.id,a])),grouped=new Map();
   for(const c of campaigns){
     const key=accountId(c.adAccountId);
@@ -46,6 +63,7 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
   }
   const byId=new Map(accounts.map(a=>[accountId(a.accountId),a]));
   const result=[];
+  const cutoff=daysBefore(day,90);
   for(const id of new Set([...former.keys(),...byId.keys(),...grouped.keys()])){
     if(!id)continue;
     const a=byId.get(id),binding=directory?.byId.get(id);
@@ -79,6 +97,22 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
           firstSeenAt:c.firstSeenAt,removedAt,status:'MISSING',spend:0});
       }
     }
+    // Store positive spend only, separately from today's counters and statuses.
+    const campaignSpend={};
+    const reassignedDay=reassigned?day:old?.reassignedAt?stats.today(old.reassignedAt):null;
+    for(const c of [...rows,...pastCampaigns]){
+      const amounts={...old?.campaignSpend?.[c.id]};
+      const prev=prior.get(c.id);
+      if(prev?.spend>0&&prev.day<day)amounts[prev.day]=prev.spend;
+      for(const [date,paid] of closed){
+        if(reassignedDay&&date<=reassignedDay)continue;
+        const amount=paid.get(id+':'+c.id);
+        if(amount)amounts[date]=amount;
+        else delete amounts[date];
+      }
+      for(const date of Object.keys(amounts))if(date<cutoff)delete amounts[date];
+      if(Object.keys(amounts).length)campaignSpend[c.id]=amounts;
+    }
     // Keep the last measured increase across midnight. An unchanged positive
     // total from an old snapshot must not renew the activity window.
     const newDelivery=old&&group&&rows.some(c=>(!prior.has(c.id)||prior.get(c.id).removedAt)&&c.status==='ACTIVE'&&c.spend>0);
@@ -95,7 +129,7 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
       status:String(raw),kind,...banHistory(old,a,kind,now),
       added,
       reassignedAt:reassigned?now:old?.reassignedAt,observed:added!==first&&(added!==profile?.issuedAt),estimated:added===profile?.issuedAt&&added!==first,
-      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:false,campaigns:rows,pastCampaigns});
+      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:false,campaigns:rows,pastCampaigns,campaignSpend});
   }
   return result;
 }
@@ -139,7 +173,7 @@ async function list(team,resource,field,day,filters={}){
 async function read(db,team){
   const {rows}=await db.query('SELECT account_id,data FROM fb_account_monitor WHERE team_id=$1',[team]);
   const meta=rows.find(r=>r.account_id==='@sync')?.data;
-  return {at:meta?.at||0,historyDay:meta?.historyDay,profiles:meta?.profiles||[],partial:meta?.partial,accounts:rows.filter(r=>r.account_id!=='@sync').map(r=>r.data)};
+  return {at:meta?.at||0,historyDay:meta?.historyDay,spendThrough:meta?.spendThrough,profiles:meta?.profiles||[],partial:meta?.partial,accounts:rows.filter(r=>r.account_id!=='@sync').map(r=>r.data)};
 }
 async function sync(pool,team,force){
   const db=await pool.connect();
@@ -147,9 +181,9 @@ async function sync(pool,team,force){
   try{
     locked=(await db.query('SELECT pg_try_advisory_lock(810724,hashtext($1)) AS ok',[String(team)])).rows[0].ok;
     const last=await read(db,team);
-    if(!locked||Date.now()-last.at<(force?30000:interval-10000)&&
-      !last.accounts.some(a=>!a.missing&&a.campaigns.some(c=>c.createdAt===undefined)))return last;
     const day=stats.today();
+    if(!locked||Date.now()-last.at<(force?30000:interval-10000)&&
+        last.spendThrough&&stats.today(last.at)===day)return last;
     const [accounts,campaigns]=await Promise.all([
       list(team,'ad-accounts','accounts',day),list(team,'campaigns','campaigns',day)
     ]);
@@ -168,17 +202,25 @@ async function sync(pool,team,force){
       partial=true;
       console.warn('Account monitor: spend history unavailable');
     }
+    let closed,spendThrough=last.spendThrough;
+    try{
+      closed=await closedSpend(team,day,spendThrough);
+      spendThrough=daysBefore(day,1);
+    }catch{
+      partial=true;
+      console.warn('Account monitor: daily campaign spend unavailable');
+    }
     const profiles=directory?.profiles||last.profiles;
-    const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at,directory,history);
+    const at=Date.now(),next=merge(last.accounts,accounts,campaigns,day,at,directory,history,closed);
     await loadActiveAds(next,team,day,at);
     if(day!==stats.today())throw Error('Account snapshot crossed midnight');
     const values=next.map(data=>({id:data.id,data}));
-    values.push({id:'@sync',data:{at,profiles,historyDay,partial}});
+    values.push({id:'@sync',data:{at,profiles,historyDay,spendThrough,partial}});
     await db.query(`INSERT INTO fb_account_monitor(team_id,account_id,data)
       SELECT $1,id,data FROM jsonb_to_recordset($2::jsonb) AS v(id text,data jsonb)
       ON CONFLICT(team_id,account_id) DO UPDATE SET data=EXCLUDED.data
       WHERE fb_account_monitor.data IS DISTINCT FROM EXCLUDED.data`,[team,JSON.stringify(values)]);
-    return {at,accounts:next,profiles,historyDay,partial};
+    return {at,accounts:next,profiles,historyDay,spendThrough,partial};
   }finally{
     try{if(locked)await db.query('SELECT pg_advisory_unlock(810724,hashtext($1))',[String(team)]);}
     finally{db.release();}
@@ -258,7 +300,11 @@ function canvasRows(data,actor,users,canvas,now,launches=false){
   const permitted=new Set(allowed.map(u=>u.id));
   const local=u=>u?.id===owner.id||u?.role==='assistant'&&u.workspace_id===owner.id;
   function append(a,member,campaigns){
-    result.push({...present(a,campaigns,data.at,now),user:{id:member.id,name:member.display_name,role:member.role}});
+    const account=present(a,campaigns,data.at,now);
+    if(launches){
+      for(const c of account.campaigns)c.dailySpend=a.campaignSpend?.[c.id];
+    }
+    result.push({...account,user:{id:member.id,name:member.display_name,role:member.role}});
   }
   for(const record of data.accounts){
     const a=launches&&record.pastCampaigns?.length
@@ -353,4 +399,4 @@ function register(app,pool){
     setInterval(()=>trigger(),interval).unref();
   }};
 }
-module.exports={canvasRows,adDiagnostics,loadActiveAds,register,state,merge,visible,delivery,issue};
+module.exports={closedSpend,canvasRows,adDiagnostics,loadActiveAds,register,state,merge,visible,delivery,issue};

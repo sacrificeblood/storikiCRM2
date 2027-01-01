@@ -60,14 +60,16 @@
 #fbMonitor .fmCampaign>div:first-child:before{left:-15px}
 @media (min-width:1024px){
   #fbMonitor{display:flex;flex-direction:column;padding-block:12px 16px}
-  #fbMonitor > :not(.fmScroll){flex:none}
+  #fbMonitor > .fmBar{flex:none}
+  #fbMonitor > :is(#fmAccountView,#launchView){display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0}
+  #fbMonitor :is(#fmAccountView,#launchView)>:not(.fmScroll){flex:none}
   #fbMonitor .fmHelp{margin-block:8px 0}
   #fbMonitor .fmFilters{margin:10px 0 0}
   #fbMonitor .fmBar{gap:8px}
   #fbMonitor :is(input:not([type=checkbox]),select,.fmBar button){min-height:32px;font-size:12px;padding:5px 10px}
   #fbMonitor .fmTabs button{min-height:26px}
   #fbMonitor #fmSummary{margin-block:9px}
-  #fbMonitor .fmScroll{flex:0 1 auto;min-height:min(220px,40dvh);max-height:none;overscroll-behavior:contain}
+  #fbMonitor .fmScroll{flex:0 1 auto;min-height:min(220px,40dvh);max-height:none;overscroll-behavior-x:contain}
   #fbMonitor .fmGrid{padding:9px 13px;gap:10px}
   #app #fbMonitor .fmAccountHead{font-size:12px}
   #app #fbMonitor .fmBranchHead{padding:8px 13px}
@@ -121,3 +123,7 @@
   #fbMonitor :is(#launchDates,#launchView) .fmTabs{max-width:100%;flex-wrap:wrap}
   #fbMonitor :is(#launchDates,#launchView) .fmTabs button{font-size:12px;padding-inline:7px}
 }
+
+#fbMonitor .fmPreview.followCursor{pointer-events:none;width:min(365px,calc(100vw - 16px))}
+#fbMonitor .launchRow .launchName{cursor:help}
+#fbMonitor .launchOrigin{color:var(--ui-muted);font-weight:500}

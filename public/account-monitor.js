@@ -59,6 +59,7 @@ function closePreview(){
   trigger?.removeAttribute('aria-describedby');
   trigger=null;
   preview.hidden=true;
+  preview.classList.remove('followCursor');
   preview.replaceChildren();
 }
 const leavePreview=()=>{clearTimeout(closeTimer);closeTimer=setTimeout(closePreview,200);};
@@ -84,6 +85,40 @@ function positionPreview(target,alignStart=false){
     preview.style.maxHeight=Math.max(60,Math.min(384,Math.max(above,below)-16))+'px';
     preview.style.top=(below>=preview.offsetHeight+gap||below>=above?box.bottom+gap:box.top-preview.offsetHeight-gap)+'px';
     preview.scrollTop=0;
+}
+function placementPreview(row,name,a,c){
+  function move(e){
+    if(trigger!==name)return;
+    const gap=14,margin=8;
+    const width=preview.offsetWidth,height=preview.offsetHeight;
+    const x=Math.max(margin,Math.min(e.clientX+gap,innerWidth-width-margin));
+    const y=e.clientY+gap+height<=innerHeight-margin?e.clientY+gap:e.clientY-height-gap;
+    preview.style.left=x+'px';
+    preview.style.top=Math.max(margin,y)+'px';
+  }
+  function show(e){
+    if(trigger!==name){
+      closePreview();
+      trigger=name;
+      viewport=innerWidth+'x'+innerHeight;
+      name.setAttribute('aria-describedby',preview.id);
+      preview.classList.add('followCursor');
+      preview.append(el('strong',c.name));
+      for(const [label,value] of [['Рекламный кабинет',a.name],['ID кабинета',a.id],
+        ['Соцпрофиль',a.profile?.name||'Без соцпрофиля'],['Пользователь',a.user?.name]]){
+        const line=el('div','','fmPreviewRow launchDetail');
+        line.append(el('span',label),el('span',value||'—'));preview.append(line);
+      }
+    }
+    if(e.type==='focus'||e.type==='click'&&!e.detail)return positionPreview(name,true);
+    preview.style.maxHeight=Math.max(60,innerHeight-16)+'px';
+    preview.hidden=false;
+    move(e);
+  }
+  row.onmouseenter=show;
+  row.onmousemove=move;
+  name.onfocus=name.onclick=show;
+  row.onmouseleave=name.onblur=()=>{if(trigger===name)closePreview();};
 }
 function campaignCount(items,title){
   const pairs=items.flatMap(({a,rows})=>rows.map(c=>({a,c})));
@@ -186,6 +221,8 @@ function campaignRow(a,c){
   const row=el('div','','fmCampaign');
   row.dataset.row='campaign:'+a.id+':'+c.id;
   const name=el('div',c.name);
+  name.tabIndex=0;
+  placementPreview(row,name,a,c);
   name.append(el('small',[c.buyer||'Без привязки',c.assistant,c.id].filter(Boolean).join(' · ')));
   const status=el('span','');
   const active=c.status==='ACTIVE';
@@ -376,49 +413,45 @@ const dayKey=t=>t?calendar.format(t):'';
 const launchDates=$('launchDates'),launchView=$('launchView'),launchDate=$('launchDate');
 let period='week',activity='all',lastDay='';
 const dayState=new Map();
-function launchList(accounts,from,to,query){
+function launchList(accounts,from,to,query,today=dayKey(Date.now())){
   const result=[];
   for(const a of accounts){
     const parent=[a.name,a.id,a.profile?.name,a.profile?.id,a.user?.name].join(' ').toLowerCase();
     for(const c of a.campaigns){
-      const time=c.createdAt||c.firstSeenAt||0,day=dayKey(time);
-      if(from&&(day<from||day>to))continue;
       if(query&&!parent.includes(query)&&![c.name,c.id,c.buyer,c.assistant].join(' ').toLowerCase().includes(query))continue;
-      result.push({a,c,time,day,live:liveCampaign(c)});
+      const time=c.createdAt||c.firstSeenAt||0,created=dayKey(time);
+      const paid={...c.dailySpend};
+      if(c.day&&c.spend>0)paid[c.day]=c.spend;
+      // A paid day carries once. A carry by itself never starts a new chain.
+      const days=new Set([created]);
+      for(const date of Object.keys(paid)){
+        days.add(date);
+        days.add(new Date(Date.parse(date)+86400000).toISOString().slice(0,10));
+      }
+      for(const day of days){
+        if(day>today||from&&(day<from||day>to))continue;
+        const spend=paid[day]??(day===c.day&&!a.missing?c.spend:null);
+        result.push({a,c,time,day,spend,carried:day!==created,live:liveCampaign(c)});
+      }
     }
   }
-  return result.sort((x,y)=>y.time-x.time||x.c.id.localeCompare(y.c.id));
+  return result.sort((x,y)=>y.day.localeCompare(x.day)||y.time-x.time||x.c.id.localeCompare(y.c.id));
 }
-function launchRow({a,c,time,live},today){
+function launchRow({a,c,time,live,carried,spend},today){
   const row=el('div','','launchGrid launchRow');
   const name=el('button','','launchName');
   name.type='button';
   name.append(el('span',c.name),el('small',[c.buyer||a.user?.name,c.assistant,c.id].filter(Boolean).join(' · ')));
-  function show(){
-    clearTimeout(closeTimer);
-    if(trigger===name)return;
-    closePreview();
-    trigger=name;
-    viewport=innerWidth+'x'+innerHeight;
-    name.setAttribute('aria-describedby',preview.id);
-    preview.append(el('strong',c.name));
-    for(const [label,value] of [['Рекламный кабинет',a.name],['ID кабинета',a.id],
-      ['Соцпрофиль',a.profile?.name||'Без соцпрофиля'],['Пользователь',a.user?.name]]){
-      const line=el('div','','fmPreviewRow launchDetail');
-      line.append(el('span',label),el('span',value||'—'));preview.append(line);
-    }
-    positionPreview(name,true);
-  }
-  name.onmouseenter=name.onfocus=name.onclick=show;
-  name.onblur=name.onmouseleave=leavePreview;
+  placementPreview(row,name,a,c);
   const status=el('span','');
   status.append(badge(live?'Активна':'Неактивна',live?'active':'unknown'));
   const reason=campaignReason(a,c)||(c.removedAt?'Нет в списке FB':c.status!=='ACTIVE'?campaignLabel(c.status):
     c.day!==today?'Нет данных за сегодня':!c.spend?'Без расхода':c.delivery==='idle'?'Расход не растёт':'');
   if(reason)status.append(el('small',reason,priority(a,c)===3||a.kind==='banned'?'fmDanger':''));
   const created=el('span',(time&&!c.createdAt?'≈ ':'')+date(time));
+  if(carried)created.append(el('small','Перенос','launchOrigin'));
   created.title=c.createdAt?'Создана в Facebook':time?'Впервые замечена в TraffBraza':'Дата неизвестна';
-  row.append(name,status,created,el('strong',a.missing||c.day!==today?'—':money(c.spend)));
+  row.append(name,status,created,el('strong',spend==null?'—':money(spend)));
   return row;
 }
 function drawLaunches(preserve){
@@ -431,9 +464,10 @@ function drawLaunches(preserve){
   const to=launchDate.value||today;
   for(const btn of launchDates.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.period===period));
   const q=$('launchSearch').value.trim().toLowerCase();
-  const items=launchList(accounts,from,to,q);
-  const active=items.filter(r=>r.live).length;
-  const totals={all:items.length,active,off:items.length-active};
+  const items=launchList(accounts,from,to,q,today);
+  const unique=new Set(items.map(r=>r.c));
+  const active=[...unique].filter(liveCampaign).length;
+  const totals={all:unique.size,active,off:unique.size-active};
   for(const btn of launchView.querySelectorAll('[data-live]')){
     const key=btn.dataset.live;
     btn.textContent=({all:'Все',active:'Активные',off:'Неактивные'})[key]+' · '+totals[key];
@@ -448,7 +482,7 @@ function drawLaunches(preserve){
   const scroll=$('launchScroll'),top=scroll.scrollTop;
   const content=document.createDocumentFragment();
   const visible=[...byDate.values()].flat();
-  $('launchSummary').textContent=[$('fmCanvas').textContent,'Кампаний · '+visible.length,'Кабинетов · '+new Set(visible.map(x=>x.a.id)).size].filter(Boolean).join('   /   ');
+  $('launchSummary').textContent=[$('fmCanvas').textContent,'Кампаний · '+new Set(visible.map(x=>x.c)).size,'Кабинетов · '+new Set(visible.map(x=>x.a.id)).size].filter(Boolean).join('   /   ');
   for(const [day,rows] of byDate){
     const details=el('details',''),head=el('summary',day?day.split('-').reverse().join('.'):'Без даты');
     head.append(el('span','Кампаний · '+rows.length),el('span','Активны · '+rows.filter(r=>r.live).length,'fmLiveCount'));

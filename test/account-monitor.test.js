@@ -381,19 +381,57 @@ test('Launch history uses provider timestamps, retains distinct IDs with the sam
  accounts=merge(accounts,[accountNow],[],day,start+3000+90*24*hour);
  assert.deepEqual(rows(buyer),[]);
 });
-test('Launch date filtering uses UTC+3, not the sub1 suffix or last status change',()=>{
+function launchDisplay(){
  const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor.js'),'utf8');
  const ctx={liveCampaign:c=>c.live};
  require('node:vm').runInNewContext(source.slice(source.indexOf('const calendar='),source.indexOf('const launchDates='))+
    source.slice(source.indexOf('function launchList('),source.indexOf('function launchRow(')),ctx);
+ return (list,from,to,q,today='2027-01-01')=>Array.from(ctx.launchList(list,from,to,q,today));
+}
+test('Launch date filtering uses UTC+3, not the sub1 suffix or last status change',()=>{
+ const launchList=launchDisplay();
  const list=[{name:'Demo cabinet',campaigns:[
    {name:campaign.name,id:'1',createdAt:Date.parse('2026-12-30T21:00:00Z'),live:false},
    {name:campaign.name,id:'2',firstSeenAt:Date.parse('2026-12-31T20:59:59Z'),live:true},
    {name:campaign.name,id:'3',createdAt:Date.parse('2026-12-31T21:00:00Z')},
    {name:campaign.name,id:'4',since:start}
  ]}];
- const shown=ctx.launchList(list,day,day,'demo');
+ const shown=launchList(list,day,day,'demo');
  assert.deepEqual(Array.from(shown,x=>x.c.id),['2','1']);
- assert.equal(ctx.launchList(list,'','','').length,4);
- assert.equal(ctx.launchList(list,day,day,'other').length,0);
+ assert.equal(launchList(list,'','','').length,4);
+ assert.equal(launchList(list,day,day,'other').length,0);
+});
+
+test('Paid launches appear once per paid day and carry only one day without spend',()=>{
+ const list=launchDisplay();
+ const c={id:'1',name:'shared',createdAt:start,day:'2027-01-02',spend:0,dailySpend:{[day]:1.25,'2027-01-01':2}};
+ const unpaid={id:'2',name:'shared',createdAt:start,day:'2027-01-02',spend:0};
+ const a={id:'100',campaigns:[c,unpaid]};
+ const shown=list([a],'','','','2027-01-04');
+ assert.deepEqual(shown.map(r=>[r.day,r.c.id,r.spend,r.carried]),[
+   ['2027-01-02','1',0,true],['2027-01-01','1',2,true],[day,'1',1.25,false],[day,'2',null,false]]);
+ assert.equal(list([a],'2027-01-02','2027-01-02','','2027-01-02').length,1);
+ c.spend=6;
+ assert.equal(list([a],'2027-01-03','2027-01-03','','2027-01-02').length,0);
+ assert.equal(list([a],'2027-01-03','2027-01-03','','2027-01-03').length,1);
+ assert.equal(list([a],day,day,'','2027-01-03')[0].spend,1.25);
+});
+test('Closed day spend respects account and canvas scope and never changes current spend',async()=>{
+ const {closedSpend,canvasRows}=require('../account-monitor');
+ const buyer={id:'b',display_name:'deo',role:'buyer'},canvas={owner:'b',members:[]};
+ const calls=[],tomorrow='2027-01-01';
+ const paid=await closedSpend('746',tomorrow,'2026-12-30',async(team,path,field,date,opts)=>{
+   calls.push([date,opts.onlyWithSpend]);
+   return [{...campaign,spend:4},{...campaign,adAccountId:'2',spend:10}];
+ });
+ await closedSpend('746',tomorrow,day,()=>assert.fail('do not refetch'));
+ assert.deepEqual(calls,[[day,true]]);
+ const old=merge([],[account],[{...campaign,spend:3}],day,start);
+ const roll=closed=>merge(old,[account],[campaign],tomorrow,start+24*hour,linked,new Map(),closed);
+ const rows=(closed,launches)=>canvasRows({accounts:roll(closed),at:start+24*hour},buyer,[buyer],canvas,start+24*hour,launches)[0].campaigns;
+ assert.equal(rows(paid,true)[0].dailySpend[day],4);
+ assert.equal(rows(paid,true)[0].spend,0);
+ assert.equal(rows(paid,false)[0].dailySpend,undefined);
+ assert.equal(rows(undefined,true)[0].dailySpend[day],3);
+ assert.equal(rows(new Map([[day,new Map()]]),true)[0].dailySpend,undefined);
 });
