@@ -61,11 +61,20 @@ function searchTerms(query){
 function matchesSearch(r,terms){
   return terms.every(term=>r.search.includes(term));
 }
+let buyerGroups=[];
+function matchesBuyer(row,selected){
+  if(!selected)return true;
+  if(!selected.startsWith('tl:'))return row.buyer===selected;
+  return !!buyerGroups.find(g=>'tl:'+g.lead===selected)?.buyers.includes(row.buyer);
+}
 function filters(){
   for(const key of ['buyer','assistant','geo']){
     const field=$(key),old=field.value;
-    const options=[...new Set(rows.filter(r=>key!=='assistant'||!$('buyer').value||r.buyer===$('buyer').value).map(r=>r[key]))].sort();
+    const options=[...new Set(rows.filter(r=>key!=='assistant'||matchesBuyer(r,$('buyer').value)).map(r=>r[key]))].sort();
     field.replaceChildren(new Option({buyer:'Все баеры',assistant:'Все ассисты',geo:'Все GEO'}[key],''),...options.map(v=>new Option(v||'Без ассиста',v||'-')));
+    if(key==='buyer'){
+      for(const group of buyerGroups)field.add(new Option(group.buyers.join(' + '),'tl:'+group.lead),1);
+    }
     if([...field.options].some(o=>o.value===old))field.value=old;
   }
 }
@@ -183,7 +192,8 @@ function draw(){
   const onlyActive=$('statActive').getAttribute('aria-pressed')==='true';
   const terms=searchTerms($('query').value);
   const list=rows.filter(r=>(!onlyActive||r.active)
-    &&['buyer','assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)
+    &&matchesBuyer(r,$('buyer').value)
+    &&['assistant','geo'].every(k=>!$(k).value||(r[k]||'-')===$(k).value)
     &&matchesSearch(r,terms));
   $('statClear').hidden=!terms.length&&!['buyer','assistant','geo'].some(id=>$(id).value);
   const total=sum(list);
@@ -293,6 +303,7 @@ function renderReport(data,from,to,requestedRevision,background){
   if(!background||$('statData').hidden||columns.some((k,i)=>k!==oldColumns[i]))renderHead();
   $('statConfigure').disabled=false;
   rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,search:searchIndex(r)}));
+  buyerGroups=data.buyerGroups||[];
   showAudit(data);filters();draw();$('statData').hidden=false;
   if(background){
     table.scrollTop=scrollTop;

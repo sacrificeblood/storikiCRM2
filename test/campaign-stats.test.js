@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {aggregate,scope,parse}=require('../campaign-stats');
+const {aggregate,scope,reportScope,parse}=require('../campaign-stats');
 const name='NL_CBO1234_my_story_nl_deo_lance_2026-12-31';
 test('Spend is added once per campaign while tracker totals remain unchanged',()=>{
  const ad={name,campaignId:'1',spend:25};
@@ -283,4 +283,34 @@ test('Current day expires quickly and manual refresh bypasses cache without dupl
  assert.equal(await report(...args),manual);
  clock+=11000;
  assert.equal((await report(...args)).rows[0].installs,3);
+});
+
+test('A team lead sees both buyers exactly once in stats, with no inherited account or assistant access',()=>{
+ const lead={id:'a',role:'buyer',display_name:'minon'};
+ const buyer={id:'b',role:'buyer',display_name:'Puzhuk',stats_lead_id:'a'};
+ const assistant={id:'c',role:'assistant',display_name:'seva',workspace_id:'a'};
+ const other={id:'d',role:'buyer',display_name:'deo'};
+ const users=[lead,buyer,assistant,other];
+ const names=['minon','minon_seva','puzhuk','puzhuk_seva','deo_puzhuk','puzhuk2','minon_puzhuk'];
+ const report=aggregate([],names.map((tag,i)=>({name:'BR_CBO1234_car_br_'+tag+'_2026-12-31',spend:i+1})));
+ const spend=r=>r.rows.reduce((sum,row)=>sum+row.spend,0);
+ const combined=reportScope(report,lead,users);
+ assert.equal(spend(combined),17);
+ assert.deepEqual(combined.buyerGroups,[{lead:'minon',buyers:['minon','puzhuk']}]);
+ assert.equal(combined.rows.length,5);
+ assert.equal(spend(scope(report,lead,users)),10);
+ assert.equal(spend(reportScope(report,buyer,users)),7);
+ assert.equal(spend(reportScope(report,assistant,users)),2);
+ assert.equal(spend(reportScope(report,other,users)),5);
+ assert.equal(spend(reportScope(report,{role:'admin'},users)),28);
+ const team=reportScope(report,assistant,users,true);
+ assert.equal(spend(team),28);
+ assert.deepEqual(team.buyerGroups,combined.buyerGroups);
+ assert.ok(team.rows.every(r=>!r.accounts&&!r.sub1));
+ assert.equal(spend(reportScope(report,lead,[lead,assistant,other,{...buyer,id:'new',stats_lead_id:null}])),10);
+ assert.equal(spend(reportScope(report,lead,[...users,{...buyer,id:'ambiguous',stats_lead_id:null}])),10);
+ buyer.stats_tags=[];
+ assert.equal(spend(reportScope(report,lead,users)),10);
+ lead.stats_tags=[];buyer.stats_tags=null;
+ assert.equal(spend(reportScope(report,lead,users)),0);
 });

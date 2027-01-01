@@ -208,6 +208,26 @@ function scope(report,user,users){
   const owns=(account,tag)=>aliases(account).includes(tag)&&!users.some(other=>other.id!==account.id&&other.role===account.role&&aliases(other).includes(tag));
   return {loadedAt:report.loadedAt,rows:report.rows.filter(r=>owns(owner,r.buyer)&&(me.role==='buyer'||owns(me,r.assistant)))};
 }
+// Only campaign reports include direct reports. Account monitoring still uses
+// scope() and assistants never inherit their buyer's team-lead privileges.
+function reportScope(data,user,users,teamView=false){
+  const buyers=users.filter(u=>u.role==='buyer'&&u.active!==false);
+  const tags=new Map(buyers.map(u=>[u.id,aliases(u).filter(tag=>
+    !buyers.some(other=>other.id!==u.id&&aliases(other).includes(tag)))]));
+  const groups=[];
+  for(const lead of buyers){
+    if(!teamView&&user.role!=='admin'&&(user.role!=='buyer'||lead.id!==user.id))continue;
+    const own=tags.get(lead.id);
+    if(!own.length)continue;
+    const members=buyers.filter(b=>b.stats_lead_id===lead.id&&b.id!==lead.id).flatMap(b=>tags.get(b.id));
+    if(members.length)groups.push({lead:own[0],buyers:[...own,...members]});
+  }
+  if(teamView)return {...teamBreakdown(data),buyerGroups:groups};
+  if(user.role==='admin')return {...data,buyerGroups:groups};
+  if(!groups.length)return scope(data,user,users);
+  const allowed=new Set(groups[0].buyers);
+  return {loadedAt:data.loadedAt,rows:data.rows.filter(r=>allowed.has(r.buyer)),buyerGroups:groups};
+}
 function teamBreakdown({rows,audit,loadedAt}){
   const groups=new Map();
   for(const r of rows){
@@ -259,7 +279,7 @@ function register(app,pool,monitor){
       res.sendStatus(saved.rowCount===1?204:403);
     }catch{res.sendStatus(500);}
   });
-  const users=async()=> (await pool.query("SELECT id,display_name,role,workspace_id,stats_tags FROM users WHERE active AND role!='admin' ORDER BY display_name")).rows;
+  const users=async()=> (await pool.query("SELECT id,display_name,role,workspace_id,stats_tags,stats_lead_id FROM users WHERE active AND role!='admin' ORDER BY display_name")).rows;
   app.get('/api/campaign-stats/users',async(req,res)=>{
     if(req.user.role!=='admin')return res.sendStatus(403);
     try{res.json((await users()).map(u=>({id:u.id,name:u.display_name,role:u.role,tags:aliases(u)})));}catch{res.sendStatus(500);}
@@ -289,17 +309,17 @@ function register(app,pool,monitor){
       const data=await report(info.teamId,from,to,req.query.refresh==='1',req.query.preview==='1');
       const [prefs,people,monitorRows]=await Promise.all([
         pool.query('SELECT stats_columns FROM users WHERE id=$1',[req.user.id]),
-        teamView?null:users(),
+        users(),
         pool.query(`SELECT account_id, data->>'kind' AS kind, data->'missing' AS missing,
           data->'synced' AS synced, data->'lastSpendAt' AS "lastSpendAt", data->'campaigns' AS campaigns
           FROM fb_account_monitor WHERE team_id=$1 AND account_id=ANY($2::text[])`,
           [String(info.teamId),[...new Set(data.rows.flatMap(r=>r.accounts.map(a=>accountKey(a.id))))]])
       ]);
       const columns=prefs.rows[0]?.stats_columns;
-      const current=applyAccountStatus(teamView?data:scope(data,req.user,people),monitorRows.rows);
-      const result=teamView?teamBreakdown(current):current;
+      const current=applyAccountStatus(data,monitorRows.rows);
+      const result=reportScope(current,req.user,people,teamView);
       res.set('Cache-Control','no-store').json({...result,columns:validColumns(columns)?columns:metrics,stale:!!data.stale});
     }catch(e){res.status(502).json({error:/^(Трекер|Facebook|MM Team|Неполный|Много)/.test(e.message)?e.message:'Не удалось загрузить отчёт TraffBraza. Повтори запрос.'});}
   });
 }
-module.exports={aliases,applyAccountStatus,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,report,today};
+module.exports={aliases,applyAccountStatus,validColumns,limited,request,teamBreakdown,register,parse,aggregate,scope,reportScope,report,today};

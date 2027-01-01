@@ -88,3 +88,15 @@ test('Unique tracker clicks without leads are installs for personal and team rep
     }
   }
 });
+
+test('The TL filter keeps the individual buyer options and matches the buyer field only',()=>{
+  const ctx=display();
+  vm.runInContext("buyerGroups=[{lead:'minon',buyers:['minon','puzhuk']}]",ctx);
+  const rows=[{buyer:'minon'},{buyer:'puzhuk'},{buyer:'puzhuk2'},{buyer:'deo',assistant:'puzhuk'}];
+  const select=key=>rows.filter(row=>ctx.matchesBuyer(row,key)).map(row=>row.buyer);
+  assert.deepEqual(select('tl:minon'),['minon','puzhuk']);
+  assert.deepEqual(select('minon'),['minon']);
+  assert.deepEqual(select('puzhuk'),['puzhuk']);
+  assert.deepEqual(select('tl:other'),[]);
+  assert.equal(select('').length,4);
+});

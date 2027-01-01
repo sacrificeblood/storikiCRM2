@@ -80,6 +80,23 @@ async function initSchema(){
   // Access is granted explicitly. Never restore revoked grants on restart.
   await pool.query(`ALTER TABLE crm_canvases ADD COLUMN IF NOT EXISTS dedicated BOOLEAN NOT NULL DEFAULT false`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_migrations (key TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());`);
+  // Reporting-only hierarchy. Bind the two existing buyers once by ID so a
+  // future user with a recycled display name cannot inherit the grant.
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS stats_lead_id TEXT REFERENCES users(id) ON DELETE SET NULL');
+  await pool.query(`
+    WITH pair AS (
+      SELECT tl.id AS lead_id,b.id AS buyer_id
+      FROM users tl CROSS JOIN users b
+      WHERE tl.active AND tl.role='buyer' AND lower(trim(tl.display_name))='minon'
+        AND b.active AND b.role='buyer' AND lower(trim(b.display_name))='puzhuk'
+    ), claimed AS (
+      INSERT INTO app_migrations(key)
+      SELECT 'stats-lead-minon-puzhuk-v1' WHERE (SELECT count(*) FROM pair)=1
+      ON CONFLICT DO NOTHING RETURNING key
+    )
+    UPDATE users SET stats_lead_id=pair.lead_id FROM pair CROSS JOIN claimed
+    WHERE users.id=pair.buyer_id AND users.stats_lead_id IS NULL
+  `);
   // One-time ownership transfer requested by the administrator. The canvas id and
   // all entities stay unchanged; only its owner changes, so no CRM data is lost.
   await pool.query(`
