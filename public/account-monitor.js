@@ -401,9 +401,9 @@ function draw(preserve=false){
 const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'});
 const dayKey=t=>t?calendar.format(t):'';
 const launchDates=$('launchDates'),launchView=$('launchView'),launchDate=$('launchDate');
-let period='week',activity='all',lastDay='';
+let period='week',activity='all',launchOrigin='all',lastDay='';
 const dayState=new Map(),cabinetState=new Map(),searchState=new Map();
-function launchList(accounts,from,to,query,today=dayKey(Date.now())){
+function launchList(accounts,from,to,query,today=dayKey(Date.now()),origin='all'){
   const result=[];
   for(const a of accounts){
     const parent=[a.name,a.id,a.profile?.name,a.profile?.id,a.user?.name].join(' ').toLowerCase();
@@ -413,15 +413,21 @@ function launchList(accounts,from,to,query,today=dayKey(Date.now())){
       const paid={...c.dailySpend};
       if(c.day&&c.spend>0)paid[c.day]=c.spend;
       // A paid day carries once. A carry by itself never starts a new chain.
-      const days=new Set([created]);
-      for(const date of Object.keys(paid)){
+      const days=new Set([created]),carryDays=new Set();
+      for(const [date,amount] of Object.entries(paid)){
+        if(!(amount>0))continue;
+        const next=new Date(Date.parse(date)+86400000).toISOString().slice(0,10);
         days.add(date);
-        days.add(new Date(Date.parse(date)+86400000).toISOString().slice(0,10));
+        days.add(next);
+        carryDays.add(next);
       }
       for(const day of days){
         if(day>today||from&&(day<from||day>to))continue;
+        const fresh=!!created&&day===created;
+        const carried=!fresh&&carryDays.has(day);
+        if(origin==='new'&&!fresh||origin==='carried'&&!carried)continue;
         const spend=paid[day]??(day===c.day&&!a.missing?c.spend:null);
-        result.push({a,c,time,day,spend,carried:day!==created,live:liveCampaign(c)});
+        result.push({a,c,time,day,spend,carried,live:liveCampaign(c)});
       }
     }
   }
@@ -472,7 +478,7 @@ function cabinetBranch(day,{account,items,active,spend,missing},today,searching)
   function populate(){
     if(branch.open&&branch.childElementCount===1)branch.append(...items.map(r=>launchRow(r,today)));
   }
-  branch.open=state.get(key)??(searching||active>0||activity!=='all');
+  branch.open=state.get(key)??(searching||active>0||activity!=='all'||launchOrigin!=='all');
   head.onclick=()=>state.set(key,!branch.open);
   populate();
   branch.ontoggle=populate;
@@ -488,7 +494,10 @@ function drawLaunches(preserve){
   const to=launchDate.value||today;
   for(const btn of launchDates.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.period===period));
   const q=$('launchSearch').value.trim().toLowerCase();
-  const items=launchList(accounts,from,to,q,today);
+  for(const btn of launchView.querySelectorAll('[data-origin]')){
+    btn.setAttribute('aria-pressed',String(btn.dataset.origin===launchOrigin));
+  }
+  const items=launchList(accounts,from,to,q,today,launchOrigin);
   const unique=new Set(items.map(r=>r.c));
   const active=[...unique].filter(liveCampaign).length;
   const totals={all:unique.size,active,off:unique.size-active};
@@ -532,6 +541,7 @@ for(const b of launchDates.querySelectorAll('button'))b.onclick=()=>{
 };
 launchDate.onchange=()=>{period=launchDate.value?'date':'all';dayState.clear();draw();};
 $('launchSearch').oninput=()=>{searchState.clear();draw();};
+for(const b of launchView.querySelectorAll('[data-origin]'))b.onclick=()=>{launchOrigin=b.dataset.origin;draw();};
 for(const b of launchView.querySelectorAll('[data-live]'))b.onclick=()=>{activity=b.dataset.live;draw();};
 async function load(force=false){
   if(view.hidden||busy)return;
@@ -582,7 +592,7 @@ window.openAccountMonitor=(showLaunches=false)=>{
   launchDates.hidden=launchView.hidden=!launches;
   if(launches){
     $('launchSearch').value='';
-    period='week';activity='all';
+    period='week';activity='all';launchOrigin='all';
     drawLaunches(false);
     $('launchRows').replaceChildren();
     $('launchSummary').textContent='';

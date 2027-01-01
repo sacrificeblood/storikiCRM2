@@ -103,6 +103,11 @@
 #fbMonitor #launchDates{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 #fbMonitor #launchSearch{width:100%;box-sizing:border-box}
 #fbMonitor #launchView .search-field{flex:1 1 300px;min-width:0}
+@container(max-width:950px){
+  #fbMonitor #launchView .search-field{flex-basis:100%}
+  #launchView .fmFilters .fmTabs{flex:1 1 auto;flex-wrap:wrap}
+  #launchView .fmFilters .fmTabs button{flex:1 0 auto}
+}
 #fbMonitor #launchSummary{font-size:12px;color:var(--ui-muted);padding:14px 0;white-space:pre-wrap}
 #launchScroll{font-variant-numeric:tabular-nums}
 #fbMonitor .launchGrid{min-width:720px;display:grid;grid-template-columns:minmax(270px,1fr) minmax(150px,20%) 145px 118px;gap:14px;align-items:center;padding:12px 16px;box-sizing:border-box}

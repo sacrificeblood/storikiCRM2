@@ -386,7 +386,7 @@ function launchDisplay(){
  const ctx={liveCampaign:c=>c.live};
  require('node:vm').runInNewContext(source.slice(source.indexOf('const calendar='),source.indexOf('const launchDates='))+
    source.slice(source.indexOf('function launchList('),source.indexOf('function launchRow(')),ctx);
- return (list,from,to,q,today='2027-01-01')=>Array.from(ctx.launchList(list,from,to,q,today));
+ return (list,from,to,q,today='2027-01-01',origin)=>Array.from(ctx.launchList(list,from,to,q,today,origin));
 }
 test('Launch date filtering uses UTC+3, not the sub1 suffix or last status change',()=>{
  const launchList=launchDisplay();
@@ -468,4 +468,27 @@ test('Campaign preview anchors once to the name and leaves the ID and row outsid
  assert.deepEqual(positions,[[name,true]]);
  name.onmouseleave();
  assert.equal(ctx.trigger,null);
+});
+
+test('Launch origin uses each reporting day and actual previous-day spend, even outside the selection',()=>{
+ const list=launchDisplay(),today='2027-01-01';
+ const old=Date.parse('2026-12-28T09:00:00Z');
+ const cases=[
+   {id:'created',createdAt:Date.parse('2026-12-31T21:00:00Z'),spend:0},
+   {id:'firstSeen',firstSeenAt:Date.parse('2027-01-01T06:00:00Z'),spend:1},
+   {id:'idle',createdAt:old,dailySpend:{[day]:0.01},spend:0},
+   {id:'continued',createdAt:start,dailySpend:{[day]:5},spend:3,live:true},
+   {id:'resumed',createdAt:old,dailySpend:{'2026-12-30':2,[day]:0},spend:4},
+   {id:'undated',spend:1}
+ ];
+ const accounts=[{name:'Cabinet',campaigns:cases.map(c=>({name:'same',day:today,...c}))}];
+ const select=(origin,q='',from=today)=>list(accounts,from,today,q,today,origin);
+ assert.deepEqual(select('new').map(r=>r.c.id).sort(),['created','firstSeen']);
+ assert.deepEqual(select('carried').map(r=>r.c.id).sort(),['continued','idle']);
+ assert.equal(select('all').length,6);
+ assert.equal(select('carried','continued')[0].spend,3);
+ assert.equal(select('new','continued',day)[0].day,day);
+ assert.equal(select('carried','continued',day)[0].day,today);
+ assert.equal(select('carried','resumed').length,0);
+ assert.equal(select('all','resumed')[0].carried,false);
 });

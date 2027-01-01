@@ -1120,7 +1120,7 @@
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="/workspace.css?v=34">
-<link rel="stylesheet" href="/account-monitor.css?v=15">
+<link rel="stylesheet" href="/account-monitor.css?v=16">
 <link rel="stylesheet" href="/interface.css?v=4">
 
 <style>
@@ -1648,6 +1648,11 @@
       <div id="launchView" hidden>
         <div class="fmBar fmFilters">
           <div class="search-field"><input type="search" id="launchSearch" placeholder="Кампания, ID, кабинет или соцпрофиль" aria-label="Поиск по кампаниям"></div>
+          <div class="fmTabs" role="group" aria-label="Тип запуска">
+            <button data-origin="all">Все запуски</button>
+            <button data-origin="new" title="Созданы в выбранный день">Новые</button>
+            <button data-origin="carried" title="Был расход в предыдущий день">Перенесённые</button>
+          </div>
           <div class="fmTabs" role="group" aria-label="Статус кампании">
             <button data-live="all">Все</button><button data-live="active">Активные</button><button data-live="off">Неактивные</button>
           </div>
@@ -1657,7 +1662,7 @@
           <div class="launchGrid fmHeader"><span>Кабинет / кампания</span><span>Статус сейчас</span><span>Создана · UTC+3</span><span>Расход за день</span></div>
           <div id="launchRows"></div>
         </div>
-        <p class="fmHelp">Кампания видна в день создания, в дни с расходом и на следующий день после расхода. ≈ — первое появление в TraffBraza. Прочерк в расходе означает, что данных нет.</p>
+        <p class="fmHelp">«Новые» — созданы в этот день. «Перенесённые» — с расходом за предыдущий день. «Все запуски» также включает кампании, возобновившие расход после паузы. ≈ — первое появление в TraffBraza. Прочерк в расходе означает, что данных нет.</p>
       </div>
       <div id="fmAccountView">
       <div class="fmBar fmFilters">
@@ -1756,7 +1761,7 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=22"></script>
+<script src="account-monitor.js?v=23"></script>
 <script src="campaign-stats.js?v=24"></script>
 <script src="app.js?v=87"></script>
 <script src="storage-shim.js?v=32"></script>
