@@ -124,7 +124,7 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
   #app :is(#statForm .btn,#statConfigure,#fmRefresh):hover{background:var(--ui-hover)!important;border-color:var(--ui-muted)!important}
   #app #statsView .statTools :is(button,input,select),#app #fbMonitor .fmFilters :is(input:not([type=checkbox]),select),#app #statRefresh,#app #fmRefresh{font:510 12px var(--font)!important;min-height:34px!important;height:34px!important;padding:5px 10px!important;border-radius:6px!important;box-sizing:border-box!important}
   #app #statsView .statFilters :is(input,select),#app #fbMonitor .fmFilters :is(input:not([type=checkbox]),select){background-color:var(--field)!important}
-  #app :is(#statsView,#fbMonitor,#databaseView) .search-field input:is(#query,#fmSearch,#databaseSearch){padding-left:35px!important}
+  #app :is(#statsView,#fbMonitor,#databaseView) .search-field input:is(#query,#fmSearch,#launchSearch,#databaseSearch){padding-left:35px!important}
   #app #statsView #statHead th:first-child{padding-left:12px!important}
   #app #statsView #statHead th{background:var(--ui-raised)!important;font-size:12px!important;color:var(--ui-muted)!important;padding:6px 5px!important}
   #app #statsView #statRows td{padding:7px 6px!important;font-variant-numeric:tabular-nums!important;line-height:1.35!important;font-size:12px!important;border-bottom:1px solid var(--line)!important}
