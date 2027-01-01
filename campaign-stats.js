@@ -169,7 +169,7 @@ async function report(team,from,to,refresh=false,preview=false){
   const entry=cache.get(key)||{};
   if(entry.data){
     const age=now-entry.data.loadedAt;
-    const ttl=to===today(now)?20000:60000;
+    const ttl=to>=today(now)?20000:60000;
     if(!refresh&&age<ttl)return entry.data;
     if(preview&&!refresh)return {...entry.data,stale:true};
   }
@@ -301,7 +301,7 @@ function register(app,pool,monitor){
     if(!teamView&&req.user.role!=='admin'&&req.user.permissions.reports===false)return res.sendStatus(403);
     const {from,to}=req.query;
     const valid=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().startsWith(s);
-    if(!valid(from)||!valid(to)||from>to||to>today()||Date.parse(to)-Date.parse(from)>90*86400000)return res.status(400).json({error:'Выбери период до 91 дня без будущих дат.'});
+    if(!valid(from)||!valid(to)||from>to||to>today(Date.now()+86400000)||Date.parse(to)-Date.parse(from)>90*86400000)return res.status(400).json({error:'Выбери период до 91 дня включительно. Последняя доступная дата — завтра.'});
     try{
       const info=await tb.connection();
       if(info.team?.trim().toLowerCase()!=='mm team')throw Error('MM Team недоступна');

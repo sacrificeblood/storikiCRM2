@@ -84,7 +84,7 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
 #statsView .date-range,#statsView .periods{display:flex;align-items:center;gap:2px;border:1px solid var(--ui-border);border-radius:7px;min-width:0}
 #statsView .date-range{background:var(--field);padding:0 2px}
 #statsView .range-dash{color:var(--ui-muted)}
-#statsView .periods{padding:2px;background:var(--rail)}
+#statsView .periods{padding:2px;background:var(--rail);flex-wrap:wrap}
 #statsView .periods button{padding:4px 11px;font-size:12px;min-height:28px;border:0;border-radius:5px;background:none;color:var(--ui-muted)}
 #statsView .periods button:hover{background:var(--ui-hover);color:var(--ui-text)}
 #statsView #statStatus{margin:0 0 0 auto;text-align:right;font-size:12px;line-height:1.45}

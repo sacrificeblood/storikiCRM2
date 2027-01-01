@@ -314,3 +314,46 @@ test('A team lead sees both buyers exactly once in stats, with no inherited acco
  lead.stats_tags=[];buyer.stats_tags=null;
  assert.equal(spend(reportScope(report,lead,users)),0);
 });
+
+test('Tomorrow is available to both reports, with the same dates sent to each source',async t=>{
+ let getReport;
+ require('../campaign-stats').register({
+   put(){},get(path,handler){if(path==='/api/campaign-stats')getReport=handler;}
+ },{query:async()=>({rows:[]})});
+ const old=process.env.TRAFFBRAZA_API_KEY;
+ process.env.TRAFFBRAZA_API_KEY='test';
+ t.after(()=>{if(old==null)delete process.env.TRAFFBRAZA_API_KEY;else process.env.TRAFFBRAZA_API_KEY=old;});
+ let now=Date.parse('2026-12-31T20:58:00Z');
+ t.mock.method(Date,'now',()=>now);
+ t.mock.method(require('../traffbraza'),'connection',async()=>({team:'MM Team',teamId:'next-day'}));
+ const calls=[];
+ t.mock.method(global,'fetch',async(url,opts)=>{
+   const body=JSON.parse(opts.body);
+   calls.push(body);
+   const data=body.pagination?{pagination:{totalCount:1},campaigns:[{name,spend:12}]}:{totalRows:0,rows:[]};
+   return {ok:true,json:()=>data};
+ });
+ async function query(from,to,view='personal'){
+   const res={code:200,set(){return this;},status(n){this.code=n;return this;},json(data){this.data=data;}};
+   await getReport({user:{role:'admin'},query:{from,to,view}},res);
+   return res;
+ }
+ const day='2027-01-01';
+ for(const [from,view] of [[day,'personal'],['2026-12-31','team']]){
+   const res=await query(from,day,view);
+   assert.equal(res.code,200);
+   assert.equal(res.data.rows[0].spend,12);
+   const fb=calls.find(b=>b.pagination),tracker=calls.find(b=>b.groupBy);
+   assert.deepEqual([fb.dateFrom,fb.dateTo,tracker.from,tracker.to],[from,day,from,day]);
+   assert.equal(tracker.timezone,'Africa/Dar_es_Salaam');
+   calls.length=0;
+ }
+ assert.equal((await query(day,'2027-01-02')).code,400);
+ assert.equal((await query('2026-10-01',day)).code,400);
+ assert.equal(calls.length,0);
+ now+=21000;
+ await query(day,day);
+ assert.equal(calls.length,2);
+ now+=120000;
+ assert.equal((await query(day,'2027-01-02')).code,200);
+});

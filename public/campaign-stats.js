@@ -1,7 +1,7 @@
 (()=>{
 const view=document.getElementById('statsView'),$=id=>view.querySelector('#'+id);
 const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'});
-const today=()=>dateFormat.format(new Date());
+const today=(offset=0)=>dateFormat.format(Date.now()+offset*86400000);
 const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
 const money=v=>dollars.format(v);
 const sign=v=>v>0?'positive':v<0?'negative':'';
@@ -262,7 +262,7 @@ function cancelLoad(){
   request++;
 }
 window.closeCampaignStats=cancelLoad;
-// Poll only visible reports that cover today. A hidden tab catches up once on return.
+// Poll visible current and next-day reports. A hidden tab catches up once on return.
 function scheduleUpdate(){
   clearTimeout(liveTimer);
   if(!nextUpdate||view.hidden||document.hidden)return;
@@ -273,22 +273,25 @@ function scheduleUpdate(){
       scheduleUpdate();
       return;
     }
-    if($('to').value!==today()){
-      // Follow a relative preset across midnight, but never change manual dates.
-      const preset=view.querySelector('[data-days][aria-pressed="true"]');
-      if(preset)preset.click();
-      else load(false,true);
-      return;
-    }
     load(false,true);
   },Math.max(0,nextUpdate-Date.now()));
 }
 document.addEventListener('visibilitychange',scheduleUpdate);
+// Refresh relative dates across midnight in UTC+3. Manual selections stay fixed.
+function syncPeriod(){
+  const max=today(1);
+  $('from').max=$('to').max=max;
+  const preset=view.querySelector('[data-days][aria-pressed="true"]')?.dataset.days;
+  if(!preset)return;
+  const end=preset==='tomorrow'?max:preset==='0'?today(-1):today();
+  $('to').value=end;
+  $('from').value=Number(preset)>1?today(1-Number(preset)):end;
+}
 function validPeriod(){
   const from=$('from').value,to=$('to').value;
   if(!from||!to)return 'Выбери обе даты.';
   if(from>to)return 'Дата начала позже даты окончания.';
-  if(to>today())return 'Выбери даты не позже сегодняшней.';
+  if(to>today(1))return 'Последняя доступная дата — завтра.';
   if(Date.parse(to)-Date.parse(from)>90*86400000)return 'Выбери период до 91 дня.';
   return '';
 }
@@ -315,11 +318,15 @@ function renderReport(data,from,to,requestedRevision,background){
   status.textContent=lastStatus;
   const extra=data.unmatchedFB||data.unmatchedTracker?'Вне формата sub1 · FB '+data.unmatchedFB+', трекер '+data.unmatchedTracker:'';
   status.title=from+' — '+to+(extra?' · '+extra:'');
+  if(to>today())status.append(el('span','FB по датам кабинетов · трекер UTC+3','statExceptions'));
   if(extra)status.append(el('span',extra,'statExceptions'));
 }
 async function load(refresh=false,background=false){
   cancelLoad();
+  const previousEnd=$('to').value;
+  syncPeriod();
   const seq=request,from=$('from').value,to=$('to').value;
+  if(previousEnd!==to)background=false;
   const error=validPeriod();
   if(!background||error){
     lastStatus='';
@@ -330,7 +337,7 @@ async function load(refresh=false,background=false){
   if(error)return;
   pending=new AbortController();
   const params=new URLSearchParams({view:team?'team':'personal',from,to,refresh:refresh?'1':'0',preview:background?'0':'1'});
-  let retry=to===today(),delay=from===to?45000:120000;
+  let retry=to>=today(),delay=from===to?45000:120000;
   try{
     for(let attempt=0;attempt<2;attempt++){
       const requestedRevision=savedRevision;
@@ -372,17 +379,12 @@ function datesChanged(){
 for(const id of ['from','to']){
   const field=$(id);
   field.oninput=field.onchange=datesChanged;
-  field.value=field.max=today();
-  field.onfocus=()=>{field.max=today();};
+  field.onfocus=()=>{field.max=today(1);};
 }
+syncPeriod();
 $('statForm').onsubmit=e=>{e.preventDefault();load(true);};
 for(const b of view.querySelectorAll('[data-days]'))b.onclick=()=>{
   view.querySelectorAll('[data-days]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
-  const n=Number(b.dataset.days),day=today();
-  const ago=days=>new Date(Date.parse(day)-days*86400000).toISOString().slice(0,10);
-  $('from').max=$('to').max=day;
-  $('to').value=n===0?ago(1):day;
-  $('from').value=n<=1?$('to').value:ago(n-1);
   load();
 };
 $('statActive').onclick=()=>{

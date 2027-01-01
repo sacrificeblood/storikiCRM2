@@ -100,3 +100,27 @@ test('The TL filter keeps the individual buyer options and matches the buyer fie
   assert.deepEqual(select('tl:other'),[]);
   assert.equal(select('').length,4);
 });
+
+test('Relative periods roll over in UTC+3 and manual dates do not move',()=>{
+  const source=fs.readFileSync(require.resolve('../public/campaign-stats.js'),'utf8');
+  let now=Date.parse('2028-02-28T20:59:59Z'),preset='tomorrow';
+  const fields={from:{},to:{}};
+  const ctx={Date:class extends Date{static now(){return now;}},$:id=>fields[id],
+    view:{querySelector:()=>preset?{dataset:{days:preset}}:null}};
+  vm.runInNewContext(source.slice(source.indexOf('const dateFormat='),source.indexOf('const dollars='))+
+    source.slice(source.indexOf('function syncPeriod('),source.indexOf('function renderReport(')),ctx);
+  const range=()=>{ctx.syncPeriod();return [fields.from.value,fields.to.value];};
+  assert.deepEqual(range(),['2028-02-29','2028-02-29']);
+  assert.equal(ctx.validPeriod(),'');
+  assert.equal(fields.to.max,'2028-02-29');
+  now+=1000;
+  assert.deepEqual(range(),['2028-03-01','2028-03-01']);
+  preset='1';assert.deepEqual(range(),['2028-02-29','2028-02-29']);
+  preset='0';assert.deepEqual(range(),['2028-02-28','2028-02-28']);
+  preset='7';assert.deepEqual(range(),['2028-02-23','2028-02-29']);
+  preset=null;fields.to.value='2028-03-01';
+  assert.deepEqual(range(),['2028-02-23','2028-03-01']);
+  assert.equal(ctx.validPeriod(),'');
+  fields.to.value='2028-03-02';
+  assert.match(ctx.validPeriod(),/завтра/);
+});
