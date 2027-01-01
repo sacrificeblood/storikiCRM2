@@ -354,3 +354,46 @@ test('Campaign indicator uses only current spend on eligible cabinets',()=>{
  rows[0].campaigns[1].ads={active:0};
  assert.equal(check(rows).some(Boolean),false);
 });
+
+test('Launch history uses provider timestamps, retains distinct IDs with the same sub1 and respects canvas access',()=>{
+ const {canvasRows}=require('../account-monitor');
+ const buyer={id:'b',role:'buyer',display_name:'deo'},other={id:'m',role:'buyer',display_name:'minon'};
+ const users=[buyer,other],canvas={owner:'b',members:[]};
+ const accountNow={...account,lastSyncedAt:new Date(start).toISOString()};
+ const first={...campaign,createdTime:'2026-12-30T21:05:00Z',firstSeenAt:'2026-12-31T00:00:00Z'};
+ const second={...campaign,campaignId:'2',firstSeenAt:'2026-12-29T10:00:00Z',spend:4};
+ const third={...campaign,campaignId:'3',name:'BR_CBO2938_car_br_minon_2026-12-27'};
+ let accounts=merge([],[accountNow],[first,first,second,third],day,start);
+ const rows=(actor,includePast=true)=>canvasRows({accounts,at:start},actor,users,canvas,start,includePast).flatMap(a=>a.campaigns);
+ assert.equal(rows(buyer).length,2);
+ assert.equal(rows(buyer)[0].createdAt,Date.parse(first.createdTime));
+ assert.equal(rows(buyer)[1].firstSeenAt,Date.parse(second.firstSeenAt));
+ assert.deepEqual(rows(buyer).map(c=>c.live),[false,true]);
+ assert.deepEqual(rows(other),[]);
+ accounts=merge(accounts,[accountNow],[second],day,start+1000);
+ assert.equal(rows(buyer,false).length,1);
+ assert.equal(rows(buyer).length,2);
+ assert.equal(rows(buyer).find(c=>c.id==='1').status,'MISSING');
+ accounts=merge(accounts,[accountNow],[second,campaign],day,start+2000);
+ assert.equal(rows(buyer).length,2);
+ assert.equal(rows(buyer).find(c=>c.id==='1').createdAt,Date.parse(first.createdTime));
+ accounts=merge(accounts,[accountNow],[],day,start+3000);
+ accounts=merge(accounts,[accountNow],[],day,start+3000+90*24*hour);
+ assert.deepEqual(rows(buyer),[]);
+});
+test('Launch date filtering uses UTC+3, not the sub1 suffix or last status change',()=>{
+ const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor.js'),'utf8');
+ const ctx={liveCampaign:c=>c.live};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('const calendar='),source.indexOf('const launchDates='))+
+   source.slice(source.indexOf('function launchList('),source.indexOf('function launchRow(')),ctx);
+ const list=[{name:'Demo cabinet',campaigns:[
+   {name:campaign.name,id:'1',createdAt:Date.parse('2026-12-30T21:00:00Z'),live:false},
+   {name:campaign.name,id:'2',firstSeenAt:Date.parse('2026-12-31T20:59:59Z'),live:true},
+   {name:campaign.name,id:'3',createdAt:Date.parse('2026-12-31T21:00:00Z')},
+   {name:campaign.name,id:'4',since:start}
+ ]}];
+ const shown=ctx.launchList(list,day,day,'demo');
+ assert.deepEqual(Array.from(shown,x=>x.c.id),['2','1']);
+ assert.equal(ctx.launchList(list,'','','').length,4);
+ assert.equal(ctx.launchList(list,day,day,'other').length,0);
+});

@@ -684,12 +684,12 @@
     state.currentLayerId = state.layers[0] ? state.layers[0].id : null;
 
     loadingBox.style.display='none';
-    const keepAccounts=currentView==='accounts'&&!location.hash.startsWith('#text=');
+    const keepAccounts=['accounts','launches'].includes(currentView)&&!location.hash.startsWith('#text=');
     hideAllViews();
     const permissions=window.currentUser?.role==='admin'?{}:window.currentUser?.permissions||{};
     creativeTextMode='library';
     if(keepAccounts&&permissions.accs!==false){
-      document.getElementById('tabMonitorBtn').click();
+      document.getElementById(currentView==='launches'?'tabLaunchesBtn':'tabMonitorBtn').click();
     }else if(permissions.reports!==false&&!location.hash.startsWith('#text=')){
       document.getElementById('tabStatsBtn').click();
     }else if(permissions.creativeTexts!==false){
@@ -6470,10 +6470,10 @@
   }
 
   function setActiveTab(id){
-    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabStatsBtn','tabTeamStatsBtn','tabMonitorBtn'].forEach(btnId=>{
+    ['tabNotesBtn','tabCreativeTextsBtn','tabLinkBuilderBtn','tabDatabaseBtn','tabStatsBtn','tabTeamStatsBtn','tabMonitorBtn','tabLaunchesBtn'].forEach(btnId=>{
       document.getElementById(btnId).classList.toggle('active', btnId===id);
     });
-    const titles={tabMonitorBtn:'Аккаунты',tabTeamStatsBtn:'Итоги команды',tabStatsBtn:'Статистика кампаний',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
+    const titles={tabLaunchesBtn:'Кампании',tabMonitorBtn:'Аккаунты',tabTeamStatsBtn:'Итоги команды',tabStatsBtn:'Статистика кампаний',tabDatabaseBtn:'Data Base',tabNotesBtn:'Заметки',tabCreativeTextsBtn:'Тексты крео',tabLinkBuilderBtn:'Ссылки и справочники'};
     const pageTitle=document.getElementById('pageTitle');
     if(pageTitle) pageTitle.textContent=titles[id]||'Storiki CRM';
   }
@@ -6513,6 +6513,10 @@
   document.getElementById('tabStatsBtn').addEventListener('click',()=>{
     currentView='stats';hideAllViews();setActiveTab('tabStatsBtn');
     document.getElementById('statsView').hidden=false;window.openCampaignStats();
+  });
+  document.getElementById('tabLaunchesBtn').addEventListener('click',()=>{
+    currentView='launches';hideAllViews();setActiveTab('tabLaunchesBtn');
+    window.openAccountMonitor(true);
   });
   document.getElementById('tabMonitorBtn').addEventListener('click',()=>{
     currentView='accounts';hideAllViews();setActiveTab('tabMonitorBtn');

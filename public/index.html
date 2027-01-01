@@ -1120,7 +1120,7 @@
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="/workspace.css?v=34">
-<link rel="stylesheet" href="/account-monitor.css?v=10">
+<link rel="stylesheet" href="/account-monitor.css?v=11">
 <link rel="stylesheet" href="/interface.css?v=3">
 
 <style>
@@ -1141,6 +1141,7 @@
       <button class="tab-btn active" data-view="stats" id="tabStatsBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 14V9M8 14V2M13 14V6"/></svg>Статистика</button>
       <button class="tab-btn" data-view="team-stats" id="tabTeamStatsBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6" cy="5" r="3"/><path d="M1 15v-1a5 5 0 0 1 10 0v1M11 2a3 3 0 0 1 0 6m1 2q3 1 3 5"/></svg>Итоги команды</button>
       <button class="tab-btn" data-view="accounts" id="tabMonitorBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="1" y="2" width="14" height="10" rx="2"/><path d="M5 15h6M8 12v3M4 6h4M4 9h7"/></svg>Аккаунты</button>
+      <button class="tab-btn" data-view="launches" id="tabLaunchesBtn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h3l8-4v11L5 9H2zM5 9l1 5H3L2 9M5 6v3"/></svg>Кампании</button>
       <hr class="nav-break">
       <button class="tab-btn" data-view="creative-texts" id="tabCreativeTextsBtn">Тексты крео</button>
       <button class="tab-btn" data-view="database" id="tabDatabaseBtn">Data Base</button>
@@ -1633,10 +1634,32 @@
 
     <section id="fbMonitor" hidden>
       <div class="fmBar">
-        <div class="fmTabs"><button id="fmCurrent" aria-pressed="true">Кабинеты</button><button id="fmArchive" title="Архив кабинетов без соцпрофиля" aria-pressed="false">Без соцпрофиля</button></div>
+        <div class="fmTabs" id="fmAccountTabs"><button id="fmCurrent" aria-pressed="true">Кабинеты</button><button id="fmArchive" title="Архив кабинетов без соцпрофиля" aria-pressed="false">Без соцпрофиля</button></div>
+        <div id="launchDates" hidden>
+          <input type="date" aria-label="Дата создания кампаний" id="launchDate">
+          <div class="fmTabs" role="group" aria-label="Период создания">
+            <button data-period="today">Сегодня</button><button data-period="yesterday">Вчера</button>
+            <button data-period="week">7 дней</button><button data-period="all">Все даты</button>
+          </div>
+        </div>
         <span id="fmTime" role="status"></span>
         <button id="fmRefresh">Обновить</button>
       </div>
+      <div id="launchView" hidden>
+        <div class="fmBar fmFilters">
+          <div class="search-field"><input type="search" id="launchSearch" placeholder="Кампания, ID, кабинет или соцпрофиль" aria-label="Поиск по кампаниям"></div>
+          <div class="fmTabs" role="group" aria-label="Статус кампании">
+            <button data-live="all">Все</button><button data-live="active">Активные</button><button data-live="off">Неактивные</button>
+          </div>
+        </div>
+        <div id="launchSummary"></div>
+        <div class="fmScroll" id="launchScroll">
+          <div class="launchGrid fmHeader"><span>Кампания</span><span>Статус сейчас</span><span>Создана · UTC+3</span><span>Расход сегодня</span></div>
+          <div id="launchRows"></div>
+        </div>
+        <p class="fmHelp">Наведи на название кампании, чтобы увидеть кабинет и соцпрофиль. ≈ означает первое появление в TraffBraza. Кампании без даты есть в «Все даты».</p>
+      </div>
+      <div id="fmAccountView">
       <div class="fmBar fmFilters">
         <div class="search-field"><input type="search" id="fmSearch" placeholder="Пользователь, соц, РК или кампания" aria-label="Поиск кабинета или кампании"></div>
         <span id="fmCanvas"></span>
@@ -1649,6 +1672,7 @@
         <div id="fmRows"></div>
       </div>
       <details class="fmHelp"><summary>Как определяются статусы и архив</summary><p>Время UTC+3. Новый кабинет активен даже без кампаний. Через пять суток без расхода кабинет становится неактивным. Заблокированные и неактивные кабинеты остаются у своего соцпрофиля. «Без соцпрофиля» — архив кабинетов без привязки. При повторном подключении они вернутся к профилю. «≈» — оценка даты бана. Проверить расход — активные кампании без выявленных ошибок с нулём за сегодня или без роста от 30 минут. Если сегодня уже был расход, задержка сама по себе не выключает кампанию.</p></details>
+      </div>
     </section>
     <section id="statsView" hidden>
       <form id="statForm">
@@ -1732,9 +1756,9 @@
       <dialog aria-labelledby="databaseDocumentTitle" id="databaseDocument" class="crm-dialog database-reader"><div class="module-heading"><h3 id="databaseDocumentTitle"></h3><button type="button" class="btn btn-ghost" id="shareDatabaseText">Скопировать ссылку</button><form method="dialog"><button class="btn btn-ghost">Закрыть</button></form></div><div id="databaseDocumentBody"></div></dialog>
 <script src="team-library.js?v=7"></script>
 <script src="visuals.js?v=1"></script>
-<script src="account-monitor.js?v=18"></script>
+<script src="account-monitor.js?v=19"></script>
 <script src="campaign-stats.js?v=24"></script>
-<script src="app.js?v=86"></script>
-<script src="storage-shim.js?v=31"></script>
+<script src="app.js?v=87"></script>
+<script src="storage-shim.js?v=32"></script>
 </body>
 </html>

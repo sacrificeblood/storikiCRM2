@@ -10,10 +10,13 @@ function observe(c,prev,day,now){
   const spend=Number.isFinite(value)?value:0;
   const status=normalized(c.effectiveStatus)||normalized(c.status)||'UNKNOWN';
   const same=prev&&prev.day===day&&prev.status===status&&spend>=prev.spend;
-  const growth=prev&&spend>prev.spend;
+  const growth=prev&&!prev.removedAt&&spend>prev.spend;
   const since=same&&!growth?prev.since:now;
   const parsed=stats.parse(c.name);
-  return {id:String(c.campaignId),name:c.name||String(c.campaignId),
+  // A sub1 can be reused for weeks. Only provider timestamps date a launch.
+  const createdAt=timestamp(c.createdTime)||prev?.createdAt||null;
+  const firstSeenAt=prev?.firstSeenAt||timestamp(c.firstSeenAt);
+  return {id:String(c.campaignId),name:c.name||String(c.campaignId),createdAt,firstSeenAt,
     buyer:parsed?.buyer||'',assistant:parsed?.assistant||'',day,status,spend,since,
     growth:growth?now:same?prev.growth:null,issue:issue(status)||issue(c.status)};
 }
@@ -63,11 +66,22 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
     }
     const raw=a?.status||sample?.accountStatus||old?.status||'';
     const kind=state(raw);
-    const prior=new Map(old?.campaigns.map(c=>[c.id,c])||[]);
+    const prior=new Map([...(old?.pastCampaigns||[]),...(old?.campaigns||[])].map(c=>[c.id,c]));
     const rows=group?Array.from(group,([key,c])=>observe(c,prior.get(key),day,now)):[];
+    // Keep a short history of campaigns that vanish from the current inventory.
+    // Never count them towards live account totals or carry them across owners.
+    const pastCampaigns=[];
+    for(const [key,c] of prior){
+      if(group?.has(key))continue;
+      const removedAt=c.removedAt||now;
+      if(now-removedAt<90*86400000){
+        pastCampaigns.push({id:c.id,name:c.name,buyer:c.buyer,assistant:c.assistant,createdAt:c.createdAt,
+          firstSeenAt:c.firstSeenAt,removedAt,status:'MISSING',spend:0});
+      }
+    }
     // Keep the last measured increase across midnight. An unchanged positive
     // total from an old snapshot must not renew the activity window.
-    const newDelivery=old&&group&&rows.some(c=>!prior.has(c.id)&&c.status==='ACTIVE'&&c.spend>0);
+    const newDelivery=old&&group&&rows.some(c=>(!prior.has(c.id)||prior.get(c.id).removedAt)&&c.status==='ACTIVE'&&c.spend>0);
     const lastSpendAt=newDelivery?now:rows.reduce((last,c)=>Math.max(last,c.growth||0),old?.lastSpendAt||0)||null;
     const reported=Math.max(Number(a?.totalSpend)||0,rows.reduce((sum,c)=>sum+c.spend,0));
     const seenSpend=reported>0&&(old?.spendDay!==day||reported>old?.reportedSpend);
@@ -81,7 +95,7 @@ function merge(previous,accounts,campaigns,day,now,directory,history=new Map()){
       status:String(raw),kind,...banHistory(old,a,kind,now),
       added,
       reassignedAt:reassigned?now:old?.reassignedAt,observed:added!==first&&(added!==profile?.issuedAt),estimated:added===profile?.issuedAt&&added!==first,
-      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:false,campaigns:rows});
+      synced:timestamp(a?.lastSyncedAt)||old?.synced||null,lastSpendAt,monitoredSince,missingSince,missing:false,campaigns:rows,pastCampaigns});
   }
   return result;
 }
@@ -133,7 +147,8 @@ async function sync(pool,team,force){
   try{
     locked=(await db.query('SELECT pg_try_advisory_lock(810724,hashtext($1)) AS ok',[String(team)])).rows[0].ok;
     const last=await read(db,team);
-    if(!locked||Date.now()-last.at<(force?30000:interval-10000))return last;
+    if(!locked||Date.now()-last.at<(force?30000:interval-10000)&&
+      !last.accounts.some(a=>!a.missing&&a.campaigns.some(c=>c.createdAt===undefined)))return last;
     const day=stats.today();
     const [accounts,campaigns]=await Promise.all([
       list(team,'ad-accounts','accounts',day),list(team,'campaigns','campaigns',day)
@@ -223,7 +238,7 @@ async function loadActiveAds(accounts,team,day,at,fetchList=list){
 }
 // Resolve the selected canvas on the server, including when an admin previews
 // someone else's workspace. Never pass an admin role to the stats scope here.
-function canvasRows(data,actor,users,canvas,now){
+function canvasRows(data,actor,users,canvas,now,launches=false){
   const owner=users.find(u=>u.role==='buyer'&&u.id===canvas.owner);
   if(!owner)return [];
   if(actor.role==='buyer'&&actor.id!==owner.id)return [];
@@ -245,7 +260,9 @@ function canvasRows(data,actor,users,canvas,now){
   function append(a,member,campaigns){
     result.push({...present(a,campaigns,data.at,now),user:{id:member.id,name:member.display_name,role:member.role}});
   }
-  for(const a of data.accounts){
+  for(const record of data.accounts){
+    const a=launches&&record.pastCampaigns?.length
+      ?{...record,campaigns:record.campaigns.concat(record.pastCampaigns)}:record;
     let member=resolveOwner(a.ownerId,a.ownerName,roster);
     if(member&&!local(member))continue;
     const profileOwner=resolveOwner(a.profile?.ownerId,a.profile?.ownerName,roster);
@@ -295,7 +312,7 @@ function register(app,pool){
       LEFT JOIN canvas_access a ON a.canvas_id=c.id AND a.user_id=u.id
       WHERE c.id=$1 AND c.deleted_at IS NULL AND u.active AND u.role!='admin'`,[req.canvasId])).rows;
     const canvas={owner:users[0]?.owner_id,dedicated:users[0]?.dedicated,members:users.filter(u=>u.member).map(u=>u.id)};
-    return canvasRows(data,req.user,users,canvas,Date.now());
+    return canvasRows(data,req.user,users,canvas,Date.now(),req.query.launches==='1');
   }
   const diagnostics=new Map();
   app.get('/api/account-monitor/:id/ads',permit,async(req,res)=>{

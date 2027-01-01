@@ -95,3 +95,29 @@
 #fbMonitor .fmPreview strong{display:block;padding:10px 14px;background:var(--ui-raised);position:sticky;top:0}
 #fbMonitor .fmPreviewRow{display:flex;gap:12px;justify-content:space-between;padding:9px 14px;border-top:1px solid var(--ui-border)}
 #fbMonitor .fmPreviewRow>span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Launches share the account monitor toolbar and status palette. */
+#app #tabLaunchesBtn[style*="display: none"]{display:none!important}
+#fbMonitor #launchDates{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#fbMonitor #launchSearch{padding-left:34px!important;width:100%;box-sizing:border-box}
+#fbMonitor #launchView .search-field{flex:1 1 300px;min-width:0}
+#fbMonitor #launchSummary{font-size:12px;color:var(--ui-muted);padding:14px 0;white-space:pre-wrap}
+#launchScroll{font-variant-numeric:tabular-nums}
+#fbMonitor .launchGrid{min-width:720px;display:grid;grid-template-columns:minmax(270px,1fr) minmax(150px,20%) 145px 118px;gap:14px;align-items:center;padding:12px 16px;box-sizing:border-box}
+#launchScroll .launchGrid>:last-child{text-align:right}
+#launchRows details{min-width:720px;border-top:1px solid var(--ui-border)}
+#launchRows summary{cursor:pointer;background:var(--ui-raised);font-weight:620;padding:11px 16px;line-height:1.4}
+#launchRows summary span{font-size:12px;font-weight:500;margin-left:20px}
+#launchRows summary span:first-child{color:var(--ui-muted)}
+#launchRows .launchRow{border-top:1px solid var(--ui-border)}
+#launchRows .launchRow:hover,#launchRows .launchRow:focus-within{background:var(--ui-hover)}
+#app #fbMonitor button.launchName{display:block;width:100%;min-width:0;text-align:left;padding:0;background:transparent;border:none;color:var(--ui-text);font:560 13px/1.45 var(--font,system-ui);box-shadow:none}
+#launchRows .launchName>span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#launchRows .launchName:hover>span{text-decoration:underline;text-underline-offset:3px}
+#launchRows .launchRow>span:nth-child(3){color:var(--ui-muted);font-size:12px}
+#fbMonitor .launchDetail>span:first-child{color:var(--ui-muted);flex-shrink:0}
+#fbMonitor .launchDetail>span:last-child{white-space:normal;text-align:right}
+@media(max-width:650px){
+  #fbMonitor :is(#launchDates,#launchView) .fmTabs{max-width:100%;flex-wrap:wrap}
+  #fbMonitor :is(#launchDates,#launchView) .fmTabs button{font-size:12px;padding-inline:7px}
+}

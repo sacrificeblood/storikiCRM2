@@ -1,6 +1,6 @@
 (()=>{
 const $=id=>document.getElementById(id);
-const url=(suffix='',refresh=false)=>'/api/account-monitor'+suffix+'?'+new URLSearchParams({canvas:window.activeWorkspace||'',refresh:refresh?'1':'0'});
+const url=(suffix='',refresh=false)=>'/api/account-monitor'+suffix+'?'+new URLSearchParams({canvas:window.activeWorkspace||'',refresh:refresh?'1':'0',launches:launches?'1':'0'});
 const view=$('fbMonitor'),list=$('fmRows'),opened=new Set();
 const dates=new Intl.DateTimeFormat('ru-RU',{timeZone:'Africa/Dar_es_Salaam',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
 const dollars=new Intl.NumberFormat('en-US',{currency:'USD',style:'currency'});
@@ -22,7 +22,7 @@ function campaignProblem(c){
   if(info.count>0&&info.active===0)return info.issues.some(i=>i.code==='review')?'review':'noAds';
   return '';
 }
-let accounts=[],archive=false,timer,busy=false,seq=0,stamp=0;
+let launches=false,accounts=[],archive=false,timer,busy=false,seq=0,stamp=0;
 function priority(a,c){
   if(a.missing||a.kind==='stale')return 0;
   const problem=campaignProblem(c);
@@ -76,6 +76,15 @@ window.addEventListener('resize',()=>{
   if(trigger&&viewport!==innerWidth+'x'+innerHeight)closePreview();
 });
 const liveCampaign=c=>c.live&&c.ads?.active!==0;
+function positionPreview(target){
+    preview.hidden=false;
+    const box=target.getBoundingClientRect(),gap=6;
+    preview.style.left=Math.max(8,Math.min(innerWidth-preview.offsetWidth-8,box.left-preview.offsetWidth/2))+'px';
+    const below=innerHeight-box.bottom,above=box.top;
+    preview.style.maxHeight=Math.max(60,Math.min(384,Math.max(above,below)-16))+'px';
+    preview.style.top=(below>=preview.offsetHeight+gap||below>=above?box.bottom+gap:box.top-preview.offsetHeight-gap)+'px';
+    preview.scrollTop=0;
+}
 function campaignCount(items,title){
   const pairs=items.flatMap(({a,rows})=>rows.map(c=>({a,c})));
   const active=pairs.filter(({c})=>liveCampaign(c)).length;
@@ -105,13 +114,7 @@ function campaignCount(items,title){
       item.append(name,el('span',a.missing?'—':money(c.spend)));
       preview.append(item);
     }
-    preview.hidden=false;
-    const box=dot.getBoundingClientRect(),gap=6;
-    preview.style.left=Math.max(8,Math.min(innerWidth-preview.offsetWidth-8,box.left-preview.offsetWidth/2))+'px';
-    const below=innerHeight-box.bottom,above=box.top;
-    preview.style.maxHeight=Math.max(60,Math.min(384,Math.max(above,below)-16))+'px';
-    preview.style.top=(below>=preview.offsetHeight+gap||below>=above?box.bottom+gap:box.top-preview.offsetHeight-gap)+'px';
-    preview.scrollTop=0;
+    positionPreview(dot);
   }
   dot.onmouseenter=dot.onfocus=show;
   dot.onmouseleave=dot.onblur=leavePreview;
@@ -320,6 +323,7 @@ function rememberTree(sections,state){
 }
 function draw(preserve=false){
   closePreview();
+  if(launches)return drawLaunches(preserve);
   const status=$('fmStatus').value,q=$('fmSearch').value.trim().toLowerCase();
   const items=[];
   let archived=0,active=0;
@@ -367,11 +371,112 @@ function draw(preserve=false){
   if(!items.length)list.append(el('p',archive?'Нет кабинетов без соцпрофиля по этим фильтрам':'Нет кабинетов по этим фильтрам','fmEmpty'));
   restore?.();
 }
+const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'});
+const dayKey=t=>t?calendar.format(t):'';
+const launchDates=$('launchDates'),launchView=$('launchView'),launchDate=$('launchDate');
+let period='today',activity='all',lastDay='';
+const dayState=new Map();
+function launchList(accounts,from,to,query){
+  const result=[];
+  for(const a of accounts){
+    const parent=[a.name,a.id,a.profile?.name,a.profile?.id,a.user?.name].join(' ').toLowerCase();
+    for(const c of a.campaigns){
+      const time=c.createdAt||c.firstSeenAt||0,day=dayKey(time);
+      if(from&&(day<from||day>to))continue;
+      if(query&&!parent.includes(query)&&![c.name,c.id,c.buyer,c.assistant].join(' ').toLowerCase().includes(query))continue;
+      result.push({a,c,time,day,live:liveCampaign(c)});
+    }
+  }
+  return result.sort((x,y)=>y.time-x.time||x.c.id.localeCompare(y.c.id));
+}
+function launchRow({a,c,time,live},today){
+  const row=el('div','','launchGrid launchRow');
+  const name=el('button','','launchName');
+  name.type='button';
+  name.append(el('span',c.name),el('small',[c.buyer||a.user?.name,c.assistant,c.id].filter(Boolean).join(' · ')));
+  function show(){
+    clearTimeout(closeTimer);
+    if(trigger===name)return;
+    closePreview();
+    trigger=name;
+    viewport=innerWidth+'x'+innerHeight;
+    name.setAttribute('aria-describedby',preview.id);
+    preview.append(el('strong',c.name));
+    for(const [label,value] of [['Рекламный кабинет',a.name],['ID кабинета',a.id],
+      ['Соцпрофиль',a.profile?.name||'Без соцпрофиля'],['Пользователь',a.user?.name]]){
+      const line=el('div','','fmPreviewRow launchDetail');
+      line.append(el('span',label),el('span',value||'—'));preview.append(line);
+    }
+    positionPreview(name);
+  }
+  name.onmouseenter=name.onfocus=name.onclick=show;
+  name.onblur=name.onmouseleave=leavePreview;
+  const status=el('span','');
+  status.append(badge(live?'Активна':'Неактивна',live?'active':'unknown'));
+  const reason=campaignReason(a,c)||(c.removedAt?'Нет в списке FB':c.status!=='ACTIVE'?campaignLabel(c.status):
+    c.day!==today?'Нет данных за сегодня':!c.spend?'Без расхода':c.delivery==='idle'?'Расход не растёт':'');
+  if(reason)status.append(el('small',reason,priority(a,c)===3||a.kind==='banned'?'fmDanger':''));
+  const created=el('span',(time&&!c.createdAt?'≈ ':'')+date(time));
+  created.title=c.createdAt?'Создана в Facebook':time?'Впервые замечена в TraffBraza':'Дата неизвестна';
+  row.append(name,status,created,el('strong',a.missing||c.day!==today?'—':money(c.spend)));
+  return row;
+}
+function drawLaunches(preserve){
+  const today=dayKey(Date.now());
+  const ago=n=>dayKey(Date.parse(today)-n*86400000);
+  lastDay=today;
+  launchDate.max=today;
+  if(period!=='date')launchDate.value=period==='today'?today:period==='yesterday'?ago(1):'';
+  const from=period==='week'?ago(6):launchDate.value;
+  const to=launchDate.value||today;
+  for(const btn of launchDates.querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn.dataset.period===period));
+  const q=$('launchSearch').value.trim().toLowerCase();
+  const items=launchList(accounts,from,to,q);
+  const active=items.filter(r=>r.live).length;
+  const totals={all:items.length,active,off:items.length-active};
+  for(const btn of launchView.querySelectorAll('[data-live]')){
+    const key=btn.dataset.live;
+    btn.textContent=({all:'Все',active:'Активные',off:'Неактивные'})[key]+' · '+totals[key];
+    btn.setAttribute('aria-pressed',String(key===activity));
+  }
+  const byDate=new Map();
+  for(const item of items){
+    if(activity!=='all'&&item.live!==(activity==='active'))continue;
+    if(!byDate.has(item.day))byDate.set(item.day,[]);
+    byDate.get(item.day).push(item);
+  }
+  const scroll=$('launchScroll'),top=scroll.scrollTop;
+  const content=document.createDocumentFragment();
+  const visible=[...byDate.values()].flat();
+  $('launchSummary').textContent=[$('fmCanvas').textContent,'Кампаний · '+visible.length,'Кабинетов · '+new Set(visible.map(x=>x.a.id)).size].filter(Boolean).join('   /   ');
+  for(const [day,rows] of byDate){
+    const details=el('details',''),head=el('summary',day?day.split('-').reverse().join('.'):'Без даты');
+    head.append(el('span','Кампаний · '+rows.length),el('span','Активны · '+rows.filter(r=>r.live).length,'fmLiveCount'));
+    details.append(head);
+    const populate=()=>{
+      if(details.open&&details.childElementCount===1)details.append(...rows.map(r=>launchRow(r,today)));
+    };
+    details.open=!!q||(dayState.get(day)??(period!=='all'||!content.childElementCount));
+    populate();
+    head.onclick=()=>dayState.set(day,!details.open);
+    details.ontoggle=populate;
+    content.append(details);
+  }
+  if(!byDate.size)content.append(el('p','Нет кампаний за выбранный период по этим фильтрам','fmEmpty'));
+  $('launchRows').replaceChildren(content);
+  scroll.scrollTop=preserve?top:0;
+}
+for(const b of launchDates.querySelectorAll('button'))b.onclick=()=>{
+  period=b.dataset.period;dayState.clear();draw();
+};
+launchDate.onchange=()=>{period=launchDate.value?'date':'all';dayState.clear();draw();};
+$('launchSearch').oninput=()=>draw();
+for(const b of launchView.querySelectorAll('[data-live]'))b.onclick=()=>{activity=b.dataset.live;draw();};
 async function load(force=false){
   if(view.hidden||busy)return;
   const current=++seq;busy=true;clearTimeout(timer);
   $('fmRefresh').disabled=true;
-  $('fmTime').textContent=accounts.length?'Обновление…':'Загружаю кабинеты…';
+  $('fmTime').textContent=accounts.length?'Обновление…':launches?'Загружаю кампании…':'Загружаю кабинеты…';
   let delay=60000;
   try{
     const res=await fetch(url('',force));
@@ -388,7 +493,7 @@ async function load(force=false){
     if(changed||!accounts.length)accounts=data.accounts;
     $('fmTime').textContent=(data.updating?'Обновляю · ':data.failed?'Сбой синхронизации · ':data.partial?'Часть данных недоступна · ':'Проверено ')+date(data.at);
     if(data.updating)delay=10000;
-    if(changed||!list.childElementCount)draw(true);
+    if(changed||(launches?lastDay!==dayKey(Date.now()):!list.childElementCount))draw(true);
   }catch(e){if(current===seq)$('fmTime').textContent=e.message+' · данные могут устареть';}
   finally{
     if(current===seq){busy=false;$('fmRefresh').disabled=false;timer=setTimeout(()=>load(),delay);}
@@ -407,8 +512,20 @@ for(const id of ['fmSearch','fmStatus','fmIdle'])$(id).oninput=()=>{
 $('fmRefresh').onclick=()=>load(true);
 $('fmCurrent').onclick=()=>{archive=false;draw();};
 $('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
-window.closeAccountMonitor=()=>{closePreview();view.hidden=true;accounts=[];stamp=0;opened.clear();userOpen.clear();expanded.clear();searchExpanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
-window.openAccountMonitor=()=>{
+window.closeAccountMonitor=()=>{
+  $('launchRows').replaceChildren();$('launchSummary').textContent='';
+  dayState.clear();closePreview();view.hidden=true;accounts=[];stamp=0;opened.clear();userOpen.clear();expanded.clear();searchExpanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
+window.openAccountMonitor=(showLaunches=false)=>{
+  launches=showLaunches;
+  $('fmAccountTabs').hidden=$('fmAccountView').hidden=launches;
+  launchDates.hidden=launchView.hidden=!launches;
+  if(launches){
+    $('launchSearch').value='';
+    period='today';activity='all';
+    drawLaunches(false);
+    $('launchRows').replaceChildren();
+    $('launchSummary').textContent='';
+  }
   view.hidden=false;
   $('fmCanvas').textContent=$('workspaceSwitcher')?.selectedOptions[0]?.textContent||window.currentUser?.name||'';
   load();
