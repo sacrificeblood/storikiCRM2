@@ -379,7 +379,6 @@ body,#app{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans
 #app #linkBuilderView .lb-template-grid :is(label,.lb-domain-field){font:550 13px/1.3 system-ui!important;text-transform:none!important;letter-spacing:0!important;gap:6px;color:var(--ui-muted)!important}
 #app #linkBuilderView .lb-template-grid :is(select,input){min-height:40px!important;height:40px!important;padding:8px 10px!important;font:450 14px/1.3 system-ui!important;border-radius:7px!important;min-width:0;max-width:100%!important;margin:0!important}
 #app #linkBuilderView #lbDefaultDomain{padding-right:42px!important}
-#app #linkBuilderView .lb-template-grid [data-refresh-dub]{align-self:end;height:40px}
 #app #linkBuilderView .lb-template-grid small{font:400 12px/1.3 system-ui!important;color:var(--ui-muted)!important}
 #app .lb-template-heading,#app .lb-template-footer{padding:16px 22px!important}
 #app #linkBuilderView .lb-results-heading{margin:26px 0 14px}

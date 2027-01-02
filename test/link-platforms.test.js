@@ -51,7 +51,7 @@ test('Minon preset update retains pixel, assistant and shared sub9 assignments',
 test('Each story GEO allows one link per platform, including legacy and pending rows',()=>{
   const doc={id:'story',variations:[{id:'v'}]};
   const rows=['NL','DE','SI'].map(geo=>({geo,id:geo,dubTarget:'target',dubUrl:'https://go.test/'+geo}));
-  const ctx={state:{linkBuilders:[{storyDocId:doc.id,rows}]},supportedPlatform:v=>!v||v==='7kWTF'||v==='LinkiGroup',linkBuilderUrl:()=> 'target',cleanDubLink:url=>url};
+  const ctx={state:{linkBuilders:[{storyDocId:doc.id,rows}]},supportedPlatform:v=>!v||v==='7kWTF'||v==='LinkiGroup',linkBuilderUrl:()=> 'target',cleanShortLink:url=>url};
   vm.runInNewContext(snippet('public/app.js','function storyGeo(','function storyMacro('),ctx);
   assert.equal(ctx.storyIndex(doc,'SkakApp').size,0);
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').size,3);
@@ -63,7 +63,7 @@ test('Each story GEO allows one link per platform, including legacy and pending 
   assert.equal(ctx.storyIndex(doc,'LinkiGroup').get('NL').id,'NL');
   assert.equal(ctx.storyIndex(doc,'SkakApp').has('DE'),false);
 });
-test('Retired platform is absent in both forms and rejected before Dub',()=>{
+test('Retired platform is absent in both forms and rejected before shortening',()=>{
   assert.doesNotMatch(fs.readFileSync('public/index.html','utf8'),/skak/i);
   const prepare=require('../link-target');
   const target=new URL('https://example.test/?fbp=123&sub1=test&sub7=x&sub8=y&sub9=987');
@@ -72,7 +72,7 @@ test('Retired platform is absent in both forms and rejected before Dub',()=>{
 });
 test('Auto-fill only the first macro once per variation, even after reload',()=>{
   const ctx={activeTextDoc:()=>null,isDefaultText:item=>item.isDefault,savedStoryLinks:()=>[{geo:'NL',url:'https://go.test/old'}],storyGeo:v=>v.toUpperCase()};
-  vm.runInNewContext(snippet('public/app.js','function storyMacro(','function renderManualDubHistory('),ctx);
+  vm.runInNewContext(snippet('public/app.js','function storyMacro(','function renderManualHistory('),ctx);
   const first={title:'NL',content:'{{LINK}} and {{link}}'};
   const second={title:'DE',content:'{{LINK}}'};
   const doc={id:'demo',variations:[first,second]};
@@ -165,18 +165,18 @@ test('Mixed GEO batches preserve default domains, skip originals, and isolate va
   const item=variants.get('NL');
   const values={domain:'main.test',buyer:'a',assistantTag:'b',date:'2026-12-20',pixel:'123',sub9:'456',platform};
   const row=(geo,story=true)=>ctx.geoRow(geo,values,ctx.geoPreferences(story,doc,variants.get(geo),geo,platform));
-  ctx.saveGeoPreferences(true,doc,item,'NL',platform,{domain:'other.test',dubDomain:'go.test'});
+  ctx.saveGeoPreferences(true,doc,item,'NL',platform,{domain:'other.test',mmDomain:'go.test'});
   ctx.saveDomainNote('domains','other.test','other.test','NL & DE');
   assert.equal(row('NL').domain,'other.test');
-  assert.equal(row('NL').dubDomain,'go.test');
+  assert.equal(row('NL').mmDomain,'go.test');
   assert.equal(row('DE').domain,'main.test');
-  assert.equal(row('DE').dubDomain,undefined);
+  assert.equal(row('DE').mmDomain,undefined);
   assert.equal(ctx.geoPreferences(true,doc,item,'NL','7kWTF').domain,undefined);
   assert.equal(row('NL',false).domain,'other.test');
-  ctx.saveGeoPreferences(false,doc,item,'NL',platform,{domain:'',dubDomain:'short.test'});
+  ctx.saveGeoPreferences(false,doc,item,'NL',platform,{domain:'',mmDomain:'short.test'});
   assert.equal(row('NL',false).domain,'main.test');
-  assert.equal(row('NL',false).dubDomain,'short.test');
-  assert.equal(row('NL').dubDomain,'go.test');
+  assert.equal(row('NL',false).mmDomain,'short.test');
+  assert.equal(row('NL').mmDomain,'go.test');
   ctx.saveGeoPreferences(true,doc,item,'NL',platform,{});
   values.domain='updated.test';
   assert.equal(row('NL').domain,'updated.test');
@@ -209,7 +209,7 @@ function pullContext(builders){
   const ctx={state:{linkBuilders:builders},linkBuilderUrl:()=> 'target',isDefaultText:item=>item.isDefault};
   const source=(from,to)=>snippet('public/app.js',from,to);
   vm.runInNewContext(source('const supportedPlatform=', 'const platformOf=')+
-    source('function cleanDubLink(','function storyIndex(')+
+    source('function cleanShortLink(','function storyIndex(')+
     source('function storyMacro(','// Older automatic')+
     source('function storyPullPlan(','function pullStoryLinks('),ctx);
   return ctx;
@@ -268,4 +268,40 @@ test('The story restores a destination independently of a short domain and check
   item.linkDomains.LinkiGroup.domain='override.test';
   assert.equal(ctx.missingDestinations([item],'LinkiGroup','').length,0);
   assert.equal(ctx.missingDestinations([item],'7kWTF','').length,1);
+});
+
+test('Existing short links remain copyable and unsent rows use MM Team only',()=>{
+  const ctx={shortPending:new Set(),linkBuilderUrl:()=> 'target',shortLinkLabel:String,
+    escapeHtml:String,escapeHtmlAttr:String,domainNote:()=>'',domainKey:()=>'',buyerAssistantTag:()=>'',todayStr:()=>''};
+  vm.runInNewContext(snippet('public/app.js','function linkBuilderRowHtml(','const LINK_DICTIONARY_META=')+
+    snippet('public/app.js','function cleanShortLink(','function storyIndex('),ctx);
+  const row={id:'row',shortProvider:'dub',dubDomain:'old.test'};
+  const render=()=>ctx.linkBuilderRowHtml({id:'creative'},row);
+  assert.match(render(),/Создать в MM Team/);
+  Object.assign(row,{dubTarget:'target',dubUrl:'https://old.test/abc'});
+  assert.match(render(),/Копировать короткую/);
+  assert.ok(render().includes(row.dubUrl));
+  assert.doesNotMatch(render(),/Создать в MM Team/);
+  assert.doesNotMatch(fs.readFileSync('public/index.html','utf8'),/dub/i);
+  assert.doesNotMatch(fs.readFileSync('server.js','utf8'),/api[.]dub[.]co|shortener\/dub|DUB_API_KEY/);
+});
+test('Both shortening flows send only to the TraffBraza team route and save its URL',async()=>{
+  const paths=[],creative={id:'x',rows:[]};
+  const ctx={URL,state:{},shortPending:new Set(),mmDomains:['go.test'],linkBuilderUrl:()=> 'target',
+    linkBuilderSub1:()=> 'sub',knownPlatform:()=>null,linkBuilderOptions:()=>({}),getLinkCreative:()=>creative,
+    textDocById:()=>null,saveState(){},shortenerCanvasQuery:()=>'?canvas=demo',
+    fetch:async(path,opts)=>{
+      paths.push(path);
+      assert.equal(JSON.parse(opts.body).domain,'go.test');
+      return {json:async()=>({shortUrl:'https://go.test/result'})};
+    }};
+  vm.runInNewContext(snippet('public/app.js','function storeShort(','function renderMMQueue('),ctx);
+  for(const source of ['story','launch']){
+    const row={id:source,mmDomain:'go.test',sub9:'123',shortProvider:'dub'};
+    creative.rows.push(row);
+    await ctx.createMMRow(creative,row,source);
+    assert.equal(row.shortProvider,'mm');
+    assert.equal(row.dubUrl,'https://go.test/result');
+  }
+  assert.deepEqual(paths,['/api/shortener/traffbraza/story?canvas=demo','/api/shortener/traffbraza/launch?canvas=demo']);
 });

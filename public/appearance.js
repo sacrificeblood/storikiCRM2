@@ -80,7 +80,7 @@
     const buttons={tabCreativeTextsBtn:'file',tabDatabaseBtn:'stack',tabLinkBuilderBtn:'link',tabNotesBtn:'note',activityBtn:'activity',peopleBtn:'people',trashBtn:'history',backupsBtn:'backup',logoutBtn:'exit',newFile:'plus',commandOpen:'search',mobileNav:'menu',themeToggle:'theme',backToCreativeTextLibraryBtn:'back',copyStory:'copy',shareText:'link'};
     Object.assign(buttons,{statRefresh:'refresh',fmRefresh:'refresh',statConfigure:'columns',refreshDatabase:'refresh',
       notesAddBtn:'plus',openStoryLinks:'link',pullStoryLink:'download',openCreativeTextArchiveBtn:'backup',
-      addCreativeTextVariationBtn:'plus',refreshDubList:'refresh'});
+      addCreativeTextVariationBtn:'plus',refreshShortDomains:'refresh'});
     for(const field of document.querySelectorAll('.search-field'))field.insertAdjacentHTML('afterbegin',window.crmIcon('search'));
     for(const [id,icon] of Object.entries(buttons)){
       const button=get(id);

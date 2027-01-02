@@ -629,12 +629,6 @@ async function logActivity(user, action, workspaceId){
 }
 
 // ---------- ENTITIES: one row per fanpage / creative / account / campaign / etc ----------
-function dubRequest(path, options={}) {
-  return fetch('https://api.dub.co/'+path, {
-    ...options, signal:AbortSignal.timeout(10000),
-    headers:{Authorization:'Bearer '+process.env.DUB_API_KEY,'Content-Type':'application/json'}
-  });
-}
 // A shared canvas never grants access to another buyer's link catalog.
 app.use('/api/entities/linkBuilder/:id',(req,res,next)=>{
   const scope=linkWorkspace(req);
@@ -707,57 +701,6 @@ app.post('/api/shortener/traffbraza',requireRole('admin'),async(req,res)=>{
   if(!check.configured||String(check.teamId)!==String(teamId))return res.status(422).json({error:'Обнови команду и домены TraffBraza.'});
   const {status,...body}=await traffbraza.createShortLink(check,domain,targetUrl,{name,previewTitle,previewDescription});
   res.set('Cache-Control','no-store').status(status).json(body);
-});
-app.get('/api/shortener/dub/domains', async (req,res)=>{
-  if (!canEditEntity(req,'linkBuilder')) return res.sendStatus(403);
-  if (!process.env.DUB_API_KEY) return res.status(503).json({error:'Укажи DUB_API_KEY в Railway'});
-  try {
-    const domains=new Set();
-    for(let page=1;;page++){
-      const response=await dubRequest('domains?page='+page+'&pageSize=50');
-      if(!response.ok)return res.status(502).json({error:'Список доменов Dub недоступен ('+response.status+')'});
-      const items=await response.json();
-      if(!Array.isArray(items))throw new Error();
-      for(const item of items)if(item.slug && !item.archived && item.verified!==false)domains.add(item.slug);
-      if(items.length<50)break;
-    }
-    res.json({domains:[...domains].sort(),fallback:process.env.DUB_DOMAIN||''});
-  }catch{res.status(502).json({error:'Не удалось загрузить домены Dub'});}
-});
-app.post('/api/shortener/dub', async (req, res) => {
-  if (!canEditEntity(req, 'linkBuilder')) return res.status(403).json({error:'Недостаточно прав'});
-  const key = process.env.DUB_API_KEY;
-  if (!key) return res.status(503).json({error:'Укажи DUB_API_KEY в настройках сервера'});
-  let target;
-  try {
-    const raw = req.body?.targetUrl;
-    if (typeof raw !== 'string' || raw.length > 8000) throw new Error();
-    target = new URL(raw);
-    if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) throw new Error();
-  } catch {
-    return res.status(400).json({error:'Проверь адрес назначения'});
-  }
-  try {
-    const domain=req.body.domain || process.env.DUB_DOMAIN || undefined;
-    if(domain && (typeof domain!=='string' || !/^(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(domain)))return res.status(400).json({error:'Проверь домен Dub'});
-    const referenceId=String(req.body.referenceId||'');
-    if(referenceId && !/^[a-zA-Z0-9_-]{1,100}$/.test(referenceId))return res.status(400).json({error:'Некорректный ID ссылки'});
-    let expected;
-    try{expected=prepareLinkTarget(target,req.body);}
-    catch(error){return res.status(422).json({error:error.message});}
-    const externalId='crm-'+crypto.createHash('sha256').update(JSON.stringify([linkWorkspace(req),domain,target.href,referenceId])).digest('hex').slice(0,32);
-    let response=await dubRequest('links',{method:'POST',body:JSON.stringify({url:target.href,domain,externalId})});
-    if(response.status===409)response=await dubRequest('links/info?externalId='+externalId);
-    if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({error:'Dub вернул ошибку ' + response.status});
-    const {shortLink,url} = await response.json();
-    if(expected && (!url || new URL(url).searchParams.get('sub1')!==expected || new URL(url).searchParams.get('sub9')!==target.searchParams.get('sub9')))
-      return res.status(502).json({error:'Dub не подтвердил sub1 и sub9.'});
-    const short = new URL(shortLink);
-    if (short.protocol !== 'https:') throw new Error();
-    return res.json({shortUrl:short.origin+short.pathname});
-  } catch {
-    return res.status(502).json({error:'Не удалось получить ссылку от Dub'});
-  }
 });
 // Every entity is saved and deleted INDEPENDENTLY of every other entity — there is no shared
 // document to overwrite, so two people editing different things (or the same person editing

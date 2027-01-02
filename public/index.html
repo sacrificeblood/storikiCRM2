@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="/deolanos.svg?v=1">
 <link rel="apple-touch-icon" href="/deolanos.svg?v=1">
 <meta name="application-name" content="Деоланос">
-<script src="/appearance.js?v=4"></script>
+<script src="/appearance.js?v=5"></script>
 <style>
   .shortener-tabs{display:flex;gap:7px;margin:3px 0 18px;padding:5px;width:max-content;border:1px solid #dfe5ee;border-radius:12px;background:var(--ui-panel)}.shortener-tabs button{border:0;border-radius:8px;padding:10px 15px;background:transparent;color:#536179;cursor:pointer;font-size:13px;font-weight:650}.shortener-tabs button.active{background:var(--ui-panel);color:#172338;box-shadow:0 2px 8px #14213b16}.shortener-panel[hidden],#linkBuilderMainPanel[hidden],#shortResult[hidden]{display:none!important}.shortener-card,.shortener-result,.shortener-list{padding:16px;border:1px solid #e1e6ee;border-radius:14px;background:var(--ui-panel)}.shortener-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.shortener-grid label,.shortener-add-domain>label{display:grid;gap:7px;color:#3d4a60;font-size:12px;font-weight:700}.shortener-grid input,.shortener-grid textarea,.shortener-grid select,.shortener-inline input,.shortener-inline select{box-sizing:border-box;width:100%;min-height:40px;padding:9px 11px;border:1px solid #d5dce7;border-radius:9px;background:var(--ui-panel);color:#172338;font:500 13px inherit}.shortener-grid textarea{resize:vertical;line-height:1.45}.shortener-grid input:focus,.shortener-grid textarea:focus,.shortener-grid select:focus,.shortener-inline input:focus{outline:0;border-color:#6a69e8;box-shadow:0 0 0 3px #6a69e81b}.shortener-grid small,.shortener-add-domain small,.shortener-result small{color:#748197;font-size:10px;font-weight:500}.shortener-inline{display:flex;align-items:center;gap:8px}.shortener-add-domain{display:grid;gap:7px;margin-top:15px;padding-top:13px;border-top:1px solid #eef0f5}.shortener-add-domain input{max-width:380px}.shortener-actions{justify-content:flex-start;margin-top:14px}.shortener-message{min-height:16px;margin:7px 0 0;color:#ad3e4c;font-size:12px}.shortener-result{display:flex;align-items:center;justify-content:space-between;margin-top:13px}.shortener-result div{display:grid;gap:5px}.shortener-result a{overflow-wrap:anywhere;color:#403dcc;font-weight:700}.shortener-list{display:grid;gap:8px;margin-top:10px}.shortener-row{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(220px,1.4fr) 130px 60px auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #edf0f5}.shortener-row:last-child{border:0}.shortener-row a{overflow-wrap:anywhere;color:#403dcc;font-size:12px;font-weight:700}.shortener-row small{overflow:hidden;color:#738096;text-overflow:ellipsis;white-space:nowrap}.shortener-row-actions{display:flex;gap:5px}.shortener-row-actions button{min-height:29px;padding:4px 8px;font-size:11px}.shortener-help{color:#748197;font-size:11px}.shortener-empty{padding:18px;color:#748197;text-align:center;font-size:12px}@media(max-width:800px){.shortener-grid{grid-template-columns:1fr}.shortener-row{grid-template-columns:1fr 1fr}.shortener-row-actions{grid-column:span 2}}@media(max-width:520px){.shortener-tabs{width:100%}.shortener-tabs button{flex:1;padding:9px 7px}.shortener-inline{align-items:stretch;flex-direction:column}.shortener-add-domain input{max-width:none}.shortener-row{grid-template-columns:1fr}.shortener-row-actions{grid-column:auto}}
   :root{
@@ -1119,9 +1119,9 @@
 
 @media(max-width:700px){.story-builder-grid{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="/workspace.css?v=34">
+<link rel="stylesheet" href="/workspace.css?v=35">
 <link rel="stylesheet" href="/account-monitor.css?v=17">
-<link rel="stylesheet" href="/interface.css?v=5">
+<link rel="stylesheet" href="/interface.css?v=6">
 
 <style>
 #visuals{width:min(700px,94vw);max-height:85dvh;overflow:auto;color:var(--text-primary);background:var(--ui-panel);padding:22px;border:1px solid var(--ui-border);border-radius:14px}
@@ -1477,9 +1477,8 @@
             </section>
             <section class="launch-group"><h4>Домен и дата</h4>
             <div class="lb-domain-field"><label for="lbDefaultDomain">Домен по умолчанию</label><div class="lb-domain-combobox"><input id="lbDefaultDomain" type="text" placeholder="Выбери или введи домен" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="lbDomainMenu" aria-expanded="false"><button id="lbDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="lbDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div><small id="lbDomainNote" class="domain-note"></small></div>
-            <label>Шортилка<select id="lbProvider"><option value="mm">TraffBraza · MM Team</option><option value="dub">Dub</option></select></label>
-            <label>Короткий домен<select id="lbDubDomain"></select><small id="lbShortStatus" role="status"></small></label>
-            <button type="button" class="btn btn-ghost" id="refreshDubList">Обновить домены</button>
+            <label>Короткий домен · MM Team<select id="lbShortDomain"></select><small id="lbShortStatus" role="status"></small></label>
+            <button type="button" class="btn btn-ghost" id="refreshShortDomains">Обновить домены</button>
               <label>Дата<input id="lbDefaultDate" type="date"></label>
             </section>
           </div>
@@ -1523,19 +1522,13 @@
                 </div>
               </section>
               <label>Купленный домен<select id="shortDomainSelect"><option value="">Добавь домен ниже</option></select></label>
-              <label>Домен Dub по умолчанию<select id="shortDubDomain"></select></label>
-              <button type="button" class="btn btn-ghost" data-refresh-dub>Обновить домены Dub</button>
-              <label>Сторик и вариация для Dub<select id="shortStory"></select></label>
-              <label>Нейминг для сторика<input id="shortNaming"></label>
-              <label>GEO для сторика<input id="shortGeo"></label>
-              <button type="button" class="btn btn-fan" id="shortDubBtn">Сократить через Dub</button>
               <label>Свой алиас / slug<input id="shortSlug" maxlength="48" placeholder="Необязательно — создадим случайный код"></label>
             </div>
             <div class="shortener-add-domain"><label for="shortNewDomain">Добавить купленный домен</label><div class="shortener-inline"><input id="shortNewDomain" placeholder="go.example.com"><button class="btn btn-ghost" id="shortAddDomainBtn" type="button">Добавить домен</button></div><small>Сначала подключи домен в Railway и настрой DNS. SSL будет выпущен после проверки DNS.</small></div>
             </div><footer class="shortener-inline shortener-actions module-form-footer"><button class="btn btn-fan" id="shortenBtn" type="button">Сократить ссылку</button><button class="btn btn-ghost" id="shortDeleteDomainBtn" type="button">Удалить домен</button></footer><p id="shortenerMessage" class="shortener-message" role="status"></p>
           </section>
           <div id="shortResult" class="shortener-result" hidden><div><small>Короткая ссылка</small><a id="shortResultUrl" target="_blank" rel="noopener"></a></div><button class="btn btn-fan" id="shortCopyResultBtn" type="button">Копировать</button></div>
-          <details><summary>Ссылки, сокращённые вручную через Dub</summary><div id="manualDubHistory" class="story-audit"></div></details>
+          <details><summary>История ручных ссылок</summary><div id="manualShortHistory" class="story-audit"></div></details>
           <div class="lb-results-heading"><div><h3>Созданные ссылки</h3><p>Переходы по каждой ссылке</p></div><button class="btn btn-ghost" id="shortRefreshBtn" type="button">Обновить</button></div><div id="shortLinksList" class="shortener-list"></div>
           <p class="shortener-help">DNS направляет домен в Railway; добавление домена в CRM само по себе DNS не меняет.</p>
         </section>
@@ -1617,8 +1610,7 @@
             <label>sub9<input id="storyBuilderSub9" list="storyBuilderSub9Options" placeholder="7238"></label><datalist id="storyBuilderSub9Options"></datalist>
             <label>Pixel / fbp<input id="storyBuilderPixel" list="storyBuilderPixels" required inputmode="numeric" placeholder="Выбери или введи ID" aria-describedby="storyPixelHint"><span id="storyPixelHint" aria-live="polite"></span></label><datalist id="storyBuilderPixels"></datalist>
             <div class="lb-domain-field"><label for="storyBuilderDomain">Сайт назначения по умолчанию</label><div class="lb-domain-combobox"><input id="storyBuilderDomain" type="text" placeholder="Куда ведёт ссылка" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="storyBuilderDomainMenu" aria-expanded="false"><button id="storyBuilderDomainToggle" type="button" aria-label="Показать все домены">⌄</button><div id="storyBuilderDomainMenu" class="lb-domain-menu" role="listbox" hidden></div></div><small id="storyBuilderDomainNote" class="domain-note"></small></div>
-            <label>Шортилка<select id="storyProvider"><option value="mm">TraffBraza · MM Team</option><option value="dub">Dub</option></select></label>
-            <label>Короткий домен<select id="storyBuilderDubDomain"></select></label>
+            <label>Короткий домен · MM Team<select id="storyBuilderShortDomain"></select></label>
           </div><div id="mmTools">
             <div class="mm-line"><span id="mmStatus" role="status"></span><button class="btn btn-ghost" id="mmReload" type="button">Обновить</button></div>
             <small id="mmUnavailable"></small>
@@ -1764,7 +1756,7 @@
 <script src="visuals.js?v=1"></script>
 <script src="account-monitor.js?v=24"></script>
 <script src="campaign-stats.js?v=25"></script>
-<script src="app.js?v=87"></script>
+<script src="app.js?v=88"></script>
 <script src="storage-shim.js?v=32"></script>
 </body>
 </html>

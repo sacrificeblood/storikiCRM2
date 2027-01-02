@@ -119,7 +119,7 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
 @layer report {
   #app #statForm .date-range input{font:520 12px var(--font)!important;min-height:32px!important;height:32px!important;width:128px!important;background:transparent!important;border:0!important;padding:4px 7px!important;border-radius:5px!important}
   #app #statForm .periods button[aria-pressed=true]{background:var(--chosen)!important;color:var(--ink-accent)!important;border:0!important}
-  #app #statForm .btn,#app #fmRefresh,#app #statConfigure,#app #refreshDatabase,#app #refreshDubList,#app #notesAddBtn,#app #addCreativeTextVariationBtn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important}
+  #app #statForm .btn,#app #fmRefresh,#app #statConfigure,#app #refreshDatabase,#app #refreshShortDomains,#app #notesAddBtn,#app #addCreativeTextVariationBtn{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important}
   #app #statForm .btn,#app #statConfigure,#app #fmRefresh{border:1px solid var(--ui-border)!important;background:var(--field)!important;color:var(--ui-text)!important}
   #app :is(#statForm .btn,#statConfigure,#fmRefresh):hover{background:var(--ui-hover)!important;border-color:var(--ui-muted)!important}
   #app #statsView .statTools :is(button,input,select),#app #fbMonitor .fmFilters :is(input:not([type=checkbox]),select),#app #statRefresh,#app #fmRefresh{font:510 12px var(--font)!important;min-height:34px!important;height:34px!important;padding:5px 10px!important;border-radius:6px!important;box-sizing:border-box!important}
@@ -292,7 +292,7 @@ body.sidebar-collapsed #app.crm-frame{--rail-width:60px}
   #app #linkBuilderView .launch-group :is(label,.lb-domain-field){letter-spacing:0!important;font:520 12px/1.35 var(--font)!important;gap:6px!important;grid-column:auto!important}
   #app #linkBuilderView .launch-group :is(input,select){min-width:0!important;width:100%!important;max-width:100%!important;min-height:36px!important;height:36px!important;border-radius:6px!important;background-color:var(--field)!important;font:450 13px var(--font)!important}
   #app #linkBuilderView .launch-group small{font-size:11px!important}
-  #app #refreshDubList{height:34px!important;justify-self:start!important;font-size:12px!important}
+  #app #refreshShortDomains{height:34px!important;justify-self:start!important;font-size:12px!important}
   #app #lbDictionaryPanel .lb-dictionary-summary{padding:12px 18px!important}
   #app #linkBuilderView :is(.lb-results-heading,.lb-template-heading) h3{font-size:17px!important;font-weight:640!important;letter-spacing:-.02em!important}
   @media(max-width:1050px){
