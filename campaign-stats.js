@@ -91,16 +91,20 @@ function aggregate(events,campaigns,sourceSpend=null){
     row.impressions+=c.impressions!=null?Number(c.impressions):c.ctr>0?Math.round(100*clicks/c.ctr):0;
     row.spend+=Number(c.spend);row.count++;
   }
-  const paid=[...rows.values()].filter(r=>r.spend>0).sort((a,b)=>b.spend-a.spend);
-  for(const row of paid){
+  // Tracker events can arrive on a later day than the FB spend. Keep attributable
+  // sub1 rows without inventing FB placements or assigning unrelated tracker traffic.
+  const included=[...rows.values()].filter(r=>r.spend>0||(
+    r.buyer!==unassigned&&r.tracked&&(r.revenue||r.deposits||r.regs||r.uniqueClicks||r.clicks)
+  )).sort((a,b)=>b.spend-a.spend);
+  for(const row of included){
     // One tracker count per sub1, regardless of how many FB campaigns spent.
     // A missing unique counter must stay unknown, never fall back to leads.
     row.installs=row.uniqueClicks;
     row.accounts=[...row.accounts.values()].sort((a,b)=>b.active-a.active||b.count-a.count);
   }
   const total=items=>displayAmount(items.reduce((sum,r)=>sum+r.spend,0));
-  return {rows:paid,unmatchedFB,unmatchedTracker,audit:{
-    source:sourceSpend==null?null:displayAmount(sourceSpend), included:total(paid), unassigned:total(paid.filter(r=>r.buyer===unassigned))
+  return {rows:included,unmatchedFB,unmatchedTracker,audit:{
+    source:sourceSpend==null?null:displayAmount(sourceSpend), included:total(included), unassigned:total(included.filter(r=>r.buyer===unassigned))
   }};
 }
 // Keep a shared limit across users, even when several periods are requested at once.

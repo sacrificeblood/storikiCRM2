@@ -124,3 +124,42 @@ test('Relative periods roll over in UTC+3 and manual dates do not move',()=>{
   fields.to.value='2028-03-02';
   assert.match(ctx.validPeriod(),/завтра/);
 });
+
+test('Revenue includes late events once across personal, assistant and team views without changing FB spend',()=>{
+  const {applyAccountStatus,reportScope}=require('../campaign-stats');
+  const ctx=display();
+  const source=fs.readFileSync(require.resolve('../public/campaign-stats.js'),'utf8');
+  ctx.isOpen=()=>false;
+  vm.runInContext(source.slice(source.indexOf('function compare('),source.indexOf('// One floating panel')),ctx);
+  const buyer={role:'buyer',display_name:'minon',id:'b'};
+  const assistant={role:'assistant',id:'a',display_name:'seva',workspace_id:'b'};
+  const roster=[buyer,assistant];
+  const tag=(id,owner='minon')=>'NL_CBO'+id+'_story_nl_'+owner+'_2026-12-28';
+  const event=(value,revenue,sales)=>({groups:[{value}],metrics:{
+    revenue:{today:revenue},sales:{today:sales},ucCampaign:{today:3},clicks:{today:5},regs:{today:1}}});
+  const events=[event(tag(1),192,12),...[64,48,48,32,15,16,16,16].map((amount,i)=>
+    event(tag(i+2,i===0?'minon_seva':'minon'),amount,Math.ceil(amount/16))),
+    event(tag(10,'deo'),10,1),event('unknown',99,1)];
+  const ads=[{name:tag(1),campaignId:'a',spend:60},{name:tag(1),campaignId:'b',spend:22.43}];
+  const report=applyAccountStatus(aggregate(events,ads,82.43),[]);
+  const mine=reportScope(report,buyer,roster).rows;
+  const team=reportScope(report,buyer,roster,true).rows.filter(r=>r.buyer==='minon');
+  assert.equal(report.audit.included,82.43);
+  assert.deepEqual(reportScope(report,assistant,roster).rows.map(r=>r.revenue),[64]);
+  for(const rows of [mine,team]){
+    const t=ctx.sum(rows);
+    assert.deepEqual([t.spend,t.revenue,t.deposits,t.profit,t.cpd],[82.43,447,28,364.57,82.43/28]);
+    assert.equal(t.roi,364.57/82.43);
+    assert.equal(t.epc,447/45);
+  }
+  assert.ok(team.every(r=>!r.accounts&&!r.sub1));
+  assert.equal(mine.filter(r=>r.active).length,0);
+  const closed=ctx.personalRows(mine);
+  assert.equal(closed.length,2);
+  assert.equal(closed[1].revenue,255);
+  assert.equal(closed[1].deposits,16);
+  ctx.isOpen=()=>true;
+  assert.equal(ctx.personalRows(mine).length,10);
+  const withSpend=aggregate(events,[...ads,{name:tag(2,'minon_seva'),spend:1}]);
+  assert.equal(ctx.sum(reportScope(withSpend,buyer,roster).rows).revenue,447);
+});

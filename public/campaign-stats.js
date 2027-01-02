@@ -101,6 +101,16 @@ function groups(items,key){
   }
   return Array.from(buckets,([name,items])=>({...sum(items),name,items})).sort(compare);
 }
+function personalRows(list){
+  const paid=list.filter(r=>r.spend>0).sort(compare);
+  const extra=list.filter(r=>!r.spend);
+  if(!extra.length)return paid;
+  const branch='tracker:no-fb-spend';
+  const summary={...sum(extra),name:'Трекер без расхода FB',level:'buyer',branch,size:extra.length+' sub1'};
+  paid.push(summary);
+  if(isOpen(branch))paid.push(...extra.sort((a,b)=>compare(a,b)||b.revenue-a.revenue));
+  return paid;
+}
 function teamRows(list){
   const visible=[];
   for(const buyer of groups(list,'buyer')){
@@ -184,7 +194,8 @@ function sub1Cell(first,r){
   dot.onmouseleave=scheduleClose;
   dot.onfocus=dot.onclick=display;
   dot.onblur=scheduleClose;
-  line.append(dot,name);
+  if(r.spend>0)line.append(dot);
+  line.append(name);
   first.append(line,el('small',[r.buyer,r.assistant,!r.tracked?'Только Facebook':''].filter(Boolean).join(' · '),'subOwner'));
 }
 function draw(){
@@ -207,14 +218,14 @@ function draw(){
     (keys.indexOf(k)<4?finance:delivery).append(box);
   }
   const body=$('statRows');body.replaceChildren();
-  const visible=team?teamRows(list):list.sort(compare);
+  const visible=team?teamRows(list):personalRows(list);
   cards.hidden=!list.length;
   view.querySelector('.statTable').hidden=!list.length;
   columns.forEach((key,i)=>$('statHead').children[i+1].setAttribute('aria-sort',key===sort?(dir>0?'ascending':'descending'):'none'));
   for(const r of visible){
     const tr=el('tr','',r.level||''),first=el('td','');
     if(r.active)tr.classList.add('statLive');
-    if(!team){
+    if(!team&&!r.branch){
       sub1Cell(first,r);
     }else if(r.branch){
       const toggle=el('button',r.name,'buyerToggle');
@@ -236,7 +247,7 @@ function draw(){
     for(const k of columns)tr.append(metric('td',r,k));
     body.append(tr);
   }
-  $('statEmpty').textContent=terms.length?'По этому запросу ничего не найдено. Проверь период и фильтры.':onlyActive?'Нет активных кампаний с расходом по этим фильтрам.':'Нет кампаний с расходом. Проверь период, фильтры и привязку тегов.';
+  $('statEmpty').textContent=terms.length?'По этому запросу ничего не найдено. Проверь период и фильтры.':onlyActive?'Нет активных кампаний с расходом по этим фильтрам.':'Нет расхода FB или событий трекера за выбранный период. Проверь фильтры и привязку тегов.';
   $('statEmpty').hidden=!!list.length;
 }
 function showAudit(data){
@@ -305,7 +316,7 @@ function renderReport(data,from,to,requestedRevision,background){
   }
   if(!background||$('statData').hidden||columns.some((k,i)=>k!==oldColumns[i]))renderHead();
   $('statConfigure').disabled=false;
-  rows=data.rows.filter(r=>r.spend>0).map(r=>rates({...r,search:searchIndex(r)}));
+  rows=data.rows.map(r=>rates({...r,search:searchIndex(r)}));
   buyerGroups=data.buyerGroups||[];
   showAudit(data);filters();draw();$('statData').hidden=false;
   if(background){
