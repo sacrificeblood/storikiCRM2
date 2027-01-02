@@ -436,28 +436,34 @@ test('Closed day spend respects account and canvas scope and never changes curre
  assert.equal(rows(new Map([[day,new Map()]]),true)[0].dailySpend,undefined);
 });
 
-test('Daily launch branches separate identical cabinet names by ID and sum the filtered daily spend',()=>{
+test('Days show campaigns directly, retain individual placements and lazy render only once',()=>{
  const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor.js'),'utf8');
- const ctx={};
- require('node:vm').runInNewContext(source.slice(source.indexOf('function groupCabinets('),source.indexOf('function cabinetBranch(')),ctx);
- const first={id:'123',name:'Same'},second={id:'124',name:'Same'};
- const rows=[{a:first,c:{spend:50},live:false,spend:7},
-   {a:second,c:{spend:40},live:true,spend:1},
-   {a:second,c:{spend:18},live:false,spend:2},
-   {a:second,c:{spend:0},live:false,spend:null}];
- const groups=ctx.groupCabinets(rows);
- assert.deepEqual(Array.from(groups,g=>[g.account.id,g.items.length,g.active,g.spend,g.missing]),
-   [['124',3,1,3,1],['123',1,0,7,0]]);
- assert.equal(ctx.groupCabinets(rows.filter(r=>r.live))[0].spend,1);
+ const ctx={el:(tag,text)=>({tag,text,children:[],append(...items){this.children.push(...items);},
+   get childElementCount(){return this.children.length;}}),money:n=>'$'+n,launchRow:r=>r};
+ require('node:vm').runInNewContext(source.slice(source.indexOf('function launchDay('),source.indexOf('function drawLaunches(')),ctx);
+ const rows=[{a:{id:'123',name:'Same'},c:{id:'1',name:'Test'},live:true,spend:7},
+   {a:{id:'124',name:'Same'},c:{id:'2',name:'Test'},live:false,spend:2},
+   {a:{id:'124',name:'Same'},c:{id:'3',name:'Other'},live:false,spend:null}];
+ const state=new Map(),branch=ctx.launchDay(day,rows,day,state,true);
+ const [head,...items]=branch.children;
+ assert.deepEqual(items,rows);
+ assert.deepEqual(head.children.map(i=>i.text),['Кампаний · 3','Активны · 1','≥ $9']);
+ head.onclick();
+ const collapsed=ctx.launchDay(day,rows,day,state,true);
+ assert.equal(collapsed.childElementCount,1);
+ collapsed.open=true;
+ collapsed.ontoggle();
+ collapsed.ontoggle();
+ assert.deepEqual(collapsed.children.slice(1),rows);
 });
 test('Campaign preview anchors once to the name and leaves the ID and row outside the trigger',()=>{
  const source=require('node:fs').readFileSync(require.resolve('../public/account-monitor.js'),'utf8');
- const positions=[];
+ const positions=[],content=[];
  const ctx={el:(tag,text)=>({tag,text,children:[],append(...items){this.children.push(...items)},setAttribute(){}}),
-   clearTimeout(){},preview:{id:'tip',classList:{add(){}},append(){}},innerWidth:1280,innerHeight:720,
+   clearTimeout(){},preview:{id:'tip',classList:{add(){}},append(item){content.push(item);}},innerWidth:1280,innerHeight:720,
    closeTimer:null,trigger:null,closePreview(){ctx.trigger=null;},positionPreview:(...args)=>positions.push(args)};
  require('node:vm').runInNewContext(source.slice(source.indexOf('function campaignName('),source.indexOf('function campaignCount(')),ctx);
- const cell=ctx.campaignName({id:'1',name:'Demo'},{id:'2',name:'Title'},'owner');
+ const cell=ctx.campaignName({id:'1',name:'Demo',profile:{name:'Profile'}},{id:'2',name:'Title'},'owner');
  const [name,meta]=cell.children;
  assert.equal(name.text,'Title');
  assert.equal(cell.onmouseenter,undefined);
@@ -466,6 +472,7 @@ test('Campaign preview anchors once to the name and leaves the ID and row outsid
  name.onfocus();
  assert.equal(name.onmousemove,undefined);
  assert.deepEqual(positions,[[name,true]]);
+ assert.deepEqual(content.slice(1,4).map(line=>line.children[1].text),['Demo','1','Profile']);
  name.onmouseleave();
  assert.equal(ctx.trigger,null);
 });

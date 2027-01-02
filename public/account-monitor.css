@@ -118,15 +118,7 @@
 #launchRows > details > summary span:first-child{color:var(--ui-muted)}
 #launchRows .launchRow{border-top:1px solid var(--ui-border)}
 #launchRows .launchRow:hover,#launchRows .launchRow:focus-within{background:var(--ui-hover)}
-#launchRows .launchCabinet>summary{list-style:none;background:var(--ui-panel);font-weight:550;padding-block:9px}
-#launchRows .launchCabinet>summary::-webkit-details-marker{display:none}
-#launchRows .launchCabinet>summary:hover{background:var(--ui-hover)}
-#launchRows .launchCabinet>summary>strong{grid-column:4}
-#launchRows .launchCabinetName{padding-left:36px;position:relative;min-width:0;overflow-wrap:anywhere}
-#launchRows .launchCabinetName:before{content:'';position:absolute;left:16px;top:6px;width:6px;height:6px;border:solid var(--ui-muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
-#launchRows .launchCabinet[open] .launchCabinetName:before{transform:rotate(45deg)}
-#launchRows .launchCabinet .fmCampaignTitle{padding-left:56px;position:relative}
-#launchRows .launchCabinet .fmCampaignTitle:before{content:'';position:absolute;top:0;left:36px;width:10px;height:10px;border:solid var(--ui-border);border-width:0 0 1px 1px;border-bottom-left-radius:4px}
+#launchRows summary>strong{float:right;font-weight:600}
 #fbMonitor .fmCampaignTitle{min-width:0}
 #app #fbMonitor button.launchName{display:block;width:fit-content;max-width:100%;min-width:0;min-height:0;text-align:left;padding:0;background:transparent;border:none;color:var(--ui-text);font:560 13px/1.45 var(--font,system-ui);box-shadow:none;cursor:help;white-space:normal;overflow-wrap:anywhere}
 #app #launchRows button.launchName{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}

@@ -402,7 +402,7 @@ const calendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Dar_es_Salaam'}
 const dayKey=t=>t?calendar.format(t):'';
 const launchDates=$('launchDates'),launchView=$('launchView'),launchDate=$('launchDate');
 let period='week',activity='all',launchOrigin='all',lastDay='';
-const dayState=new Map(),cabinetState=new Map(),searchState=new Map();
+const dayState=new Map(),searchState=new Map();
 function launchList(accounts,from,to,query,today=dayKey(Date.now()),origin='all'){
   const result=[];
   for(const a of accounts){
@@ -447,42 +447,23 @@ function launchRow({a,c,time,live,carried,spend},today){
   row.append(name,status,created,el('strong',spend==null?'—':money(spend)));
   return row;
 }
-// Called for one day after filtering. Never merge different cabinet IDs
-// that happen to share a display name, or sum several days of the same launch.
-function groupCabinets(rows){
-  const groups=new Map();
-  for(const item of rows){
-    const id=item.a.id;
-    if(!groups.has(id))groups.set(id,{account:item.a,items:[],active:0,spend:0,missing:0});
-    const group=groups.get(id);
-    group.items.push(item);
-    if(item.live)group.active++;
-    if(item.spend==null)group.missing++;
-    else group.spend+=item.spend;
-  }
-  return [...groups.values()].sort((a,b)=>Number(b.active>0)-Number(a.active>0)||b.spend-a.spend||
-    a.account.name.localeCompare(b.account.name));
-}
-function cabinetBranch(day,{account,items,active,spend,missing},today,searching){
-  const key=JSON.stringify([day,account.id]);
-  const state=searching?searchState:cabinetState;
-  const branch=el('details','','launchCabinet');
-  const head=el('summary','','launchGrid');
-  const label=el('div','','launchCabinetName');
-  label.append(el('b',account.name),el('small','ID '+account.id));
-  const count=el('span','Активны '+active+' из '+items.length,active?'fmLiveCount':'fmAllCount');
-  const amount=el('strong',missing===items.length?'—':(missing?'≥ ':'')+money(spend));
-  if(missing)amount.title='Нет данных о расходе по '+missing+' из '+items.length+' кампаний';
-  head.append(label,count,amount);
-  branch.append(head);
-  function populate(){
-    if(branch.open&&branch.childElementCount===1)branch.append(...items.map(r=>launchRow(r,today)));
-  }
-  branch.open=state.get(key)??(searching||active>0||activity!=='all'||launchOrigin!=='all');
-  head.onclick=()=>state.set(key,!branch.open);
+function launchDay(day,rows,today,state,open){
+  const details=el('details',''),head=el('summary',day?day.split('-').reverse().join('.'):'Без даты');
+  const active=rows.filter(r=>r.live).length;
+  const missing=rows.filter(r=>r.spend==null).length;
+  const spend=rows.reduce((sum,r)=>sum+(r.spend??0),0);
+  const amount=el('strong',missing===rows.length?'—':(missing?'≥ ':'')+money(spend));
+  if(missing)amount.title='Нет данных о расходе по '+missing+' из '+rows.length+' кампаний';
+  head.append(el('span','Кампаний · '+rows.length),el('span','Активны · '+active,active?'fmLiveCount':''),amount);
+  details.append(head);
+  const populate=()=>{
+    if(details.open&&details.childElementCount===1)details.append(...rows.map(r=>launchRow(r,today)));
+  };
+  details.open=state.get(day)??open;
   populate();
-  branch.ontoggle=populate;
-  return branch;
+  head.onclick=()=>state.set(day,!details.open);
+  details.ontoggle=populate;
+  return details;
 }
 function drawLaunches(preserve){
   const today=dayKey(Date.now());
@@ -517,20 +498,8 @@ function drawLaunches(preserve){
   const visible=[...byDate.values()].flat();
   $('launchSummary').textContent=[$('fmCanvas').textContent,'Кампаний · '+new Set(visible.map(x=>x.c)).size,'Кабинетов · '+new Set(visible.map(x=>x.a.id)).size].filter(Boolean).join('   /   ');
   for(const [day,rows] of byDate){
-    const details=el('details',''),head=el('summary',day?day.split('-').reverse().join('.'):'Без даты');
-    const cabinets=groupCabinets(rows);
-    head.append(el('span','Кабинетов · '+cabinets.length),el('span','Кампаний · '+rows.length),
-      el('span','Активны · '+rows.filter(r=>r.live).length,'fmLiveCount'));
-    details.append(head);
-    const populate=()=>{
-      if(details.open&&details.childElementCount===1)details.append(...cabinets.map(group=>cabinetBranch(day,group,today,!!q)));
-    };
-    const state=q?searchState:dayState;
-    details.open=state.get(day)??(!!q||period!=='all'||!content.childElementCount);
-    populate();
-    head.onclick=()=>state.set(day,!details.open);
-    details.ontoggle=populate;
-    content.append(details);
+    const open=!!q||period!=='all'||!content.childElementCount;
+    content.append(launchDay(day,rows,today,q?searchState:dayState,open));
   }
   if(!byDate.size)content.append(el('p','Нет кампаний за выбранный период по этим фильтрам','fmEmpty'));
   $('launchRows').replaceChildren(content);
@@ -585,7 +554,7 @@ $('fmCurrent').onclick=()=>{archive=false;draw();};
 $('fmArchive').onclick=()=>{archive=true;$('fmStatus').value='';$('fmIdle').checked=false;draw();};
 window.closeAccountMonitor=()=>{
   $('launchRows').replaceChildren();$('launchSummary').textContent='';
-  dayState.clear();cabinetState.clear();searchState.clear();closePreview();view.hidden=true;accounts=[];stamp=0;opened.clear();userOpen.clear();expanded.clear();searchExpanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
+  dayState.clear();searchState.clear();closePreview();view.hidden=true;accounts=[];stamp=0;opened.clear();userOpen.clear();expanded.clear();searchExpanded.clear();list.replaceChildren();$('fmSummary').textContent='';seq++;busy=false;clearTimeout(timer);};
 window.openAccountMonitor=(showLaunches=false)=>{
   launches=showLaunches;
   $('fmAccountTabs').hidden=$('fmAccountView').hidden=launches;
